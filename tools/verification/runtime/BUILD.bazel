@@ -32,6 +32,7 @@ closure_js_binary(
     deps = [
         "//:dom",
         "//dom/src/test/java/react4j/dom:foreign_root_assertions",
+        "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//reconciler/src/test/java/react4j/reconciler:browser_memory_renderer",
     ],
 )

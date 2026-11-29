@@ -535,8 +535,9 @@ function createDOMAdapter(moduleFor, member, current, currentOwner, constructedC
   const isMountedView = member(Fiber.prototype, 'm_isMountedView__');
   const publicInstance = member(Fiber.prototype, 'm_publicInstance__');
   const Failure = moduleFor('react4j.reconciler.Reconciler.RenderFailure');
+  const testAccess = moduleFor('react4j.reconciler.ReconcilerTestAccess');
   const committedRoot = container => domRenderer[member(domRenderer, 'f_ROOTS__')].get(container);
-  const rootFiber = root => root[member(root, 'f_fiber__')];
+  const rootFiber = testAccess[member(testAccess, 'm_rootFiber__')].bind(testAccess);
   const fiberView = fiber => fiber[member(fiber, 'f_view__')];
   const fiberHost = fiber => fiber[member(fiber, 'f_hostInstance__')] || undefined;
   const containers = new Set();

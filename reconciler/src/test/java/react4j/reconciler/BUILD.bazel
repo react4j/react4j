@@ -176,6 +176,7 @@ j2cl_library(
     visibility = [
         "//:__pkg__",
         "//dom/src/test/java/react4j/dom:__pkg__",
+        "//tools/verification/runtime:__pkg__",
     ],
     deps = [
         "//:core",
