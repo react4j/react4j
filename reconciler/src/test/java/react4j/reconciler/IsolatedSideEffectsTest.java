@@ -22,6 +22,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.FixtureElement;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
@@ -245,7 +246,7 @@ public final class IsolatedSideEffectsTest {
         hiddenStateOutput(f, 1, "span[0](),span[0](),span[0]()");
         equal(List.of("Foo", "Bar", "Bar"), trace);
         trace.clear();
-        instances.get(0).setState(JsPropertyMap.of("active", true));
+        instances.get(0).setState(FixtureValues.of("active", true));
         IsolatedSchedulingTest.untilYield(f.harness, trace, 1);
         hiddenStateOutput(f, 1, "span[0](),span[0](),span[0]()");
         equal(List.of("Bar"), trace);
@@ -306,14 +307,13 @@ public final class IsolatedSideEffectsTest {
         final var trace = new ArrayList<String>();
         final ViewConstructorFunction type =
                 (JsPropertyMap<@Nullable Object> inputs) -> new Stateful(inputs, bailout, trace);
-        final var ref = JsPropertyMap.<@Nullable Object>of("current", null);
-        final var view = ReactElement.createViewElement(type);
-        props(view).set("ref", ref);
+        final var ref = FixtureValues.<@Nullable Object>of("current", null);
+        final var view = FixtureElement.withRef(ReactElement.createViewElement(type), ref);
         f.harness.render(f.root, view);
         f.expect("span[foo]()");
         equal(List.of("render"), trace);
         final var instance = Js.<Stateful>uncheckedCast(Objects.requireNonNull(ref.get("current")));
-        instance.setStateWithCallback(bailout ? JsPropertyMap.of() : JsPropertyMap.of("text", "bar"), () -> {
+        instance.setStateWithCallback(bailout ? FixtureValues.of() : FixtureValues.of("text", "bar"), () -> {
             f.expect(bailout ? "span[foo]()" : "span[bar]()");
             trace.add("callback");
         });
@@ -438,8 +438,7 @@ public final class IsolatedSideEffectsTest {
         });
         final var root = new IsolatedReconcilerTest.Harness().memory.createRoot(false);
         final @Nullable Object[] instance = {null};
-        props(hostOwner).set("ref", (Ref) value -> instance[0] = value);
-        root.render(hostOwner, null);
+        root.render(FixtureElement.withRef(hostOwner, (Ref) value -> instance[0] = value), null);
         final var owner = Objects.requireNonNull(child[0]).owner();
         check(
                 owner instanceof Fiber fiber && fiber.publicInstance() == instance[0],
@@ -456,11 +455,12 @@ public final class IsolatedSideEffectsTest {
                 ReactElement.createViewElement(component).input("output", (Supplier<@Nullable ReactNode>) () -> null);
         for (final var target : new ReactElement[] {div, view}) {
             final var key = target == div ? "div" : "ExampleComponent";
-            final var ref = JsPropertyMap.<@Nullable Object>of();
-            props(target).set("ref", ref);
+            final var ref = FixtureValues.<@Nullable Object>of();
+            final var withRef = FixtureElement.withRef(target, ref);
             final var root = new IsolatedReconcilerTest.Harness().memory.createRoot(false);
             final var warnings = captureWarnings(() -> root.render(
-                    ReactElement.createViewElement(wrapper).input("output", (Supplier<ReactNode>) () -> target), null));
+                    ReactElement.createViewElement(wrapper).input("output", (Supplier<ReactNode>) () -> withRef),
+                    null));
             if (development) {
                 check(
                         warnings.contains("Unexpected ref object provided for " + key
@@ -475,14 +475,13 @@ public final class IsolatedSideEffectsTest {
     }
 
     private static void stringRef(Fixture f, boolean development) {
-        final var ref = JsPropertyMap.<@Nullable Object>of("current", null);
+        final var ref = FixtureValues.<@Nullable Object>of("current", null);
         final var parent = f.view(() -> {
-            final var child = f.probe(new ArrayList<>(), "Bar", IsolatedSideEffectsTest::div);
-            props(child).set("ref", "bar");
+            final var child =
+                    FixtureElement.withRef(f.probe(new ArrayList<>(), "Bar", IsolatedSideEffectsTest::div), "bar");
             return child;
         });
-        props(parent).set("ref", ref);
-        final var warning = captureWarnings(() -> f.harness.render(f.root, parent));
+        final var warning = captureWarnings(() -> f.harness.render(f.root, FixtureElement.withRef(parent, ref)));
         if (development) {
             check(
                     warning.contains("A string ref, \"bar\", has been found within a strict mode tree"),
@@ -497,8 +496,7 @@ public final class IsolatedSideEffectsTest {
     }
 
     private static ReactElement attach(ReactElement element, Ref ref) {
-        props(element).set("ref", ref);
-        return element;
+        return FixtureElement.withRef(element, ref);
     }
 
     @JsFunction
@@ -569,8 +567,10 @@ public final class IsolatedSideEffectsTest {
             final var inputs = requireInputs();
             final var trace = Js.<List<String>>uncheckedCast(inputs.get("trace"));
             final var labels = Js.<ViewConstructorFunction>uncheckedCast(inputs.get("labels"));
-            return 0 == Js.asInt(inputs.get("step"))
-                    ? div(label(labels, trace, "Hi"), label(labels, trace, Js.asString(inputs.get("text"))))
+            return 0 == FixtureValues.intValue(inputs.get("step"))
+                    ? div(
+                            label(labels, trace, "Hi"),
+                            label(labels, trace, FixtureValues.stringValue(inputs.get("text"))))
                     : div(label(labels, trace, "Hello"), label(labels, trace, "World"));
         }
     }
@@ -589,7 +589,7 @@ public final class IsolatedSideEffectsTest {
         @Override
         public ReactNode render() {
             final var inputs = requireInputs();
-            final var label = Js.asString(inputs.get("label"));
+            final var label = FixtureValues.stringValue(inputs.get("label"));
             Js.<List<String>>uncheckedCast(inputs.get("trace")).add(label);
             return span(label);
         }
@@ -612,7 +612,7 @@ public final class IsolatedSideEffectsTest {
             return span(
                     null != state && Boolean.TRUE.equals(state.get("active"))
                             ? "X"
-                            : Js.asInt(requireInputs().get("idx")));
+                            : FixtureValues.intValue(requireInputs().get("idx")));
         }
     }
 
@@ -625,7 +625,7 @@ public final class IsolatedSideEffectsTest {
             super(inputs);
             this.bailout = bailout;
             this.trace = trace;
-            applyState(JsPropertyMap.of("text", "foo"));
+            applyState(FixtureValues.of("text", "foo"));
         }
 
         @Override
@@ -652,7 +652,7 @@ public final class IsolatedSideEffectsTest {
         }
 
         String name() {
-            return Js.asString(requireInputs().get("name"));
+            return FixtureValues.stringValue(requireInputs().get("name"));
         }
 
         @Override

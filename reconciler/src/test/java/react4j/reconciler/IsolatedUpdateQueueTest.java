@@ -53,7 +53,7 @@ public final class IsolatedUpdateQueueTest {
                     scenario.harness.memory.deferredUpdates(() -> probe.patch("xy"));
                     probe.patch("ab");
                     scenario.harness.memory.deferredUpdates(() -> {
-                        probe.replaceStateWithCallback(JsPropertyMap.of("c", "c"), null);
+                        probe.replaceStateWithCallback(FixtureValues.of("c", "c"), null);
                         probe.patch("d");
                     });
                 });
@@ -70,7 +70,7 @@ public final class IsolatedUpdateQueueTest {
                 probe.patch("ab");
                 probe.replaceStateWithCallback(
                         (NativeView.StateUpdater)
-                                (state, props) -> JsPropertyMap.<@Nullable Object>of("previousState", state),
+                                (state, props) -> FixtureValues.<@Nullable Object>of("previousState", state),
                         null);
                 scenario.harness.flush();
                 final var actual = Objects.requireNonNull(probe.state());
@@ -104,7 +104,7 @@ public final class IsolatedUpdateQueueTest {
                         (NativeView.StateUpdater) (state, props) -> {
                             scenario.lines.add("setState updater");
                             probe.patch("b");
-                            return JsPropertyMap.<@Nullable Object>of("a", "a");
+                            return FixtureValues.<@Nullable Object>of("a", "a");
                         },
                         null);
                 final var warning = captureWarnings(scenario.harness::flush);
@@ -120,7 +120,7 @@ public final class IsolatedUpdateQueueTest {
                 probe.setStateWithCallback(
                         (NativeView.StateUpdater) (state, props) -> {
                             probe.patch("a");
-                            return JsPropertyMap.<@Nullable Object>of("b", "b");
+                            return FixtureValues.<@Nullable Object>of("b", "b");
                         },
                         null);
                 final var repeated = captureWarnings(scenario.harness::flush);
@@ -164,10 +164,10 @@ public final class IsolatedUpdateQueueTest {
         rootShape(scenario.root, "span[derived state]()");
         memory.flushSync(() -> {
             scenario.root.render(scenario.element.dup(), null);
-            scenario.probe().setStateWithCallback(JsPropertyMap.of("value", "update state"), () -> {});
+            scenario.probe().setStateWithCallback(FixtureValues.of("value", "update state"), () -> {});
         });
         rootShape(scenario.root, "span[derived state]()");
-        memory.flushSync(() -> Objects.requireNonNull(scenario.bar).setState(JsPropertyMap.of()));
+        memory.flushSync(() -> Objects.requireNonNull(scenario.bar).setState(FixtureValues.of()));
         rootShape(scenario.root, "span[derived state]()");
     }
 
@@ -250,12 +250,12 @@ public final class IsolatedUpdateQueueTest {
                 return instance.configure(this, number);
             };
             if (7 == number) {
-                props(type).set("childContextTypes", JsPropertyMap.of());
+                props(type).set("childContextTypes", FixtureValues.of());
                 props(type).set("displayName", "Foo");
             }
             if (9 == number) {
                 props(type).set("getDerivedStateFromProps", (Derive)
-                        () -> JsPropertyMap.<@Nullable Object>of("value", "derived state"));
+                        () -> FixtureValues.<@Nullable Object>of("value", "derived state"));
             }
             element = ReactElement.createViewElement(type);
         }
@@ -280,7 +280,7 @@ public final class IsolatedUpdateQueueTest {
         NativeView.StateUpdater yieldUpdate(String letter) {
             return (state, props) -> {
                 lines.add(letter);
-                return JsPropertyMap.<@Nullable Object>of(letter, letter);
+                return FixtureValues.<@Nullable Object>of(letter, letter);
             };
         }
     }
@@ -298,9 +298,9 @@ public final class IsolatedUpdateQueueTest {
             _scenario = scenario;
             _number = number;
             if (9 == number) {
-                applyState(JsPropertyMap.of("value", "initial state"));
+                applyState(FixtureValues.of("value", "initial state"));
             } else {
-                applyState(JsPropertyMap.of());
+                applyState(FixtureValues.of());
             }
             if (7 == number) {
                 props(this).set("UNSAFE_componentWillReceiveProps", (Hook) () -> {
@@ -314,7 +314,7 @@ public final class IsolatedUpdateQueueTest {
         void patch(String letters) {
             for (int i = 0; i < letters.length(); i++) {
                 final var letter = letters.substring(i, i + 1);
-                setState(JsPropertyMap.of(letter, letter));
+                setState(FixtureValues.of(letter, letter));
             }
         }
 
@@ -355,9 +355,9 @@ public final class IsolatedUpdateQueueTest {
                 case 2 -> scenario.lines.add("componentDidMount");
                 case 6 -> {
                     scenario.lines.add("did mount");
-                    setStateWithCallback(JsPropertyMap.of("a", "a"), () -> {
+                    setStateWithCallback(FixtureValues.of("a", "a"), () -> {
                         scenario.lines.add("callback a");
-                        setStateWithCallback(JsPropertyMap.of("b", "b"), () -> scenario.lines.add("callback b"));
+                        setStateWithCallback(FixtureValues.of("b", "b"), () -> scenario.lines.add("callback b"));
                     });
                 }
                 case 10, 11 -> recordCommit();

@@ -22,6 +22,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.FixtureElement;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
@@ -119,18 +120,18 @@ public final class IsolatedIncrementalTest {
 
     private static void abortedCallbacks(Fixture f) {
         final var view = f.stateful(
-                JsPropertyMap.of("text", "foo", "text2", "foo"),
+                FixtureValues.of("text", "foo", "text2", "foo"),
                 state -> host(
                         "div",
                         null,
                         array(
-                                host("div", null, ReactNode.of(Js.asString(state.get("text")))),
-                                host("div", null, ReactNode.of(Js.asString(state.get("text2")))))));
+                                host("div", null, ReactNode.of(FixtureValues.stringValue(state.get("text")))),
+                                host("div", null, ReactNode.of(FixtureValues.stringValue(state.get("text2")))))));
         f.render(view);
         final var instance = f.instance();
         final NativeView.StateUpdater first = (state, inputs) -> {
             f.trace.add("setState1");
-            return JsPropertyMap.<@Nullable Object>of("text", "bar");
+            return FixtureValues.<@Nullable Object>of("text", "bar");
         };
         instance.setStateWithCallback(first, () -> f.trace.add("callback1"));
         untilYield(f.harness, f.trace, 1);
@@ -138,7 +139,7 @@ public final class IsolatedIncrementalTest {
         f.harness.memory.flushSync(() -> f.root.render(view.dup(), null));
         final NativeView.StateUpdater second = (state, inputs) -> {
             f.trace.add("setState2");
-            return JsPropertyMap.<@Nullable Object>of("text2", "baz");
+            return FixtureValues.<@Nullable Object>of("text2", "baz");
         };
         instance.setStateWithCallback(second, () -> f.trace.add("callback2"));
         f.harness.flush();
@@ -186,10 +187,10 @@ public final class IsolatedIncrementalTest {
     }
 
     private static void memoizedInputs(Fixture f) {
-        final var view = f.stateful(JsPropertyMap.of(), state -> f.yield("render", host("div", null, null)))
+        final var view = f.stateful(FixtureValues.of(), state -> f.yield("render", host("div", null, null)))
                 .input("step", 1)
                 .input("check", (Predicate) (old, next) -> {
-                    final boolean update = 1 != Js.asInt(old.get("step"));
+                    final boolean update = 1 != FixtureValues.intValue(old.get("step"));
                     f.trace.add("shouldComponentUpdate: " + update);
                     return update;
                 });
@@ -204,18 +205,20 @@ public final class IsolatedIncrementalTest {
     private static void stateUpdates(Fixture f, int number) {
         final boolean multiply = 17 == number || 18 == number;
         final var view = f.stateful(
-                multiply ? JsPropertyMap.of("num", 1) : JsPropertyMap.of("a", "a"), state -> host("div", null, null));
+                multiply ? FixtureValues.of("num", 1) : FixtureValues.of("a", "a"), state -> host("div", null, null));
         final IntFunction<ReactNode> app =
                 m -> f.view(() -> host("div", null, view.dup().input("multiplier", m)));
         f.render(app.apply(2));
         final var instance = f.instance();
         if (multiply) {
             f.state("num", 1d);
-            final NativeView.StateUpdater update = (state, inputs) -> JsPropertyMap.<@Nullable Object>of(
-                    "num", Js.asInt(Objects.requireNonNull(state).get("num")) * Js.asInt(inputs.get("multiplier")));
+            final NativeView.StateUpdater update = (state, inputs) -> FixtureValues.<@Nullable Object>of(
+                    "num",
+                    FixtureValues.intValue(Objects.requireNonNull(state).get("num"))
+                            * FixtureValues.intValue(inputs.get("multiplier")));
             instance.setStateWithCallback(update, null);
             if (18 == number) {
-                instance.setStateWithCallback(update, () -> instance.setState(JsPropertyMap.of("called", true)));
+                instance.setStateWithCallback(update, () -> instance.setState(FixtureValues.of("called", true)));
                 f.harness.flush();
                 f.state("num", 4d, "called", true);
             } else {
@@ -227,13 +230,13 @@ public final class IsolatedIncrementalTest {
             }
         } else {
             f.state("a", "a");
-            instance.setState(JsPropertyMap.of("b", "b"));
+            instance.setState(FixtureValues.of("b", "b"));
             if (16 == number || 19 == number) {
-                instance.setState(JsPropertyMap.of("c", "c"));
+                instance.setState(FixtureValues.of("c", "c"));
                 if (19 == number) {
-                    instance.replaceStateWithCallback(JsPropertyMap.of("d", "d"), null);
+                    instance.replaceStateWithCallback(FixtureValues.of("d", "d"), null);
                 } else {
-                    instance.setState(JsPropertyMap.of("d", "d"));
+                    instance.setState(FixtureValues.of("d", "d"));
                 }
             }
             f.harness.flush();
@@ -250,7 +253,7 @@ public final class IsolatedIncrementalTest {
     private static void forceUpdate(Fixture f, boolean clear) {
         if (clear) {
             final int[] a = {0};
-            final var view = f.stateful(JsPropertyMap.of(), state -> {
+            final var view = f.stateful(FixtureValues.of(), state -> {
                         final var message = "A: " + a[0] + ", B: 0";
                         return f.yield(message, ReactNode.of(message));
                     })
@@ -266,7 +269,7 @@ public final class IsolatedIncrementalTest {
             f.trace();
         } else {
             final var view = f.stateful(
-                            JsPropertyMap.of(),
+                            FixtureValues.of(),
                             state -> f.yield("Bar", f.view(() -> f.yield("Baz", host("div", null, null)))))
                     .input("check", (Predicate) (old, next) -> false);
             f.render(f.view(() -> f.yield("Foo", host("div", null, view))));
@@ -279,29 +282,31 @@ public final class IsolatedIncrementalTest {
 
     private static void derivedState(Fixture f, boolean childUpdate) {
         if (childUpdate) {
-            final var child = f.stateful(JsPropertyMap.of(), state -> f.yield("Child", ReactNode.of("child")));
+            final var child = f.stateful(FixtureValues.of(), state -> f.yield("Child", ReactNode.of("child")));
             final ViewConstructorFunction parent = Probe::new;
             props(parent).set("getDerivedStateFromProps", (Derive) (inputs, previous) -> {
                 f.trace.add("getDerivedStateFromProps");
-                return JsPropertyMap.<@Nullable Object>of(
+                return FixtureValues.<@Nullable Object>of(
                         "parentRenders",
-                        1 + Js.asInt(Objects.requireNonNull(previous).get("parentRenders")));
+                        1
+                                + FixtureValues.intValue(
+                                        Objects.requireNonNull(previous).get("parentRenders")));
             });
             final var tree = ReactElement.createViewElement(parent)
-                    .input("initial", JsPropertyMap.of("parentRenders", 0))
+                    .input("initial", FixtureValues.of("parentRenders", 0))
                     .input("output", (Function<JsPropertyMap<@Nullable Object>, @Nullable ReactNode>)
                             state -> f.yield("Parent", child.dup().input("parentRenders", state.get("parentRenders"))));
             f.render(tree);
             f.trace("getDerivedStateFromProps", "Parent", "Child");
-            f.instance().setState(JsPropertyMap.of());
+            f.instance().setState(FixtureValues.of());
             f.harness.flush();
             f.trace("Child");
         } else {
             props(f.probe).set("getDerivedStateFromProps", (Derive) (inputs, previous) -> {
                 f.trace.add("getDerivedStateFromProps");
-                return JsPropertyMap.<@Nullable Object>of("foo", "foo");
+                return FixtureValues.<@Nullable Object>of("foo", "foo");
             });
-            final var view = f.stateful(JsPropertyMap.of(), state -> {
+            final var view = f.stateful(FixtureValues.of(), state -> {
                         f.trace.add("render");
                         return null;
                     })
@@ -309,7 +314,7 @@ public final class IsolatedIncrementalTest {
             f.render(view);
             f.trace("getDerivedStateFromProps", "render");
             f.state("foo", "foo");
-            f.instance().setState(JsPropertyMap.of("foo", "bar"));
+            f.instance().setState(FixtureValues.of("foo", "bar"));
             f.harness.flush();
             f.trace("getDerivedStateFromProps", "render", "componentDidUpdate");
             f.state("foo", "foo");
@@ -317,11 +322,12 @@ public final class IsolatedIncrementalTest {
     }
 
     private static void batching(Fixture f, boolean throwsInCallback) {
-        f.render(f.stateful(JsPropertyMap.of("n", 0), state -> host("div", null, null)));
+        f.render(f.stateful(FixtureValues.of("n", 0), state -> host("div", null, null)));
         final var instance = f.instance();
         if (throwsInCallback) {
-            final NativeView.StateUpdater increment = (state, ignored) -> JsPropertyMap.<@Nullable Object>of(
-                    "n", 1 + Js.asInt(Objects.requireNonNull(state).get("n")));
+            final NativeView.StateUpdater increment = (state, ignored) -> FixtureValues.<@Nullable Object>of(
+                    "n",
+                    1 + FixtureValues.intValue(Objects.requireNonNull(state).get("n")));
             instance.setStateWithCallback(increment, () -> f.trace.add("first callback"));
             instance.setStateWithCallback(increment, () -> {
                 f.trace.add("second callback");
@@ -399,17 +405,18 @@ public final class IsolatedIncrementalTest {
         final IsolatedReconcilerTest.Harness harness = new IsolatedReconcilerTest.Harness();
         final MemoryRenderer.Root root = harness.memory.createRoot(true);
         final ViewConstructorFunction output = IsolatedReconcilerTest.Output::new;
-        final ViewConstructorFunction probe = Probe::new;
+        final ViewConstructorFunction probe = FixtureValues.distinctType(Probe::new);
         final List<String> trace = new ArrayList<>();
-        final JsPropertyMap<@Nullable Object> ref = JsPropertyMap.of("current", null);
+        final JsPropertyMap<@Nullable Object> ref = FixtureValues.of("current", null);
 
         ReactElement stateful(
                 JsPropertyMap<@Nullable Object> initial,
                 Function<JsPropertyMap<@Nullable Object>, @Nullable ReactNode> render) {
-            final var element = ReactElement.createViewElement(probe)
-                    .input("initial", initial)
-                    .input("output", render);
-            props(element).set("ref", ref);
+            final var element = FixtureElement.withRef(
+                    ReactElement.createViewElement(probe)
+                            .input("initial", initial)
+                            .input("output", render),
+                    ref);
             return element;
         }
 
@@ -440,14 +447,14 @@ public final class IsolatedIncrementalTest {
             final var state = Objects.requireNonNull(instance().state());
             final List<String> keys = new ArrayList<>();
             state.forEach(keys::add);
-            equal(entries.length / 2, keys.size());
+            check(entries.length / 2 == keys.size(), "Unexpected state keys: " + keys);
             for (int i = 0; entries.length > i; i += 2) {
-                equal(entries[i + 1], state.get(Js.asString(entries[i])));
+                equal(entries[i + 1], state.get(FixtureValues.stringValue(entries[i])));
             }
         }
 
         void patchNumber(int value) {
-            instance().setStateWithCallback(JsPropertyMap.of("n", value), () -> trace.add("setState " + value));
+            instance().setStateWithCallback(FixtureValues.of("n", value), () -> trace.add("setState " + value));
         }
     }
 

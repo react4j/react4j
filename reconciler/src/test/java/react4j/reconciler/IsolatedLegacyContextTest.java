@@ -22,6 +22,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.FixtureElement;
 import react4j.JsError;
 import react4j.ReactElement;
 import react4j.ReactErrorInfo;
@@ -30,6 +31,7 @@ import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidCatch;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -114,7 +116,7 @@ public final class IsolatedLegacyContextTest {
     }
 
     private static void recursive(Fixture f, boolean factory) {
-        final ViewConstructorFunction[] type = new ViewConstructorFunction[1];
+        final Constructor[] type = new Constructor[1];
         type[0] = f.type(
                 "Recurse",
                 new String[] {"n"},
@@ -123,11 +125,16 @@ public final class IsolatedLegacyContextTest {
                 view -> {
                     f.observe("Recurse", view);
                     final var n = view.context().get("n");
-                    return Js.isTripleEqual(0, n) ? null : child(type[0], null);
+                    return RuntimeValues.same(Js.uncheckedCast(0), n) ? null : child(type[0], null);
                 },
                 view -> {
                     final var n = view.context().get("n");
-                    return JsPropertyMap.<@Nullable Object>of("n", (null == n ? 3 : Js.asInt(n)) - 1);
+                    final int count = null == n || RuntimeValues.same(RuntimeValues.undefined(), n)
+                            ? 3
+                            : FixtureValues.intValue(n);
+                    final var context = FixtureValues.<@Nullable Object>of();
+                    context.set("n", count - 1);
+                    return context;
                 });
         f.initial(child(type[0], null), "Recurse");
         f.trace("Recurse", "Recurse n=2", "Recurse n=1", "Recurse n=0");
@@ -171,7 +178,7 @@ public final class IsolatedLegacyContextTest {
                 view -> {
                     final var locale = view.requireInputs().get("locale");
                     f.trace.add("Intl:provide locale=" + locale);
-                    return JsPropertyMap.<@Nullable Object>of("locale", locale);
+                    return FixtureValues.<@Nullable Object>of("locale", locale);
                 });
         final var localeClass = reader(f, "ShowLocaleClass:read", false, "locale");
         final var localeFunction = reader(f, "ShowLocaleFn:read", true, "locale");
@@ -193,7 +200,7 @@ public final class IsolatedLegacyContextTest {
         final var inner = above ? leaves : f.attach(child(stateful, leaves), f.first);
         final var indirect = child(indirectFunction, child(indirectClass, inner));
         final var tree = above
-                ? f.attach(child(stateful, indirect).input("initial", JsPropertyMap.of("locale", "fr")), f.first)
+                ? f.attach(child(stateful, indirect).input("initial", FixtureValues.of("locale", "fr")), f.first)
                 : child(intl, indirect).input("locale", "fr");
         f.initial(tree, "Intl", "ShowLocaleClass", "ShowLocaleFn");
         f.trace(
@@ -203,7 +210,7 @@ public final class IsolatedLegacyContextTest {
                 "IndirectionClass",
                 "ShowLocaleClass:read locale=fr",
                 "ShowLocaleFn:read locale=fr");
-        f.instance(f.first).setState(above ? JsPropertyMap.of("locale", "gr") : JsPropertyMap.of("x", 1));
+        f.instance(f.first).setState(above ? FixtureValues.of("locale", "gr") : FixtureValues.of("x", 1));
         f.harness.flush();
         if (above) {
             f.trace(
@@ -225,7 +232,7 @@ public final class IsolatedLegacyContextTest {
                 new String[0],
                 false,
                 view -> host("div", null, null),
-                view -> JsPropertyMap.<@Nullable Object>of());
+                view -> FixtureValues.<@Nullable Object>of());
         final var middle = f.type("Middle", null, null, false, LegacyView::children, null);
         final var root = f.type("Root", null, null, false, LegacyView::children, null);
         f.initial(
@@ -236,13 +243,13 @@ public final class IsolatedLegacyContextTest {
                                         .input("predicate", (Predicate<LegacyView>) view -> false),
                                 f.first)),
                 "Child");
-        f.instance(f.first).setState(JsPropertyMap.of());
+        f.instance(f.first).setState(FixtureValues.of());
         f.harness.flush();
         rootShape(f.root, "div()");
     }
 
     private static void unwind(Fixture f) {
-        final ViewConstructorFunction[] provider = new ViewConstructorFunction[1];
+        final Constructor[] provider = new Constructor[1];
         provider[0] = f.type(
                 "ContextProvider",
                 null,
@@ -252,10 +259,11 @@ public final class IsolatedLegacyContextTest {
                     if (Boolean.TRUE.equals(view.getState().get("throwError"))) {
                         throw new IllegalStateException("intentional provider failure");
                     }
-                    final int depth = Js.asInt(view.requireInputs().get("depth"));
+                    final int depth =
+                            FixtureValues.intValue(view.requireInputs().get("depth"));
                     return depth < 4 ? child(provider[0], null).input("depth", depth + 1) : host("div", null, null);
                 },
-                view -> JsPropertyMap.<@Nullable Object>of());
+                view -> FixtureValues.<@Nullable Object>of());
         final ViewConstructorFunction root = Catcher::new;
         props(root).set("displayName", "Root");
         f.initial(
@@ -263,7 +271,7 @@ public final class IsolatedLegacyContextTest {
                         .input("trace", f.trace),
                 "ContextProvider");
         rootShape(f.root, "div()");
-        f.instance(f.first).setState(JsPropertyMap.of("throwError", true));
+        f.instance(f.first).setState(FixtureValues.of("throwError", true));
         final var log = captureWarnings(f.harness::flush);
         if (f.development) {
             check(
@@ -287,17 +295,17 @@ public final class IsolatedLegacyContextTest {
         final var element = child(type, null)
                 .input("mount", (Consumer<LegacyView>) view -> {
                     f.trace.add("componentDidMount");
-                    view.setState(JsPropertyMap.of("setStateInCDU", true));
+                    view.setState(FixtureValues.of("setStateInCDU", true));
                 })
                 .input("update", (Consumer<LegacyView>) view -> {
                     f.trace.add("componentDidUpdate");
                     if (Boolean.TRUE.equals(view.getState().get("setStateInCDU"))) {
-                        view.setState(JsPropertyMap.of("setStateInCDU", false));
+                        view.setState(FixtureValues.of("setStateInCDU", false));
                     }
                 })
                 .input("receive", (Consumer<LegacyView>) view -> {
                     f.trace.add("componentWillReceiveProps");
-                    view.setState(JsPropertyMap.of("setStateInCDU", true));
+                    view.setState(FixtureValues.of("setStateInCDU", true));
                 })
                 .input("predicate", (Predicate<LegacyView>) view -> {
                     f.trace.add("shouldComponentUpdate");
@@ -328,7 +336,7 @@ public final class IsolatedLegacyContextTest {
                 new String[] {"count"},
                 false,
                 LegacyView::children,
-                view -> JsPropertyMap.<@Nullable Object>of(
+                view -> FixtureValues.<@Nullable Object>of(
                         "count", view.getState().get("count")));
         final var hasName = 46 == number;
         final var child = f.type(
@@ -347,18 +355,18 @@ public final class IsolatedLegacyContextTest {
                 new String[] {"name"},
                 false,
                 LegacyView::children,
-                view -> JsPropertyMap.<@Nullable Object>of(
+                view -> FixtureValues.<@Nullable Object>of(
                         "name", view.getState().get("name")));
         final var plain = f.type("MiddleScu", null, null, false, LegacyView::children, null);
         final var topChild = 43 == number
                 ? child(plain, child(child, null))
                 : f.attach(
-                        child(middle, child(child, null)).input("initial", JsPropertyMap.of("name", "brian")),
+                        child(middle, child(child, null)).input("initial", FixtureValues.of("name", "brian")),
                         f.second);
         final var middleChild = 45 <= number
                 ? child(plain, topChild).input("predicate", (Predicate<LegacyView>) view -> false)
                 : topChild;
-        final var element = f.attach(child(top, middleChild).input("initial", JsPropertyMap.of("count", 0)), f.first);
+        final var element = f.attach(child(top, middleChild).input("initial", FixtureValues.of("count", 0)), f.first);
         if (43 == number) {
             f.initial(element, "Child", "TopContextProvider");
         } else {
@@ -366,7 +374,7 @@ public final class IsolatedLegacyContextTest {
         }
         final var before = hasName ? "Child count=0 name=brian" : "Child count=0";
         equal(List.of(before), f.trace);
-        f.instance(f.first).setState(JsPropertyMap.of("count", 1));
+        f.instance(f.first).setState(FixtureValues.of("count", 1));
         f.harness.flush();
         if (45 <= number) {
             equal(List.of(before), f.trace);
@@ -374,13 +382,13 @@ public final class IsolatedLegacyContextTest {
             f.trace(before, "Child count=1");
         }
         if (hasName) {
-            f.instance(f.second).setState(JsPropertyMap.of("name", "not brian"));
+            f.instance(f.second).setState(FixtureValues.of("name", "not brian"));
             f.harness.flush();
             f.trace(before, "Child count=1 name=not brian");
         }
     }
 
-    private static ViewConstructorFunction provider(Fixture f, String name, String key) {
+    private static Constructor provider(Fixture f, String name, String key) {
         return f.type(
                 name,
                 null,
@@ -390,11 +398,11 @@ public final class IsolatedLegacyContextTest {
                     f.observe(name, view);
                     return view.children();
                 },
-                view -> JsPropertyMap.<@Nullable Object>of(
+                view -> FixtureValues.<@Nullable Object>of(
                         key, view.requireInputs().get(key)));
     }
 
-    private static ViewConstructorFunction reader(Fixture f, String name, boolean function, String... keys) {
+    private static Constructor reader(Fixture f, String name, boolean function, String... keys) {
         return f.type(
                 name,
                 0 == keys.length ? null : keys,
@@ -407,8 +415,8 @@ public final class IsolatedLegacyContextTest {
                 null);
     }
 
-    private static ReactElement child(ViewConstructorFunction type, @Nullable ReactNode child) {
-        return ReactElement.createViewElement(type).input("children", child);
+    private static ReactElement child(Object type, @Nullable ReactNode child) {
+        return FixtureElement.create(type, null, null, FixtureValues.of("children", child));
     }
 
     private static ReactElement keyed(String key, ReactElement element) {
@@ -452,14 +460,14 @@ public final class IsolatedLegacyContextTest {
         final IsolatedReconcilerTest.Harness harness = new IsolatedReconcilerTest.Harness();
         final MemoryRenderer.Root root = harness.memory.createRoot(true);
         final List<String> trace = new ArrayList<>();
-        final JsPropertyMap<@Nullable Object> first = JsPropertyMap.of("current", null);
-        final JsPropertyMap<@Nullable Object> second = JsPropertyMap.of("current", null);
+        final JsPropertyMap<@Nullable Object> first = FixtureValues.of("current", null);
+        final JsPropertyMap<@Nullable Object> second = FixtureValues.of("current", null);
 
         Fixture(boolean development) {
             this.development = development;
         }
 
-        ViewConstructorFunction type(
+        Constructor type(
                 String name,
                 @Nullable String @Nullable [] read,
                 @Nullable String @Nullable [] write,
@@ -480,11 +488,11 @@ public final class IsolatedLegacyContextTest {
             if (null != write) {
                 properties.set("childContextTypes", keys(write));
             }
-            return Js.uncheckedCast(constructor);
+            return constructor;
         }
 
         private Object keys(@Nullable String[] names) {
-            final var keys = JsPropertyMap.of();
+            final var keys = FixtureValues.of();
             for (final var name : names) {
                 keys.set(Objects.requireNonNull(name), ANY_CONTEXT);
             }
@@ -499,7 +507,7 @@ public final class IsolatedLegacyContextTest {
             keys.sort(String::compareTo);
             for (final var key : keys) {
                 final var value = context.get(key);
-                if (!Js.isTripleEqual(Js.undefined(), value)) {
+                if (!RuntimeValues.same(RuntimeValues.undefined(), value)) {
                     result.append(' ').append(key).append('=').append(value);
                 }
             }
@@ -507,8 +515,7 @@ public final class IsolatedLegacyContextTest {
         }
 
         ReactElement attach(ReactElement view, JsPropertyMap<@Nullable Object> ref) {
-            props(view).set("ref", ref);
-            return view;
+            return FixtureElement.withRef(view, ref);
         }
 
         LegacyView instance(JsPropertyMap<@Nullable Object> ref) {
@@ -559,7 +566,7 @@ public final class IsolatedLegacyContextTest {
             constructorContext = context;
             useConstructorContext = function && null != provide;
             final var initial = inputs.get("initial");
-            applyState(null == initial ? JsPropertyMap.of() : Js.uncheckedCast(initial));
+            applyState(null == initial ? FixtureValues.of() : Js.uncheckedCast(initial));
             if (null != provide) {
                 props(this).set("getChildContext", (LegacyProvide) () -> provide.apply(this));
             }

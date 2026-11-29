@@ -22,6 +22,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.FixtureElement;
 import react4j.JsError;
 import react4j.ReactElement;
 import react4j.ReactErrorInfo;
@@ -30,6 +31,7 @@ import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidCatch;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -115,14 +117,14 @@ public final class IsolatedOtherHostTest {
     public static void reorder(boolean persistent) {
         final var memory = new IsolatedReconcilerTest.Harness().memory;
         final var root = persistent ? memory.createPersistentRoot(false) : memory.createRoot(false);
-        final var child = ReactElement.createViewElement(TITLES).input("chars", BEFORE);
         final @Nullable Object[] ref = {null};
-        props(child).set("ref", (Ref) value -> ref[0] = value);
+        final var child = FixtureElement.withRef(
+                ReactElement.createViewElement(TITLES).input("chars", BEFORE), (Ref) value -> ref[0] = value);
         root.render(host("outer", null, child), null);
         final var outer = first(root.getChildren());
         equal(BEFORE, titleOrder(first(children(outer))));
         final var instance = (Titles) Objects.requireNonNull(ref[0]);
-        instance.setState(JsPropertyMap.of("chars", AFTER));
+        instance.setState(FixtureValues.of("chars", AFTER));
         final var next = first(root.getChildren());
         equal(AFTER, titleOrder(first(children(next))));
         if (persistent) {
@@ -154,7 +156,7 @@ public final class IsolatedOtherHostTest {
         check(first != next, "The persistent host creates a replacement after a property update");
         equal("foo", committedProp(first, "foo"));
         equal("bar", committedProp(next, "foo"));
-        equal(1, Js.coerceToInt(props(memory.getPersistentCounters()).get("hostCloneCounter")));
+        equal(1, RuntimeValues.coerceToInt(props(memory.getPersistentCounters()).get("hostCloneCounter")));
 
         root.render(persistentText("a", "a", "1"), null);
         final var initial = first(root.getChildren());
@@ -192,12 +194,13 @@ public final class IsolatedOtherHostTest {
         props(classComponent).set("displayName", "ClassComponent");
         props(function).set("displayName", "FunctionComponent");
         props(function).set("functionComponent", true);
-        final var child = source(host("View", null, null), 3);
-        props(child).set("ref", (Ref) value -> {
-            if (null != value) {
-                throw new IllegalStateException("current host ref");
-            }
-        });
+        final var child = source(
+                FixtureElement.withRef(host("View", null, null), (Ref) value -> {
+                    if (null != value) {
+                        throw new IllegalStateException("current host ref");
+                    }
+                }),
+                3);
         final var inner =
                 source(ReactElement.createViewElement(function).input("output", (Supplier<ReactNode>) () -> child), 2);
         final var outer = source(
@@ -215,7 +218,7 @@ public final class IsolatedOtherHostTest {
     }
 
     private static ReactElement source(ReactElement element, double line) {
-        props(element).set("_source", JsPropertyMap.of("fileName", "NativeFixture.java", "lineNumber", line));
+        props(element).set("_source", FixtureValues.of("fileName", "NativeFixture.java", "lineNumber", line));
         return element;
     }
 
@@ -223,8 +226,7 @@ public final class IsolatedOtherHostTest {
         final var memory = new IsolatedReconcilerTest.Harness().memory;
         final var root = persistent ? memory.createPersistentRoot(false) : memory.createRoot(false);
         final var counts = new ArrayList<Integer>();
-        root.render(
-                ReactElement.createViewElement(MOUNT_CALLBACK).input("callback", countArguments(counts::add)), null);
+        root.render(ReactElement.createViewElement(MOUNT_CALLBACK).input("callback", stateCallback(counts::add)), null);
         equal(List.of(0), counts);
         rootShape(root, "");
     }
@@ -248,9 +250,13 @@ public final class IsolatedOtherHostTest {
         final var result = new StringBuilder();
         for (final var node : Js.<Object[]>uncheckedCast(children(parent))) {
             final var hidden = props(Objects.requireNonNull(props(node).get("props")));
-            result.append(Js.asString(hidden.get("title")));
+            result.append(FixtureValues.stringValue(hidden.get("title")));
         }
         return result.toString();
+    }
+
+    private static NativeView.StateCallback stateCallback(ArgumentCount callback) {
+        return RuntimeValues.IS_JAVASCRIPT ? countArguments(callback) : () -> callback.take(0);
     }
 
     @JsMethod
@@ -267,7 +273,7 @@ public final class IsolatedOtherHostTest {
     }
 
     private static final class RefObserver extends NativeView implements OnComponentDidMount, OnComponentDidUpdate {
-        private final JsPropertyMap<@Nullable Object> _ref = JsPropertyMap.of("current", null);
+        private final JsPropertyMap<@Nullable Object> _ref = FixtureValues.of("current", null);
 
         @JsConstructor
         RefObserver(JsPropertyMap<@Nullable Object> inputs) {
@@ -279,8 +285,8 @@ public final class IsolatedOtherHostTest {
             final var inputs = requireInputs();
             final ReactElement shape;
             if (Boolean.TRUE.equals(inputs.get("visible"))) {
-                shape = ReactElement.createViewElement(SHAPE).input("trace", inputs.get("trace"));
-                props(shape).set("ref", _ref);
+                shape = FixtureElement.withRef(
+                        ReactElement.createViewElement(SHAPE).input("trace", inputs.get("trace")), _ref);
             } else {
                 shape = null;
             }
@@ -329,7 +335,7 @@ public final class IsolatedOtherHostTest {
         @Override
         public ReactNode render() {
             final var state = state();
-            final var chars = Js.asString((null == state ? requireInputs() : state).get("chars"));
+            final var chars = FixtureValues.stringValue((null == state ? requireInputs() : state).get("chars"));
             final var children = new ReactElement[chars.length()];
             for (int i = 0; i < children.length; i++) {
                 final var label = chars.substring(i, i + 1);
@@ -355,7 +361,7 @@ public final class IsolatedOtherHostTest {
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             Js.<List<String>>uncheckedCast(requireInputs().get("reported")).add(info.componentStack);
-            setState(JsPropertyMap.of("failed", true));
+            setState(FixtureValues.of("failed", true));
         }
     }
 
@@ -373,7 +379,7 @@ public final class IsolatedOtherHostTest {
         @Override
         public void componentDidMount() {
             setStateWithCallback(
-                    JsPropertyMap.of(), Js.uncheckedCast(requireInputs().get("callback")));
+                    FixtureValues.of(), Js.uncheckedCast(requireInputs().get("callback")));
         }
     }
 }

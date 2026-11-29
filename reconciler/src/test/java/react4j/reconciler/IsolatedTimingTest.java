@@ -10,19 +10,21 @@ import static react4j.reconciler.IsolatedReconcilerTest.rootShape;
 import static react4j.reconciler.IsolatedSchedulingTest.untilYield;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
 import jsinterop.annotations.JsMethod;
-import jsinterop.annotations.JsPackage;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.FixtureElement;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -33,6 +35,7 @@ import react4j.internal.OnComponentDidCatch;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
 import react4j.internal.OnComponentWillUnmount;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -44,7 +47,8 @@ public final class IsolatedTimingTest {
     private IsolatedTimingTest() {}
 
     public static void cases(int number, boolean development) {
-        captureTimeline(timeline -> {
+        final var timeline = new Timeline();
+        final Reconciler.Task exercise = () -> {
             final var f = new Fixture(timeline);
             switch (number) {
                 case 0 -> {
@@ -108,7 +112,7 @@ public final class IsolatedTimingTest {
                 }
                 case 15 -> {
                     final var foo = f.plain("Foo");
-                    final var memo = raw(JsPropertyMap.of("$$typeof", React.Memo, "type", foo));
+                    final var memo = raw(FixtureValues.of("$$typeof", React.Memo, "type", foo));
                     f.render(f.parent(memo));
                     f.measuredInOrder("Foo [mount]", "Parent [mount]");
                 }
@@ -116,7 +120,7 @@ public final class IsolatedTimingTest {
                 case 17 -> {
                     final var component = f.named("Component");
                     final var node = f.view(component, null)
-                            .input("didMount", (Consumer<Probe>) view -> view.setState(JsPropertyMap.of("step", 2)));
+                            .input("didMount", (Consumer<Probe>) view -> view.setState(FixtureValues.of("step", 2)));
                     f.harness.memory.flushSync(() -> f.root.render(node, null));
                     f.measuredInOrder(
                             "Component [mount]",
@@ -136,7 +140,12 @@ public final class IsolatedTimingTest {
                 default -> throw new AssertionError(number);
             }
             timeline.completed();
-        });
+        };
+        if (RuntimeValues.IS_JAVASCRIPT) {
+            captureTimeline(exercise, timeline::mark, timeline::measure, timeline::clearMarks, timeline::clearMeasures);
+        } else {
+            exercise.run();
+        }
     }
 
     private static void forwardRefs(Fixture f) {
@@ -157,16 +166,14 @@ public final class IsolatedTimingTest {
     }
 
     private static ReactElement forward(Forward render) {
-        return raw(JsPropertyMap.of("$$typeof", React.ForwardRef, "render", render));
+        return raw(FixtureValues.of("$$typeof", React.ForwardRef, "render", render));
     }
 
     private static void stateBelowParents(Fixture f) {
-        final var refA = JsPropertyMap.<@Nullable Object>of("current", null);
-        final var refB = JsPropertyMap.<@Nullable Object>of("current", null);
-        final var a = f.view(f.named("A"), null);
-        final var b = f.view(f.named("B"), null);
-        props(a).set("ref", refA);
-        props(b).set("ref", refB);
+        final var refA = FixtureValues.<@Nullable Object>of("current", null);
+        final var refB = FixtureValues.<@Nullable Object>of("current", null);
+        final var a = FixtureElement.withRef(f.view(f.named("A"), null), refA);
+        final var b = FixtureElement.withRef(f.view(f.named("B"), null), refB);
         f.render(f.parent(array(f.parent(f.parent(a)), f.parent(b))));
         f.timeline.reset();
         setState(refA);
@@ -177,7 +184,7 @@ public final class IsolatedTimingTest {
     }
 
     private static void setState(JsPropertyMap<@Nullable Object> ref) {
-        Js.<Probe>uncheckedCast(Objects.requireNonNull(ref.get("current"))).setState(JsPropertyMap.of());
+        Js.<Probe>uncheckedCast(Objects.requireNonNull(ref.get("current"))).setState(FixtureValues.of());
     }
 
     private static void cascading(Fixture f, boolean secondRoot) {
@@ -186,7 +193,7 @@ public final class IsolatedTimingTest {
             if (secondRoot) {
                 other.render(f.child(), null);
             } else {
-                view.setState(JsPropertyMap.of());
+                view.setState(FixtureValues.of());
             }
         });
         f.render(secondRoot ? target : f.parent(target));
@@ -206,7 +213,7 @@ public final class IsolatedTimingTest {
         final var type = f.named(name);
         props(type).set("componentClass", type);
         if (8 == number) {
-            props(type).set("childContextTypes", JsPropertyMap.of("foo", ANY_CONTEXT));
+            props(type).set("childContextTypes", FixtureValues.of("foo", ANY_CONTEXT));
         }
         final var element = f.view(type, null).input("hooks", 7 == number ? "state" : "all");
         final var warning = captureWarnings(() -> f.render(7 == number ? f.parent(element) : element));
@@ -308,7 +315,7 @@ public final class IsolatedTimingTest {
         f.timeline.reset();
         f.render(f.parent(array(a.dup(), b.dup(), a.dup(), b.dup().input("didUpdate", (Consumer<Probe>) view -> {
             if (null == Objects.requireNonNull(view.state()).get("cascaded")) {
-                view.setState(JsPropertyMap.of("cascaded", true));
+                view.setState(FixtureValues.of("cascaded", true));
             }
         }))));
         f.measuredInOrder(
@@ -320,7 +327,7 @@ public final class IsolatedTimingTest {
 
     private static void lazyTiming(Fixture f) {
         final var pending = new IsolatedWrappedViewsTest.Pending();
-        final var lazy = raw(JsPropertyMap.of("$$typeof", React.Lazy, "_status", -1, "_ctor", (Load) () -> pending));
+        final var lazy = raw(FixtureValues.of("$$typeof", React.Lazy, "_status", -1, "_ctor", (Load) () -> pending));
         final var spinner = f.view(f.named("Spinner"), null);
         f.render(f.parent(ReactElement.createSuspense(null, spinner, 5000, lazy).input("maxDuration", 5000)));
         f.measuredInOrder("Spinner [mount]", "Parent [mount]");
@@ -342,17 +349,22 @@ public final class IsolatedTimingTest {
     }
 
     private static ReactElement raw(Object type) {
-        final var element = host("temporary", null, null);
-        props(element).set("type", type);
+        final var element = FixtureElement.withType(host("temporary", null, null), type);
         return element;
     }
 
     @JsMethod
-    private static native void captureTimeline(Exercise exercise);
+    private static native void captureTimeline(
+            Reconciler.Task exercise, Mark mark, Measure measure, Mark clearMarks, Mark clearMeasures);
 
     @JsFunction
-    private interface Exercise {
-        void run(Timeline timeline);
+    private interface Mark {
+        void run(String name);
+    }
+
+    @JsFunction
+    private interface Measure {
+        void run(String name, String mark);
     }
 
     @JsFunction
@@ -380,34 +392,93 @@ public final class IsolatedTimingTest {
         JsPropertyMap<@Nullable Object> get();
     }
 
-    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-    private interface Timeline {
-        String[] labels();
+    private static final class Timeline implements ReconcilerHost.TimingReporter {
+        private final HashSet<String> _marks = new HashSet<>();
+        private final HashMap<String, ArrayList<String>> _stacks = new HashMap<>();
+        private final HashSet<String> _measures = new HashSet<>();
+        private final ArrayList<String> _invalid = new ArrayList<>();
+        private final ArrayList<String> _labels = new ArrayList<>();
 
-        void reset();
+        @Override
+        public void mark(String name) {
+            if (!_marks.add(name)) {
+                _invalid.add("Duplicate mark: " + name);
+            }
+            _stacks.computeIfAbsent(owner(name), ignored -> new ArrayList<>()).add(name);
+        }
 
-        void completed();
+        @Override
+        public void measure(String label, String mark) {
+            if (!_marks.contains(mark)) {
+                _invalid.add("Missing mark: " + mark);
+            }
+            final var root = owner(mark);
+            final var stack = _stacks.get(root);
+            if (null == stack || stack.isEmpty() || !mark.equals(stack.remove(stack.size() - 1))) {
+                _invalid.add("Wrong measurement nesting: " + mark);
+            }
+            if (null != stack && stack.isEmpty()) {
+                _stacks.remove(root);
+            }
+            _labels.add(label);
+            _measures.add(label);
+        }
+
+        @Override
+        public void clearMarks(String name) {
+            _marks.remove(name);
+        }
+
+        @Override
+        public void clearMeasures(String name) {
+            _measures.remove(name);
+        }
+
+        private List<String> labels() {
+            return _labels;
+        }
+
+        private void reset() {
+            completed();
+            _labels.clear();
+        }
+
+        private void completed() {
+            check(
+                    _marks.isEmpty() && _measures.isEmpty() && _stacks.isEmpty() && _invalid.isEmpty(),
+                    "User Timing did not clean up: " + List.of(_marks, _measures, _stacks.keySet(), _invalid));
+        }
+
+        private static String owner(String name) {
+            return name.substring(name.lastIndexOf(" [root "));
+        }
     }
 
     private static final class Fixture {
-        final IsolatedReconcilerTest.Harness harness = new IsolatedReconcilerTest.Harness(true);
-        final MemoryRenderer.Root root = harness.memory.createRoot(true);
+        final IsolatedReconcilerTest.Harness harness;
+        final MemoryRenderer.Root root;
         final Timeline timeline;
         final ViewConstructorFunction parent = plain("Parent");
         final ViewConstructorFunction child = plain("Child");
 
         Fixture(Timeline timeline) {
             this.timeline = timeline;
+            harness = new IsolatedReconcilerTest.Harness(true, false, timeline);
+            root = harness.memory.createRoot(true);
         }
 
         ViewConstructorFunction plain(String name) {
-            final ViewConstructorFunction type = Plain::new;
-            props(type).set("displayName", name);
-            return type;
+            return named(name, Plain::new);
         }
 
         ViewConstructorFunction named(String name) {
-            final ViewConstructorFunction type = Probe::new;
+            return named(name, Probe::new);
+        }
+
+        private static ViewConstructorFunction named(String name, ViewConstructorFunction factory) {
+            // Each named type carries independent component metadata.
+            @SuppressWarnings("UnnecessaryMethodReference")
+            final ViewConstructorFunction type = factory::construct;
             props(type).set("displayName", name);
             return type;
         }
@@ -438,7 +509,7 @@ public final class IsolatedTimingTest {
             }
             check(
                     substrings.length == next,
-                    "Expected ordered timing labels " + List.of(substrings) + " in " + List.of(entries));
+                    "Expected ordered timing labels " + List.of(substrings) + " in " + entries);
         }
 
         int count(String substring) {
@@ -475,12 +546,12 @@ public final class IsolatedTimingTest {
         @JsConstructor
         Probe(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of());
+            applyState(FixtureValues.of());
             final var hooks = inputs.get("hooks");
             if (null != hooks) {
                 final Hook initial = () -> {
                     if ("state".equals(hooks)) {
-                        setState(JsPropertyMap.of());
+                        setState(FixtureValues.of());
                     }
                 };
                 final var record = props(this);
@@ -489,7 +560,7 @@ public final class IsolatedTimingTest {
                 if ("all".equals(hooks)) {
                     record.set("UNSAFE_componentWillUpdate", (Hook) () -> {});
                     record.set("shouldComponentUpdate", (Predicate) () -> true);
-                    record.set("getChildContext", (ChildContext) () -> JsPropertyMap.<@Nullable Object>of("foo", 42));
+                    record.set("getChildContext", (ChildContext) () -> FixtureValues.<@Nullable Object>of("foo", 42));
                 }
             }
         }
@@ -535,7 +606,7 @@ public final class IsolatedTimingTest {
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(JsPropertyMap.of("error", error));
+            setState(FixtureValues.of("error", error));
         }
 
         @Override

@@ -191,7 +191,7 @@ public final class IsolatedTriangleTest {
                 case FLUSH_ALL -> harness.flush();
                 case STEP -> {
                     expectedCounter = value;
-                    harness.memory.deferredUpdates(() -> component.setState(JsPropertyMap.of("counter", value)));
+                    harness.memory.deferredUpdates(() -> component.setState(FixtureValues.of("counter", value)));
                 }
                 case INTERRUPT -> component.forceUpdate();
                 case TOGGLE -> {
@@ -200,7 +200,7 @@ public final class IsolatedTriangleTest {
                     if (!added) {
                         active.remove(triangle);
                     }
-                    triangle.setState(JsPropertyMap.of("active", added));
+                    triangle.setState(FixtureValues.of("active", added));
                 }
                 case EXPIRE -> {
                     harness.advance(value);
@@ -245,12 +245,15 @@ public final class IsolatedTriangleTest {
             super(inputs);
             tree = Js.uncheckedCast(inputs.get("tree"));
             tree.app = this;
-            applyState(JsPropertyMap.of("counter", 0));
+            applyState(FixtureValues.of("counter", 0));
         }
 
         @Override
         public ReactNode render() {
-            return tree.triangle(DEPTH, Js.asInt(Objects.requireNonNull(state()).get("counter")), 0);
+            return tree.triangle(
+                    DEPTH,
+                    FixtureValues.intValue(Objects.requireNonNull(state()).get("counter")),
+                    0);
         }
     }
 
@@ -267,12 +270,12 @@ public final class IsolatedTriangleTest {
         Triangle(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
             tree = Js.uncheckedCast(inputs.get("tree"));
-            depth = Js.asInt(inputs.get("depth"));
+            depth = FixtureValues.intValue(inputs.get("depth"));
             tree.triangles.add(this);
             if (0 == depth) {
                 tree.leaves.add(this);
             }
-            applyState(JsPropertyMap.of("active", false));
+            applyState(FixtureValues.of("active", false));
             props(this).set("shouldComponentUpdate", (ShouldUpdate) this::shouldComponentUpdate);
         }
 
@@ -290,10 +293,11 @@ public final class IsolatedTriangleTest {
                     .consumer()
                     .render(activeDepth -> tree.counters.consumer().render(contextCounter -> {
                         final var inputs = requireInputs();
-                        final int counter = Js.asInt(inputs.get("counter"));
+                        final int counter = FixtureValues.intValue(inputs.get("counter"));
                         final boolean active = Boolean.TRUE.equals(
                                 Objects.requireNonNull(state()).get("active"));
-                        final int depthFromInputs = Js.asInt(inputs.get("activeDepth")) + (active ? 1 : 0);
+                        final int depthFromInputs =
+                                FixtureValues.intValue(inputs.get("activeDepth")) + (active ? 1 : 0);
                         final int depthFromContext = (null == activeDepth ? 0 : activeDepth) + (active ? 1 : 0);
                         if (0 == depth) {
                             return host("span", null, null)

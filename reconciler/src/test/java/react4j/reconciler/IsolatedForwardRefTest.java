@@ -14,13 +14,12 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
-import jsinterop.annotations.JsPackage;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.FixtureElement;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -28,6 +27,7 @@ import react4j.ReactErrorInfo;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidCatch;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -69,7 +69,7 @@ public final class IsolatedForwardRefTest {
         final var type = forward((inputs, ref) -> f.view(() -> bind(
                 ReactElement.createViewElement(child).input("trace", f.trace).input("value", inputs.get("value")),
                 ref)));
-        final var initial = element(type).input("value", 123);
+        final var initial = element(type).input("value", 123d);
         if (0 == number) {
             f.render(initial);
             f.expect(123d);
@@ -78,23 +78,23 @@ public final class IsolatedForwardRefTest {
         if (3 == number) {
             final @Nullable Object[] current = {null};
             final int[] count = {0};
-            bind(initial, (Ref) value -> {
+            final var bound = bind(initial, (Ref) value -> {
                 current[0] = value;
                 count[0]++;
             });
-            f.render(initial);
+            f.render(bound);
             f.expect(123d);
             final var instance = current[0];
             check(instance instanceof Child, "Callback ref receives the mounted child");
             equal(1, count[0]);
-            f.render(initial.dup().input("value", 456));
+            f.render(bound.dup().input("value", 456d));
             f.expect(456d);
             check(current[0] == instance, "Updating props preserves child and ref identity");
             equal(1, count[0]);
         } else {
             final var ref = ref();
-            bind(initial, ref);
-            f.render(2 == number ? host("div", null, array(div(), initial, div())) : initial);
+            final var bound = bind(initial, ref);
+            f.render(2 == number ? host("div", null, array(div(), bound, div())) : bound);
             f.expect(123d);
             check(ref.get("current") instanceof Child, "Ref is forwarded to the child view");
         }
@@ -145,7 +145,7 @@ public final class IsolatedForwardRefTest {
             return element(forward);
         }));
         f.expect("App", "Forward", "Middle", "Inner");
-        Js.<Child>uncheckedCast(Objects.requireNonNull(viewRef.get("current"))).setState(JsPropertyMap.of());
+        Js.<Child>uncheckedCast(Objects.requireNonNull(viewRef.get("current"))).setState(FixtureValues.of());
         f.harness.flush();
         f.expect("Inner");
         rootShape(f.root, "div()");
@@ -178,15 +178,15 @@ public final class IsolatedForwardRefTest {
             type.set("displayName", "Foo");
         }
         final PropTypeValidator.Validator required = (values, property, owner, location, publicName, secret) -> {
-            final var input = props(Objects.requireNonNull(values)).get(property);
-            if ("undefined".equals(Js.typeof(input))) {
-                return error(
+            final var input = RuntimeValues.get(Objects.requireNonNull(values), property);
+            if ("undefined".equals(RuntimeValues.typeof(input))) {
+                return FixtureValues.error(
                         "The prop `required` is marked as required in `" + owner + "`, but its value is `undefined`.");
             }
             return null;
         };
-        type.set("propTypes", JsPropertyMap.of("required", required));
-        type.set("defaultProps", JsPropertyMap.of("optional", "default"));
+        type.set("propTypes", FixtureValues.of("required", required));
+        type.set("defaultProps", FixtureValues.of("optional", "default"));
         final var ref = ref();
         final var node = bind(element(type), ref);
         if (!displayName) {
@@ -281,26 +281,24 @@ public final class IsolatedForwardRefTest {
     }
 
     private static ReactElement element(Object type) {
-        final var element = div();
-        props(element).set("type", type);
+        final var element = FixtureElement.withType(div(), type);
         return element;
     }
 
     private static JsPropertyMap<@Nullable Object> forward(Forward render) {
-        return JsPropertyMap.of("$$typeof", React.ForwardRef, "render", render);
+        return FixtureValues.of("$$typeof", React.ForwardRef, "render", render);
     }
 
     private static Object memo(Object type, @Nullable Compare compare) {
-        return JsPropertyMap.of("$$typeof", React.Memo, "type", type, "compare", compare);
+        return FixtureValues.of("$$typeof", React.Memo, "type", type, "compare", compare);
     }
 
     private static JsPropertyMap<@Nullable Object> ref() {
-        return JsPropertyMap.of("current", null);
+        return FixtureValues.of("current", null);
     }
 
     private static ReactElement bind(ReactElement element, @Nullable Object ref) {
-        props(element).set("ref", ref);
-        return element;
+        return FixtureElement.withRef(element, ref);
     }
 
     private static @Nullable Object refType(JsPropertyMap<@Nullable Object> ref) {
@@ -330,9 +328,6 @@ public final class IsolatedForwardRefTest {
     private interface Compare {
         boolean equal(JsPropertyMap<@Nullable Object> old, JsPropertyMap<@Nullable Object> next);
     }
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Error")
-    private static native JsError error(String message);
 
     private static final class Fixture {
         final IsolatedReconcilerTest.Harness harness;
@@ -396,7 +391,7 @@ public final class IsolatedForwardRefTest {
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             Js.<List<Object>>uncheckedCast(requireInputs().get("trace")).add("ErrorBoundary.componentDidCatch");
-            setState(JsPropertyMap.of("error", error));
+            setState(FixtureValues.of("error", error));
         }
     }
 }

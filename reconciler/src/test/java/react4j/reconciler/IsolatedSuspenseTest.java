@@ -15,12 +15,12 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.FixtureElement;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -29,6 +29,7 @@ import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
 import react4j.internal.OnComponentWillUnmount;
 import react4j.internal.OnShouldComponentUpdate;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -144,7 +145,7 @@ public final class IsolatedSuspenseTest {
                         () -> {
                             if (!ready[0]) {
                                 s.lines.add("Suspend!");
-                                return suspend(pending);
+                                return Reconciler.suspend(pending);
                             }
                             return s.logText("Async");
                         },
@@ -161,9 +162,9 @@ public final class IsolatedSuspenseTest {
             }
             case 3 -> {
                 final var pending = new IsolatedWrappedViewsTest.Pending();
-                final var lazy = host("i", null, null);
-                props(lazy).set("type", JsPropertyMap.of("$$typeof", React.Lazy, "_status", -1, "_ctor", (Loader)
-                        () -> pending));
+                final var lazy = FixtureElement.withType(
+                        host("i", null, null),
+                        FixtureValues.of("$$typeof", React.Lazy, "_status", -1, "_ctor", (Loader) () -> pending));
                 lazy.input("name", "Hi").input("scenario", s).input("mode", "text");
                 s.render(s.boundary(5000, "Loading...", lazy));
                 s.yields("Loading...");
@@ -315,7 +316,7 @@ public final class IsolatedSuspenseTest {
                 s.time(100);
                 s.yields("Promise resolved [B:1]", "B:1", "Unmount [Loading...]", "Mount [B:1]");
                 s.visible("AB:1C");
-                Objects.requireNonNull(s.stateful).setState(JsPropertyMap.of("step", 2));
+                Objects.requireNonNull(s.stateful).setState(FixtureValues.of("step", 2));
                 s.yields("Suspend! [B:2]", "Loading...", "Mount [Loading...]");
                 s.visible("Loading...");
                 s.time(100);
@@ -337,7 +338,7 @@ public final class IsolatedSuspenseTest {
                 s.render(app.dup());
                 s.yields("Stateful: 1", "Suspend! [B]", "Loading...");
                 s.visible("Loading...");
-                Objects.requireNonNull(s.stateful).setState(JsPropertyMap.of("step", 2));
+                Objects.requireNonNull(s.stateful).setState(FixtureValues.of("step", 2));
                 s.yields("Stateful: 2", "Suspend! [B]", "Loading...");
                 s.visible("Loading...");
                 s.time(1000);
@@ -359,12 +360,12 @@ public final class IsolatedSuspenseTest {
                 s.flush();
                 s.yields("Step: 1");
                 s.visible("Step: 1");
-                Objects.requireNonNull(s.stateful).setState(JsPropertyMap.of("step", 2));
+                Objects.requireNonNull(s.stateful).setState(FixtureValues.of("step", 2));
                 s.flush();
                 s.yields("Suspend! [Step: 2]", "Loading...");
                 s.time(500);
                 s.visible("Loading...");
-                Objects.requireNonNull(s.stateful).setState(JsPropertyMap.of("step", 3));
+                Objects.requireNonNull(s.stateful).setState(FixtureValues.of("step", 3));
                 s.flush();
                 s.yields("Suspend! [Step: 3]");
                 s.visible("Loading...");
@@ -377,12 +378,6 @@ public final class IsolatedSuspenseTest {
             default -> throw new AssertionError(number);
         }
     }
-
-    @JsMethod
-    static native <T> T suspend(Object pending);
-
-    @JsMethod
-    private static native Object failure(String message);
 
     @JsFunction
     private interface Loader {
@@ -441,7 +436,7 @@ public final class IsolatedSuspenseTest {
                         () -> {
                             pending.ready = true;
                             if (reject) {
-                                final var reason = failure("Failed to load: " + key);
+                                final var reason = FixtureValues.error("Failed to load: " + key);
                                 pending.rejection = reason;
                                 lines.add("Promise rejected [" + key + "]");
                                 pending.pending.reject(reason);
@@ -457,12 +452,12 @@ public final class IsolatedSuspenseTest {
                 final var rejected = resource.rejection;
                 if (null != rejected) {
                     lines.add("Error! [" + text + "]");
-                    return suspend(rejected);
+                    return Reconciler.suspend(rejected);
                 }
                 return text;
             }
             lines.add("Suspend! [" + text + "]");
-            return suspend(resource.pending);
+            return Reconciler.suspend(resource.pending);
         }
 
         ReactElement wrapper(Supplier<ReactNode> render, @Nullable String key) {
@@ -583,7 +578,7 @@ public final class IsolatedSuspenseTest {
         @JsConstructor
         Subject(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("step", 1));
+            applyState(FixtureValues.of("step", 1));
         }
 
         private Scenario scenario() {
@@ -591,11 +586,11 @@ public final class IsolatedSuspenseTest {
         }
 
         private String mode() {
-            return Js.asString(requireInputs().get("mode"));
+            return FixtureValues.stringValue(requireInputs().get("mode"));
         }
 
         private String label() {
-            final var name = Js.asString(requireInputs().get("name"));
+            final var name = FixtureValues.stringValue(requireInputs().get("name"));
             final var step = Objects.requireNonNull(state()).get("step");
             return switch (mode()) {
                 case "suspending" -> name + ":" + step;
@@ -612,7 +607,8 @@ public final class IsolatedSuspenseTest {
             }
             return "text".equals(mode()) || "plain".equals(mode())
                     ? scenario.logText(label())
-                    : scenario.read(label(), Js.coerceToInt(requireInputs().get("delay")));
+                    : scenario.read(
+                            label(), RuntimeValues.coerceToInt(requireInputs().get("delay")));
         }
 
         private void lifecycle(String action) {

@@ -17,6 +17,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.FixtureElement;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -254,7 +255,7 @@ public final class IsolatedSuspenseVariantsTest {
 
     private static void delay(Scenario s) {
         final var pending = new IsolatedWrappedViewsTest.Pending();
-        final var never = s.wrapper(() -> IsolatedSuspenseTest.suspend(pending), null);
+        final var never = s.wrapper(() -> Reconciler.suspend(pending), null);
         s.render(array(
                 ReactElement.createSuspense(null, null, 1000, never).input("maxDuration", 1000), s.textNode("A")));
         s.output();
@@ -269,7 +270,7 @@ public final class IsolatedSuspenseVariantsTest {
     }
 
     private static void looseUpdate(Scenario s) {
-        final var ref = JsPropertyMap.<@Nullable Object>of("current", null);
+        final var ref = FixtureValues.<@Nullable Object>of("current", null);
         final ViewConstructorFunction type = UpdatingText::new;
         final var child = updating(type, "Step: 1", text -> s.async(text, 100), ref);
         final var loading = array(s.textNode("Loading (1)"), s.textNode("Loading (2)"), s.textNode("Loading (3)"));
@@ -284,7 +285,7 @@ public final class IsolatedSuspenseVariantsTest {
                 "Promise resolved [Step: 1]",
                 "Step: 1");
         s.output("Step: 1", "Sibling");
-        instance(ref).setStateWithCallback(JsPropertyMap.of("text", "Step: 2"), () -> s.lines.add("Update did commit"));
+        instance(ref).setStateWithCallback(FixtureValues.of("text", "Step: 2"), () -> s.lines.add("Update did commit"));
         untilYield(s.harness, s.lines, 1);
         s.yields("Suspend! [Step: 2]");
         s.flush();
@@ -297,8 +298,8 @@ public final class IsolatedSuspenseVariantsTest {
     }
 
     private static void looseContinues(Scenario s, boolean strict) {
-        final var async = JsPropertyMap.<@Nullable Object>of("current", null);
-        final var sync = JsPropertyMap.<@Nullable Object>of("current", null);
+        final var async = FixtureValues.<@Nullable Object>of("current", null);
+        final var sync = FixtureValues.<@Nullable Object>of("current", null);
         final ViewConstructorFunction type = UpdatingText::new;
         final var first = updating(
                 type,
@@ -323,9 +324,9 @@ public final class IsolatedSuspenseVariantsTest {
                 "Async: 1");
         s.output("Before", "Async: 1", "After", "Before", "Sync: 1", "After");
         instance(async)
-                .setStateWithCallback(JsPropertyMap.of("text", "Async: 2"), () -> s.lines.add("Update 1 did commit"));
+                .setStateWithCallback(FixtureValues.of("text", "Async: 2"), () -> s.lines.add("Update 1 did commit"));
         instance(sync)
-                .setStateWithCallback(JsPropertyMap.of("text", "Sync: 2"), () -> s.lines.add("Update 2 did commit"));
+                .setStateWithCallback(FixtureValues.of("text", "Sync: 2"), () -> s.lines.add("Update 2 did commit"));
         untilYield(s.harness, s.lines, 1);
         s.yields("Before");
         untilYield(s.harness, s.lines, 1);
@@ -345,8 +346,7 @@ public final class IsolatedSuspenseVariantsTest {
             JsPropertyMap<@Nullable Object> ref) {
         final var element =
                 ReactElement.createViewElement(type).input("initial", initial).input("render", render);
-        props(element).set("ref", ref);
-        return element;
+        return FixtureElement.withRef(element, ref);
     }
 
     private static UpdatingText instance(JsPropertyMap<@Nullable Object> ref) {
@@ -354,8 +354,7 @@ public final class IsolatedSuspenseVariantsTest {
     }
 
     private static ReactNode concurrent(ReactNode child) {
-        final var element = host("temporary", null, child);
-        props(element).set("type", React.ConcurrentMode);
+        final var element = FixtureElement.withType(host("temporary", null, child), React.ConcurrentMode);
         return element;
     }
 
@@ -464,7 +463,7 @@ public final class IsolatedSuspenseVariantsTest {
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(JsPropertyMap.of("message", props(error).get("message")));
+            setState(FixtureValues.of("message", props(error).get("message")));
         }
     }
 
@@ -479,7 +478,7 @@ public final class IsolatedSuspenseVariantsTest {
         }
 
         private String text() {
-            return Js.asString(requireInputs().get("text"));
+            return FixtureValues.stringValue(requireInputs().get("text"));
         }
 
         @Override
@@ -503,12 +502,13 @@ public final class IsolatedSuspenseVariantsTest {
         @JsConstructor
         UpdatingText(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("text", inputs.get("initial")));
+            applyState(FixtureValues.of("text", inputs.get("initial")));
         }
 
         @Override
         public ReactNode render() {
-            final var text = Js.asString(Objects.requireNonNull(state()).get("text"));
+            final var text =
+                    FixtureValues.stringValue(Objects.requireNonNull(state()).get("text"));
             return Js.<Function<String, ReactNode>>uncheckedCast(requireInputs().get("render"))
                     .apply(text);
         }
@@ -552,7 +552,7 @@ public final class IsolatedSuspenseVariantsTest {
             scenario = Js.uncheckedCast(inputs.get("scenario"));
             scenario.lines.add("constructor");
             final var context = Objects.requireNonNull(inputs.get("context"));
-            text = scenario.readValue(Js.asString(Reconciler.readCurrentContext(context, null)), 100);
+            text = scenario.readValue(FixtureValues.stringValue(Reconciler.readCurrentContext(context, null)), 100);
         }
 
         @Override
@@ -579,7 +579,7 @@ public final class IsolatedSuspenseVariantsTest {
 
         @Override
         public void componentDidMount() {
-            setState(JsPropertyMap.of("name", "bar"));
+            setState(FixtureValues.of("name", "bar"));
         }
     }
 }

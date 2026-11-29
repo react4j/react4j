@@ -42,7 +42,7 @@ j2cl_library(
         "WrappedViewsBrowserTest.java",
     ],
     ide_overrides = {
-        "//reconciler/src/test/java/react4j/reconciler:browser_memory_renderer": "//reconciler/src/test/java/react4j/reconciler:memory_renderer_ide",
+        "//reconciler/src/test/java/react4j/reconciler:browser_memory_renderer": "//reconciler/src/test/java/react4j/reconciler:jvm_memory_renderer",
     },
     deps = [
         "//:core",

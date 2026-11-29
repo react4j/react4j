@@ -17,13 +17,12 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
-import jsinterop.annotations.JsPackage;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.FixtureElement;
 import react4j.JsError;
 import react4j.ReactElement;
 import react4j.ReactErrorInfo;
@@ -34,6 +33,7 @@ import react4j.internal.OnComponentDidCatch;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
 import react4j.internal.OnComponentWillUnmount;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -62,7 +62,7 @@ public final class IsolatedErrorHandlingTest {
             case 29 -> detachRef(f);
             case 30 -> IsolatedErrorLoggingTest.replay(true);
             case 31 -> {
-                f.root.render(host("div", null, null), () -> raise(new JsFailure("Error!")));
+                f.root.render(host("div", null, null), () -> Reconciler.throwRaw(FixtureValues.error("Error!")));
                 f.reject(f.harness::flush, "Error!");
             }
             case 32 -> arbitraryThrow(f, development);
@@ -132,13 +132,12 @@ public final class IsolatedErrorHandlingTest {
                     })
                     .input("update", (Action)
                             view -> f.trace.add("commit: " + view.current().get("hideChild")));
-            final var ref = JsPropertyMap.<@Nullable Object>of("current", null);
-            props(parent).set("ref", ref);
-            f.render(parent);
+            final var ref = FixtureValues.<@Nullable Object>of("current", null);
+            f.render(FixtureElement.withRef(parent, ref));
             f.expect("Child");
             f.output("Child");
             Js.<Effects>uncheckedCast(Objects.requireNonNull(ref.get("current")))
-                    .setState(JsPropertyMap.of("hideChild", true));
+                    .setState(FixtureValues.of("hideChild", true));
             captureWarnings(() ->
                     f.harness.memory.flushSync(() -> f.root.render(parent.dup().input("broken", true), null)));
             f.expect("Error!", "(empty)", "commit: true");
@@ -169,7 +168,7 @@ public final class IsolatedErrorHandlingTest {
     private static void multipleCommitFailures(Fixture f) {
         final int[] count = {0};
         final var broken = f.effects(view -> f.log("BadMount", null)).input("mount", (Action)
-                view -> raise(new JsFailure("Error " + ++count[0])));
+                view -> Reconciler.throwRaw(FixtureValues.error("Error " + ++count[0])));
         final var tree = f.boundary(
                         array(broken, broken.dup(), broken.dup()),
                         "ErrorBoundary",
@@ -180,8 +179,8 @@ public final class IsolatedErrorHandlingTest {
                             boundary.setStateWithCallback(
                                     (NativeView.StateUpdater) (state, props) -> {
                                         final var previous = null == state ? null : state.get("error");
-                                        return JsPropertyMap.<@Nullable Object>of(
-                                                "error", null == previous ? 1 : Js.asInt(previous) + 1);
+                                        return FixtureValues.<@Nullable Object>of(
+                                                "error", null == previous ? 1 : FixtureValues.intValue(previous) + 1);
                                     },
                                     null);
                         })
@@ -213,7 +212,7 @@ public final class IsolatedErrorHandlingTest {
                 (boundary, error) -> {
                     f.trace.add(report);
                     if (rethrow) {
-                        raise(error);
+                        Reconciler.throwRaw(error);
                     }
                 });
         if (synchronous) {
@@ -268,10 +267,10 @@ public final class IsolatedErrorHandlingTest {
                 f.harness.memory.batchedUpdates(() -> {
                     f.root.render(span("a:4"), null);
                     f.root.render(span("a:5"), null);
-                    raise(new JsFailure("Hello"));
+                    Reconciler.throwRaw(FixtureValues.error("Hello"));
                 });
             } else {
-                raise(new JsFailure("Hello"));
+                Reconciler.throwRaw(FixtureValues.error("Hello"));
             }
         };
         f.reject(
@@ -292,7 +291,7 @@ public final class IsolatedErrorHandlingTest {
     private static void rootReusable(Fixture f, int number) {
         if (19 == number) {
             f.render(f.effects(view -> host("div", null, null))
-                    .input("unmount", (Action) view -> raise(new JsFailure("Hello"))));
+                    .input("unmount", (Action) view -> Reconciler.throwRaw(FixtureValues.error("Hello"))));
             f.root.render(host("div", null, null), null);
             f.reject(f.harness::flush, "Hello");
         } else {
@@ -312,7 +311,7 @@ public final class IsolatedErrorHandlingTest {
         if (unmountError) {
             final var unstable = f.effects(view -> null).input("unmount", (Action) view -> {
                 f.trace.add("ThrowsOnUnmount componentWillUnmount");
-                raise(new JsFailure("unmount error"));
+                Reconciler.throwRaw(FixtureValues.error("unmount error"));
             });
             final var boundary = f.boundary(
                     unstable,
@@ -335,8 +334,8 @@ public final class IsolatedErrorHandlingTest {
                 }
                 final var child = f.effects(unused -> null).input("update", (Action) unused -> {
                     f.trace.add("child update");
-                    view.setState(JsPropertyMap.of("removed", true));
-                    raise(new JsFailure("update error"));
+                    view.setState(FixtureValues.of("removed", true));
+                    Reconciler.throwRaw(FixtureValues.error("update error"));
                 });
                 return f.boundary(child, null, null, error -> null, (boundary, error) -> f.trace.add("catch"))
                         .input("manual", true);
@@ -417,7 +416,7 @@ public final class IsolatedErrorHandlingTest {
     private static void unwindLegacyContext(Fixture f, boolean development) {
         final ViewConstructorFunction provider = LegacyProvider::new;
         props(provider).set("displayName", "Provider");
-        final var keys = JsPropertyMap.of("message", ANY_CONTEXT);
+        final var keys = FixtureValues.of("message", ANY_CONTEXT);
         props(provider).set("contextTypes", keys);
         props(provider).set("childContextTypes", keys);
         final ViewConstructorFunction connector = LegacyConnector::new;
@@ -455,8 +454,7 @@ public final class IsolatedErrorHandlingTest {
     }
 
     private static void reconcilerFailures(Fixture f, int number, boolean development) {
-        final var invalid = host("untagged", null, null);
-        props(invalid).set("type", Js.undefined());
+        final var invalid = FixtureElement.withType(host("untagged", null, null), RuntimeValues.undefined());
         final ViewConstructorFunction broken = Effects::new;
         props(broken).set("displayName", "BrokenRender");
         final var probe = ReactElement.createViewElement(broken)
@@ -498,22 +496,22 @@ public final class IsolatedErrorHandlingTest {
     }
 
     private static void disposal(Fixture f) {
-        final var broken = f.effects(view -> {
+        final var brokenOutput = f.effects(view -> {
                     if (Boolean.TRUE.equals(view.current().get("fail"))) {
-                        raise(new JsFailure("Hello."));
+                        Reconciler.throwRaw(FixtureValues.error("Hello."));
                     }
                     return null;
                 })
                 .input("unmount", (Action) view -> f.trace.add("BrokenRenderAndUnmount componentWillUnmount"));
-        final var ref = JsPropertyMap.<@Nullable Object>of("current", null);
-        props(broken).set("ref", ref);
+        final var ref = FixtureValues.<@Nullable Object>of("current", null);
+        final var broken = FixtureElement.withRef(brokenOutput, ref);
         final Function<ReactNode, ReactElement> parent =
                 child -> f.effects(view -> child).input("unmount", (Action) view -> {
                     f.trace.add("Parent componentWillUnmount [!]");
-                    raise(new JsFailure("One does not simply unmount me."));
+                    Reconciler.throwRaw(FixtureValues.error("One does not simply unmount me."));
                 });
         f.render(parent.apply(parent.apply(broken)));
-        Js.<Effects>uncheckedCast(Objects.requireNonNull(ref.get("current"))).setState(JsPropertyMap.of("fail", true));
+        Js.<Effects>uncheckedCast(Objects.requireNonNull(ref.get("current"))).setState(FixtureValues.of("fail", true));
         f.reject(f.harness::flush, "Hello.");
         f.expect(
                 "Parent componentWillUnmount [!]",
@@ -523,15 +521,16 @@ public final class IsolatedErrorHandlingTest {
     }
 
     private static void detachRef(Fixture f) {
-        final var bar = f.effects(view -> span("Bar")).input("unmount", (Action) view -> f.trace.add("Bar unmount"));
-        props(bar).set("ref", (Ref) value -> {
-            if (null == value) {
-                f.trace.add("barRef detach");
-                raise(new JsFailure("Detach error"));
-            } else {
-                f.trace.add("barRef attach");
-            }
-        });
+        final var bar = FixtureElement.withRef(
+                f.effects(view -> span("Bar")).input("unmount", (Action) view -> f.trace.add("Bar unmount")),
+                (Ref) value -> {
+                    if (null == value) {
+                        f.trace.add("barRef detach");
+                        Reconciler.throwRaw(FixtureValues.error("Detach error"));
+                    } else {
+                        f.trace.add("barRef attach");
+                    }
+                });
         f.render(f.view(() -> host("div", null, bar)));
         f.expect("barRef attach");
         rootShape(f.root, "div(span[Bar]())");
@@ -542,22 +541,23 @@ public final class IsolatedErrorHandlingTest {
     }
 
     private static void arbitraryThrow(Fixture f, boolean development) {
-        final var value = JsPropertyMap.of("nonStandardMessage", "oops");
+        final var value = FixtureValues.of("nonStandardMessage", "oops");
         final ViewConstructorFunction broken = Effects::new;
         props(broken).set("displayName", "BadRender");
         final var thrower = ReactElement.createViewElement(broken)
                 .input("output", (Function<Effects, @Nullable ReactNode>) view -> {
                     f.trace.add("BadRender");
-                    raise(value);
+                    Reconciler.throwRaw(value);
                     return null;
                 });
         final var tree = f.boundary(
                 f.view(() -> f.log("Indirection", thrower)),
                 "ErrorBoundary (try)",
                 "ErrorBoundary (catch)",
-                error -> span("Caught an error: " + props(error).get("nonStandardMessage")),
+                error -> span(
+                        "Caught an error: " + props(arbitraryErrorValue(error)).get("nonStandardMessage")),
                 (view, error) -> {
-                    check(value == error, "The boundary receives the original non-Error");
+                    check(value == arbitraryErrorValue(error), "The boundary receives the original non-Error");
                     f.trace.add("componentDidCatch");
                 });
         final var logs = new ArrayList<@Nullable Object>();
@@ -576,11 +576,18 @@ public final class IsolatedErrorHandlingTest {
         equal(1, logs.size());
         if (development) {
             check(
-                    Js.asString(logs.get(0)).contains("The above error occurred in the <BadRender> component:"),
+                    FixtureValues.stringValue(logs.get(0))
+                            .contains("The above error occurred in the <BadRender> component:"),
                     "Development logs name the view for a raw thrown value");
         } else {
             check(value == logs.get(0), "Production logs receive the original non-Error");
         }
+    }
+
+    private static Object arbitraryErrorValue(Object error) {
+        return RuntimeValues.IS_JAVASCRIPT
+                ? error
+                : Objects.requireNonNull(props(error).get("cause"));
     }
 
     private static void siblings(Fixture f) {
@@ -626,8 +633,10 @@ public final class IsolatedErrorHandlingTest {
         props(f.view).set("displayName", "BrokenRender");
         if (derived) {
             props(f.derived).set("getDerivedStateFromError", (DeriveWithInfo) (error, info) -> {
-                check(Js.isTripleEqual(Js.undefined(), info), "Derive never receives extra component information");
-                return JsPropertyMap.<@Nullable Object>of("error", error);
+                check(
+                        RuntimeValues.same(RuntimeValues.undefined(), info),
+                        "Derive never receives extra component information");
+                return FixtureValues.<@Nullable Object>of("error", error);
             });
             final var tree =
                     f.configure(f.derived, broken, null, null, error -> span("Caught an error: " + message(error)));
@@ -639,7 +648,7 @@ public final class IsolatedErrorHandlingTest {
                             broken, null, null, error -> span("Caught an error:" + error + "."), (view, error) -> {})
                     .input("manual", true)
                     .input("info", (BiConsumer<Catching, ReactErrorInfo>) (view, info) ->
-                            view.setState(JsPropertyMap.<@Nullable Object>of("error", info.componentStack)));
+                            view.setState(FixtureValues.<@Nullable Object>of("error", info.componentStack)));
             f.render(tree);
             f.output("Caught an error:\n    in BrokenRender\n    in ErrorBoundary.");
         }
@@ -649,10 +658,10 @@ public final class IsolatedErrorHandlingTest {
         final ViewConstructorFunction provider = Effects::new;
         props(provider).set("displayName", "Provider");
         props(provider).set("functionComponent", true);
-        props(provider).set("childContextTypes", JsPropertyMap.of("x", ANY_CONTEXT));
+        props(provider).set("childContextTypes", FixtureValues.of("x", ANY_CONTEXT));
         props(provider).set("getDerivedStateFromProps", (Derive) state -> {
-            raise(new JsFailure("Oops!"));
-            return JsPropertyMap.<@Nullable Object>of();
+            Reconciler.throwRaw(FixtureValues.error("Oops!"));
+            return FixtureValues.<@Nullable Object>of();
         });
         final var module = ReactElement.createViewElement(provider)
                 .input("output", (Function<Effects, ReactNode>) view -> {
@@ -678,18 +687,16 @@ public final class IsolatedErrorHandlingTest {
     }
 
     private static String message(Object value) {
-        return Js.asString(props(value).get("message"));
+        return FixtureValues.message(value);
     }
 
-    @JsMethod
-    private static native void raise(Object error);
-
-    @JsMethod
-    static native @Nullable Object thrownBy(Reconciler.Task task);
-
-    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Error")
-    private static final class JsFailure {
-        JsFailure(String message) {}
+    static @Nullable Object thrownBy(Reconciler.Task task) {
+        try {
+            task.run();
+            return null;
+        } catch (Throwable error) {
+            return Reconciler.thrownValue(error);
+        }
     }
 
     @JsFunction
@@ -728,7 +735,7 @@ public final class IsolatedErrorHandlingTest {
         ReactElement fail(String label, String failure) {
             return view(() -> {
                 trace.add(label);
-                raise(new JsFailure(failure));
+                Reconciler.throwRaw(FixtureValues.error(failure));
                 return null;
             });
         }
@@ -741,7 +748,7 @@ public final class IsolatedErrorHandlingTest {
                 ReactNode child, Function<Object, @Nullable ReactNode> fallback, String tryLabel, String catchLabel) {
             props(derived).set("getDerivedStateFromError", (Derive) error -> {
                 trace.add("getDerivedStateFromError");
-                return JsPropertyMap.<@Nullable Object>of("error", error);
+                return FixtureValues.<@Nullable Object>of("error", error);
             });
             return configure(derived, child, tryLabel, catchLabel, fallback);
         }
@@ -813,7 +820,7 @@ public final class IsolatedErrorHandlingTest {
         @JsConstructor
         Recovering(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of());
+            applyState(FixtureValues.of());
         }
 
         @Override
@@ -822,7 +829,7 @@ public final class IsolatedErrorHandlingTest {
             final var error = Objects.requireNonNull(state()).get("error");
             final var label = inputs.get(null == error ? "try" : "catch");
             if (null != label) {
-                Js.<List<String>>uncheckedCast(inputs.get("trace")).add(Js.asString(label));
+                Js.<List<String>>uncheckedCast(inputs.get("trace")).add(FixtureValues.stringValue(label));
             }
             return null == error
                     ? Js.uncheckedCast(inputs.get("child"))
@@ -846,7 +853,7 @@ public final class IsolatedErrorHandlingTest {
                 Js.<BiConsumer<Catching, ReactErrorInfo>>uncheckedCast(receive).accept(this, info);
             }
             if (!Boolean.TRUE.equals(inputs.get("manual"))) {
-                setState(JsPropertyMap.of("error", error));
+                setState(FixtureValues.of("error", error));
             }
         }
     }
@@ -875,9 +882,11 @@ public final class IsolatedErrorHandlingTest {
             props(this).set("getChildContext", (ChildContext) () -> {
                 final var context = props(Objects.requireNonNull(props(this).get("context")));
                 final var outer = context.get("message");
-                final var value = (null == outer ? "" : Js.asString(outer))
-                        + Js.asString(requireInputs().get("message"));
-                return JsPropertyMap.<@Nullable Object>of("message", value);
+                final var value = (null == outer || "undefined".equals(RuntimeValues.typeof(outer))
+                                ? ""
+                                : FixtureValues.stringValue(outer))
+                        + FixtureValues.stringValue(requireInputs().get("message"));
+                return FixtureValues.<@Nullable Object>of("message", value);
             });
         }
 
@@ -905,10 +914,10 @@ public final class IsolatedErrorHandlingTest {
         @JsConstructor
         Effects(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of());
+            applyState(FixtureValues.of());
             if (Boolean.TRUE.equals(inputs.get("module"))) {
                 props(this)
-                        .set("getChildContext", (ChildContext) () -> JsPropertyMap.<@Nullable Object>of("foo", "bar"));
+                        .set("getChildContext", (ChildContext) () -> FixtureValues.<@Nullable Object>of("foo", "bar"));
             }
         }
 

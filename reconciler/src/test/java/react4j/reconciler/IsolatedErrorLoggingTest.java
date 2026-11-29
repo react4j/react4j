@@ -1,9 +1,11 @@
 package react4j.reconciler;
 
+import static react4j.reconciler.IsolatedErrorHandlingTest.thrownBy;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
 import static react4j.reconciler.IsolatedReconcilerTest.equal;
 import static react4j.reconciler.IsolatedReconcilerTest.host;
+import static react4j.reconciler.IsolatedReconcilerTest.props;
 import static react4j.reconciler.IsolatedReconcilerTest.rootShape;
 
 import java.util.ArrayList;
@@ -12,7 +14,6 @@ import java.util.Objects;
 import java.util.function.Supplier;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
@@ -37,9 +38,9 @@ public final class IsolatedErrorLoggingTest {
     private static final ViewConstructorFunction FAILED_UPDATE = FailedUpdate::new;
 
     static {
-        propertyMap(FAILING).set("displayName", "ErrorThrowingComponent");
-        propertyMap(BOUNDARY).set("displayName", "ErrorBoundary");
-        propertyMap(FAILED_UPDATE).set("displayName", "Foo");
+        props(FAILING).set("displayName", "ErrorThrowingComponent");
+        props(BOUNDARY).set("displayName", "ErrorBoundary");
+        props(FAILED_UPDATE).set("displayName", "Foo");
     }
 
     private IsolatedErrorLoggingTest() {}
@@ -61,9 +62,9 @@ public final class IsolatedErrorLoggingTest {
             equal(1, messages.size());
             final var received = caught[0];
             check(null != received, "Boundary should receive the failed update");
-            equal("oops", propertyMap(Objects.requireNonNull(received)).get("message"));
+            equal("oops", FixtureValues.message(Objects.requireNonNull(received)));
             if (development) {
-                final var diagnostic = Js.asString(messages.get(0));
+                final var diagnostic = FixtureValues.stringValue(messages.get(0));
                 check(
                         diagnostic.contains("The above error occurred in the <Foo> component:")
                                 && diagnostic.contains("in Foo")
@@ -89,10 +90,10 @@ public final class IsolatedErrorLoggingTest {
         });
         final var thrown = failure[0];
         check(null != thrown, "Failure must propagate");
-        equal(error, propertyMap(Objects.requireNonNull(thrown)).get("message"));
+        equal(error, FixtureValues.message(Objects.requireNonNull(thrown)));
         equal(1, messages.size());
         if (development) {
-            final var diagnostic = Js.asString(messages.get(0));
+            final var diagnostic = FixtureValues.stringValue(messages.get(0));
             final int component = diagnostic.indexOf("\n    in ErrorThrowingComponent");
             final int span = diagnostic.indexOf("\n    in span");
             final int div = diagnostic.indexOf("\n    in div");
@@ -110,9 +111,7 @@ public final class IsolatedErrorLoggingTest {
         if (2 == scenario) {
             final var deferred = thrownBy(() -> harness.advanceTimers(1));
             check(null != deferred, "Logger failure must propagate in a new task");
-            equal(
-                    "logCapturedError error",
-                    propertyMap(Objects.requireNonNull(deferred)).get("message"));
+            equal("logCapturedError error", FixtureValues.message(Objects.requireNonNull(deferred)));
         }
         harness.render(root, ReactNode.of("reused"));
         rootShape(root, "text(reused)");
@@ -129,14 +128,12 @@ public final class IsolatedErrorLoggingTest {
                     root.render(bad, null);
                     final var failure = thrownBy(() -> root.render(bad.dup(), null));
                     check(null != failure, "The update error reaches the caller even if logging throws");
-                    equal("no", propertyMap(Objects.requireNonNull(failure)).get("message"));
+                    equal("no", FixtureValues.message(Objects.requireNonNull(failure)));
                     root.render(host("span", null, array(ReactNode.of("Hello"))), null);
                     rootShape(root, "span(text(Hello))");
                     final var delayed = thrownBy(() -> harness.advanceTimers(1));
                     check(null != delayed, "The console error is surfaced separately after root recovery");
-                    equal(
-                            "Buggy console.error",
-                            propertyMap(Objects.requireNonNull(delayed)).get("message"));
+                    equal("Buggy console.error", FixtureValues.message(Objects.requireNonNull(delayed)));
                 },
                 ignored -> {
                     calls[0]++;
@@ -155,8 +152,7 @@ public final class IsolatedErrorLoggingTest {
                     ignored -> {});
             check(null != failure[0], "The host exception must propagate through the root");
             check(
-                    Js.asString(propertyMap(Objects.requireNonNull(failure[0])).get("message"))
-                            .endsWith("Error in host config."),
+                    FixtureValues.message(Objects.requireNonNull(failure[0])).endsWith("Error in host config."),
                     "Host exception should retain its original message");
             rootShape(root, "");
             harness.render(root, host("div", null, null));
@@ -175,23 +171,18 @@ public final class IsolatedErrorLoggingTest {
         rootShape(root, "div()");
     }
 
-    private static JsPropertyMap<@Nullable Object> propertyMap(Object value) {
-        return Js.uncheckedCast(value);
-    }
-
     @JsFunction
     interface ErrorLog {
         void log(@Nullable Object message);
     }
 
-    @JsMethod
-    static native void observeLogs(Reconciler.Task action, ErrorLog log);
+    static void observeLogs(Reconciler.Task action, ErrorLog log) {
+        FixtureConsole.observeErrors(action, log);
+    }
 
-    @JsMethod
-    private static native @Nullable Object thrownBy(Reconciler.Task action);
-
-    @JsMethod
-    private static native void failWith(String message);
+    private static void failWith(String message) {
+        Reconciler.throwRaw(FixtureValues.error(message));
+    }
 
     private static final class BadUpdate extends NativeView implements OnComponentDidUpdate {
         @JsConstructor
@@ -249,7 +240,7 @@ public final class IsolatedErrorLoggingTest {
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             Js.<JsError[]>uncheckedCast(requireInputs().get("caught"))[0] = error;
-            setState(JsPropertyMap.of("error", error));
+            setState(FixtureValues.of("error", error));
         }
     }
 
@@ -264,7 +255,7 @@ public final class IsolatedErrorLoggingTest {
 
         private int step() {
             final var state = state();
-            return null == state ? 0 : Js.asInt(state.get("step"));
+            return null == state ? 0 : FixtureValues.intValue(state.get("step"));
         }
 
         @Override
@@ -279,7 +270,7 @@ public final class IsolatedErrorLoggingTest {
 
         @Override
         public void componentDidMount() {
-            setState(JsPropertyMap.of("step", 1));
+            setState(FixtureValues.of("step", 1));
         }
 
         @Override

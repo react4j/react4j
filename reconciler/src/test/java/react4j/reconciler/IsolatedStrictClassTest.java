@@ -9,18 +9,19 @@ import java.util.List;
 import java.util.Objects;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.FixtureElement;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -82,14 +83,17 @@ public final class IsolatedStrictClassTest {
         final var callback = new int[1];
         view.setStateWithCallback(
                 (NativeView.StateUpdater) (state, inputs) -> {
-                    final int count =
-                            Js.coerceToInt(props(Objects.requireNonNull(state)).get("count"));
+                    final int count = RuntimeValues.coerceToInt(
+                            props(Objects.requireNonNull(state)).get("count"));
                     prior.add(count);
-                    return JsPropertyMap.<@Nullable Object>of("count", count + 1);
+                    return FixtureValues.<@Nullable Object>of("count", count + 1);
                 },
                 () -> callback[0]++);
         equal(development && enabled ? List.of(1, 1) : List.of(1), prior);
-        equal(2, Js.coerceToInt(props(Objects.requireNonNull(view.state())).get("count")));
+        equal(
+                2,
+                RuntimeValues.coerceToInt(
+                        props(Objects.requireNonNull(view.state())).get("count")));
         equal(1, callback[0]);
         root.unmount(null);
     }
@@ -101,14 +105,14 @@ public final class IsolatedStrictClassTest {
         final var late = diagnosticView("LateMount");
         final var legacy = diagnosticView("LegacyProvider");
         final var legacyChild = diagnosticView("LegacyConsumer");
-        props(legacy.type()).set("childContextTypes", JsPropertyMap.of());
-        props(legacyChild.type()).set("contextTypes", JsPropertyMap.of());
+        props(legacy.type()).set("childContextTypes", FixtureValues.of());
+        props(legacyChild.type()).set("contextTypes", FixtureValues.of());
         legacy.input("children", legacyChild);
         final var first = region("first", React.ConcurrentMode, allHooks);
         final var second = region("second", React.StrictMode, mount);
         final var third = region("third", React.StrictMode, legacy);
         final var tree = ReactElement.createHostElement(
-                "div", null, null, JsPropertyMap.of("children", new Object[] {first, second, third}));
+                "div", null, null, FixtureValues.of("children", new Object[] {first, second, third}));
         final var initial = captureWarnings(() -> root.render(tree, null));
         if (development) {
             contains(initial, "strict-mode tree:\n    in ConcurrentMode\n    in div");
@@ -188,8 +192,9 @@ public final class IsolatedStrictClassTest {
         root.unmount(null);
     }
 
-    @JsMethod
-    private static native String captureLowPriorityWarnings(Reconciler.Task action);
+    private static String captureLowPriorityWarnings(Reconciler.Task action) {
+        return FixtureConsole.lowPriorityWarnings(action);
+    }
 
     public static void stringRefWarnings(boolean development) {
         final var root = new MemoryRenderer(new Driver(false, false)).createRoot(false);
@@ -215,8 +220,8 @@ public final class IsolatedStrictClassTest {
     public static void reconciliation(boolean previousStrict, boolean nextStrict) {
         final ViewConstructorFunction type = Counter::new;
         props(type).set("componentClass", type);
-        props(type).set("getDerivedStateFromProps", (DeriveCounter) (ignored, state) ->
-                JsPropertyMap.of("count", 1 + Js.coerceToInt(props(state).get("count"))));
+        props(type).set("getDerivedStateFromProps", (DeriveCounter) (ignored, state) -> FixtureValues.of(
+                "count", 1 + RuntimeValues.coerceToInt(props(state).get("count"))));
         final var root = new MemoryRenderer(new Driver(false, false)).createTestRoot(false);
         final var first = ReactElement.createViewElement(type);
         root.render(mode(previousStrict, first), null);
@@ -243,13 +248,14 @@ public final class IsolatedStrictClassTest {
         @JsConstructor
         Counter(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("count", 0));
+            applyState(FixtureValues.of("count", 0));
         }
 
         @Override
         public ReactNode render() {
             return ReactNode.of("count:"
-                    + Js.coerceToInt(props(Objects.requireNonNull(state())).get("count")));
+                    + RuntimeValues.coerceToInt(
+                            props(Objects.requireNonNull(state())).get("count")));
         }
     }
 
@@ -260,15 +266,15 @@ public final class IsolatedStrictClassTest {
     }
 
     private static ReactElement diagnosticView(String name) {
-        final ViewConstructorFunction type = DiagnosticView::new;
+        final var type = FixtureValues.distinctType(DiagnosticView::new);
         props(type).set("displayName", name);
         props(type).set("componentClass", type);
         return ReactElement.createViewElement(type).input("name", name);
     }
 
     private static ReactElement region(String key, Object type, ReactNode child) {
-        final var element = ReactElement.createHostElement("div", key, null, JsPropertyMap.of("children", child));
-        props(element).set("type", type);
+        final var element = FixtureElement.withType(
+                ReactElement.createHostElement("div", key, null, FixtureValues.of("children", child)), type);
         return element;
     }
 
@@ -281,11 +287,11 @@ public final class IsolatedStrictClassTest {
         @JsConstructor
         DiagnosticView(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            final var name = Js.asString(inputs.get("name"));
+            final var name = FixtureValues.stringValue(inputs.get("name"));
             if (Boolean.TRUE.equals(inputs.get("deprecated"))) {
                 for (final var hook :
                         List.of("componentWillMount", "componentWillReceiveProps", "componentWillUpdate")) {
-                    final Hook callback = () -> {};
+                    final Hook callback = this::deprecatedHook;
                     if (Boolean.TRUE.equals(inputs.get("suppressed"))) {
                         props(callback).set("__suppressDeprecationWarning", true);
                     }
@@ -295,7 +301,7 @@ public final class IsolatedStrictClassTest {
                 ((DiagnosticView[]) Objects.requireNonNull(inputs.get("owner")))[0] = this;
             } else if (name.startsWith("Legacy")) {
                 if ("LegacyProvider".equals(name)) {
-                    props(this).set("getChildContext", (Derive) JsPropertyMap::of);
+                    props(this).set("getChildContext", (Derive) FixtureValues::of);
                 }
             } else {
                 props(this).set("UNSAFE_componentWillMount", (Hook) () -> {});
@@ -306,10 +312,12 @@ public final class IsolatedStrictClassTest {
             }
         }
 
+        private void deprecatedHook() {}
+
         @Override
         public @Nullable ReactNode render() {
             if (requireInputs().has("owner")) {
-                return ReactElement.createHostElement("span", null, "strictRef", JsPropertyMap.of());
+                return ReactElement.createHostElement("span", null, "strictRef", FixtureValues.of());
             }
             final var children = requireInputs().get("children");
             return null == children ? null : Js.uncheckedCast(children);
@@ -340,7 +348,7 @@ public final class IsolatedStrictClassTest {
             trace = Js.uncheckedCast(Objects.requireNonNull(inputs.get("trace")));
             trace.add("constructor");
             ((Probe[]) Objects.requireNonNull(inputs.get("probe")))[0] = this;
-            applyState(JsPropertyMap.of("count", 1));
+            applyState(FixtureValues.of("count", 1));
             props(this).set("shouldComponentUpdate", (Predicate) next -> {
                 trace.add("predicate");
                 return Boolean.TRUE.equals(props(next).get("update"));

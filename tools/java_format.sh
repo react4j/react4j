@@ -44,6 +44,8 @@ paths=(
   reconciler/src/jvm/java
   reconciler/src/j2cl/java
   reconciler/src/test/java
+  reconciler/src/test/jvm/java
+  reconciler/src/test/j2cl/java
   dom/src/main/java
   dom/src/test/java
   processor/src/main/java

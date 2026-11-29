@@ -1,11 +1,14 @@
 package react4j.reconciler;
 
+import static react4j.reconciler.FixtureValues.copyChildren;
+import static react4j.reconciler.FixtureValues.defineHiddenProperty;
+
 import java.util.ArrayList;
 import java.util.Objects;
 import jsinterop.annotations.JsFunction;
+import jsinterop.annotations.JsIgnore;
 import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsProperty;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
@@ -14,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
+import react4j.internal.RuntimeValues;
 
 @NullMarked
 @JsType(namespace = "react4j.testing", name = "MemoryRenderer")
@@ -75,7 +79,7 @@ public final class MemoryRenderer {
     }
 
     public Object getCounters() {
-        return JsPropertyMap.of("hostDiffCounter", _host._diffs, "hostUpdateCounter", _host._updates);
+        return FixtureValues.of("hostDiffCounter", _host._diffs, "hostUpdateCounter", _host._updates);
     }
 
     public void resetCounters() {
@@ -86,29 +90,31 @@ public final class MemoryRenderer {
     }
 
     public Object getPersistentCounters() {
-        return JsPropertyMap.of("hostDiffCounter", _persistentHost._diffs, "hostCloneCounter", _persistentHost._clones);
+        return FixtureValues.of("hostDiffCounter", _persistentHost._diffs, "hostCloneCounter", _persistentHost._clones);
     }
 
     public @Nullable Object findInstance(@Nullable Object value, boolean persistent) {
         if (null == value) {
             return null;
         }
-        if ("number".equals(Js.typeof(properties(value).get("id")))) {
+        if (RuntimeValues.get(value, "id") instanceof Number) {
             return value;
         }
         return (persistent ? _persistentHost : _host).findInstance(value);
     }
 
     public boolean isMounted(Object value, boolean persistent) {
-        return (persistent ? _persistentHost : _host)._instances.has(value);
+        return null != (persistent ? _persistentHost : _host)._instances.get(value);
     }
 
     @JsType(namespace = "react4j.testing", name = "MemoryRoot")
     public static final class Root {
-        private final JsPropertyMap<@Nullable Object> _container = JsPropertyMap.of("children", new Children());
+        private final JsPropertyMap<@Nullable Object> _container = FixtureValues.of("children", new Object[0]);
+        private final MemoryHost _host;
         private final Reconciler.Root _reconciler;
 
         private Root(boolean concurrent, MemoryHost host, ReconcilerScheduler scheduler) {
+            _host = host;
             _reconciler = new Reconciler.Root(_container, concurrent, host, scheduler);
         }
 
@@ -129,17 +135,17 @@ public final class MemoryRenderer {
         }
 
         public @Nullable Object getTestTree() {
-            final var devTools = ((MemoryHost) _reconciler.host)._devTools;
+            final var devTools = _host._devTools;
             return null == devTools ? null : devTools.tree(_reconciler);
         }
 
         public @Nullable Object getPublicHost(Object instance) {
-            return _reconciler.host.publicHostInstance(instance);
+            return _host.publicHostInstance(instance);
         }
     }
 
     @JsFunction
-    private interface NodeMock {
+    interface NodeMock {
         @Nullable
         Object create(Object description);
     }
@@ -152,9 +158,22 @@ public final class MemoryRenderer {
 
         boolean userTimingEnabled();
 
+        @JsIgnore
+        default ReconcilerHost.@Nullable TimingReporter timingReporter() {
+            return null;
+        }
+
         boolean replayFailedRender();
 
         boolean profilerEnabled();
+
+        @JsIgnore
+        default boolean captureProfilerMetrics() {
+            return false;
+        }
+
+        @JsIgnore
+        default void onProfilerCommit(Object root) {}
 
         Reconciler.@Nullable ProfilerInteractions profilerInteractions();
 
@@ -196,7 +215,7 @@ public final class MemoryRenderer {
         private int _diffs;
         private int _updates;
         private int _clones;
-        private final CommittedInstances _instances = new CommittedInstances();
+        private final WeakKeys<Object, Mounted> _instances = new WeakKeys<>();
         private final ArrayList<NativeView> _unmounted = new ArrayList<>();
 
         private MemoryHost(boolean directText, boolean persistent, SchedulerCallbacks callbacks) {
@@ -213,7 +232,7 @@ public final class MemoryRenderer {
 
         @Override
         public boolean childrenMatch(Object parent, Object[] candidates) {
-            final var previous = Js.<Object[]>uncheckedCast(children(parent));
+            final var previous = children(parent);
             if (previous.length != candidates.length) {
                 return false;
             }
@@ -227,17 +246,13 @@ public final class MemoryRenderer {
 
         @Override
         public Object cloneElement(Object instance, ReactElement element, Object[] children, boolean keepChildren) {
-            final var node = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(JsPropertyMap.of());
+            final var node = RuntimeValues.properties();
             defineHiddenProperty(node, "id", properties(instance).get("id"));
             node.set("type", element.type());
-            node.set(
-                    "children",
-                    keepChildren
-                            ? children(instance)
-                            : Js.<Children>uncheckedCast(children).slice());
+            node.set("children", keepChildren ? children(instance) : copyChildren(children));
             defineHiddenProperty(node, "props", null);
-            final var content = element.inputs().get("children");
-            defineHiddenProperty(node, "text", isDirectText(content) ? stringValue(content) : null);
+            final var content = RuntimeValues.nodeValue(element.inputs().get("children"));
+            defineHiddenProperty(node, "text", isDirectText(content) ? RuntimeValues.text(content) : null);
             writeProps(node, element);
             _clones++;
             return node;
@@ -247,7 +262,7 @@ public final class MemoryRenderer {
         public Object cloneHidden(Object instance, @Nullable ReactElement element) {
             final JsPropertyMap<@Nullable Object> clone;
             if (null == element) {
-                clone = JsPropertyMap.of("text", properties(instance).get("text"));
+                clone = FixtureValues.of("text", properties(instance).get("text"));
                 defineHiddenProperty(clone, "id", properties(instance).get("id"));
             } else {
                 clone = properties(cloneElement(instance, element, new Object[0], true));
@@ -259,12 +274,12 @@ public final class MemoryRenderer {
 
         @Override
         public void replaceChildren(Object container, Object[] children) {
-            properties(container)
-                    .set("children", Js.<Children>uncheckedCast(children).slice());
+            properties(container).set("children", copyChildren(children));
         }
 
         private @Nullable Object findInstance(Object value) {
-            return _instances.get(value);
+            final var mounted = _instances.get(value);
+            return null == mounted ? null : mounted.host();
         }
 
         @Override
@@ -289,7 +304,8 @@ public final class MemoryRenderer {
 
         @Override
         public boolean isProfiling() {
-            return null != _devTools && _devTools.isActive();
+            return null != _devTools
+                    && (RuntimeValues.IS_JAVASCRIPT ? _devTools.isActive() : _callbacks.captureProfilerMetrics());
         }
 
         @Override
@@ -307,13 +323,18 @@ public final class MemoryRenderer {
             return null == mock
                     ? null
                     : Js.<NodeMock>uncheckedCast(mock)
-                            .create(JsPropertyMap.of("type", node.get("type"), "props", node.get("props")));
+                            .create(FixtureValues.of("type", node.get("type"), "props", node.get("props")));
         }
 
         @Override
         public void onCommitRoot(Reconciler.Root root) {
             if (null != _devTools) {
                 _devTools.onCommitRoot(root);
+                if (!RuntimeValues.IS_JAVASCRIPT && _callbacks.captureProfilerMetrics()) {
+                    final var tree = Objects.requireNonNull(_devTools.tree(root));
+                    _callbacks.onProfilerCommit(
+                            Objects.requireNonNull(properties(tree).get("stateNode")));
+                }
             }
         }
 
@@ -326,7 +347,7 @@ public final class MemoryRenderer {
                 }
             }
             if (null != fiber.view) {
-                _instances.set(fiber.view, host);
+                _instances.set(fiber.view, new Mounted(host));
             }
             return host;
         }
@@ -338,12 +359,12 @@ public final class MemoryRenderer {
 
         @Override
         public boolean replayOutsideStrictMode() {
-            return Boolean.TRUE.equals(properties(_callbacks).get("replayOutsideStrictMode"));
+            return Boolean.TRUE.equals(RuntimeValues.get(_callbacks, "replayOutsideStrictMode"));
         }
 
         @Override
         public boolean warnDeprecatedLifecycles() {
-            return Boolean.TRUE.equals(properties(_callbacks).get("warnDeprecatedLifecycles"));
+            return Boolean.TRUE.equals(RuntimeValues.get(_callbacks, "warnDeprecatedLifecycles"));
         }
 
         @Override
@@ -352,8 +373,13 @@ public final class MemoryRenderer {
         }
 
         @Override
+        public ReconcilerHost.@Nullable TimingReporter timingReporter() {
+            return RuntimeValues.IS_JAVASCRIPT ? null : _callbacks.timingReporter();
+        }
+
+        @Override
         public boolean deferHiddenChildren(ReactElement element) {
-            return _directText && Js.isTruthy(element.inputs().get("hidden"));
+            return _directText && RuntimeValues.truthy(element.inputs().get("hidden"));
         }
 
         @Override
@@ -377,20 +403,21 @@ public final class MemoryRenderer {
             if ("errorInBeginPhase".equals(element.type())) {
                 throw new IllegalStateException("Error in host config.");
             }
-            final var content = element.inputs().get("children");
+            final var content = RuntimeValues.nodeValue(element.inputs().get("children"));
             final var directText = isDirectText(content);
             final var reset = !directText
                     && null != previous
-                    && isDirectText(previous.inputs().get("children"));
+                    && isDirectText(RuntimeValues.nodeValue(previous.inputs().get("children")));
             final ReactElement update;
-            if (!mounting && null != previous && !Js.isTripleEqual(previous.inputs(), element.inputs())) {
+            if (!mounting && null != previous && previous.inputs() != element.inputs()) {
                 verifyCompletePhase(element);
                 _diffs++;
                 update = element;
             } else {
                 update = null;
             }
-            return new TestHostPlan(!directText, reset, null, directText ? stringValue(content) : null, update, false);
+            return new TestHostPlan(
+                    !directText, reset, null, directText ? RuntimeValues.text(content) : null, update, false);
         }
 
         @Override
@@ -398,7 +425,7 @@ public final class MemoryRenderer {
             verifyCompletePhase(element);
             final var instance = createRecord();
             instance.set("type", element.type());
-            instance.set("children", new Children());
+            instance.set("children", new Object[0]);
             defineHiddenProperty(instance, "props", null);
             if (!_directText) {
                 defineHiddenProperty(
@@ -419,9 +446,9 @@ public final class MemoryRenderer {
             final var element = Js.<ReactElement>uncheckedCast(update);
             final var node = properties(instance);
             writeProps(node, element);
-            final var content = element.inputs().get("children");
+            final var content = RuntimeValues.nodeValue(element.inputs().get("children"));
             if (isDirectText(content)) {
-                node.set("text", stringValue(content));
+                node.set("text", RuntimeValues.text(content));
             }
             _updates++;
         }
@@ -447,25 +474,30 @@ public final class MemoryRenderer {
 
         @Override
         public void insert(Object parent, Object instance, @Nullable Object anchor) {
-            if (!_directText && !isArray(properties(parent).get("children"))) {
+            if (!_directText && !RuntimeValues.isArray(RuntimeValues.get(parent, "children"))) {
                 final String message = "An invalid container has been provided.";
                 if (DEVELOPMENT) {
-                    consoleError("Warning: " + message
+                    final var warning = "Warning: " + message
                             + " This may indicate that another renderer is being used in addition to the test renderer."
                             + " (For example, ReactDOM.createPortal inside of a ReactTestRenderer tree.)"
-                            + " This is not supported.");
+                            + " This is not supported.";
+                    if (RuntimeValues.IS_JAVASCRIPT) {
+                        consoleError(warning);
+                    } else {
+                        System.err.println(warning);
+                    }
                 }
                 throw new IllegalStateException(message);
             }
-            final var siblings = children(parent);
             if (parent == properties(instance).get("parent") && instance == anchor) {
                 return;
             }
-            if (null != anchor && -1 == siblings.indexOf(anchor)) {
+            if (null != anchor && -1 == indexOf(children(parent), anchor)) {
                 throw new IllegalStateException("Insertion anchor is outside its parent");
             }
             removeFromCurrentParent(instance);
-            siblings.splice(null == anchor ? siblings.length() : siblings.indexOf(anchor), 0, instance);
+            final var siblings = children(parent);
+            splice(parent, siblings, null == anchor ? siblings.length : indexOf(siblings, anchor), 0, instance);
             properties(instance).set("parent", parent);
         }
 
@@ -479,11 +511,11 @@ public final class MemoryRenderer {
             final var parent = node.get("parent");
             if (null != parent) {
                 final var siblings = children(parent);
-                final var index = siblings.indexOf(instance);
+                final var index = indexOf(siblings, instance);
                 if (-1 == index) {
                     throw new IllegalStateException("Host child is missing from its parent");
                 }
-                siblings.splice(index, 1);
+                splice(parent, siblings, index, 1);
                 node.set("parent", null);
             }
         }
@@ -508,12 +540,11 @@ public final class MemoryRenderer {
         }
 
         private boolean isDirectText(@Nullable Object content) {
-            final var type = Js.typeof(content);
-            return _directText && ("string".equals(type) || "number".equals(type));
+            return _directText && (content instanceof String || content instanceof Number);
         }
 
         private JsPropertyMap<@Nullable Object> createRecord() {
-            final var node = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(JsPropertyMap.of());
+            final var node = RuntimeValues.properties();
             defineHiddenProperty(node, "id", _nextId++);
             defineHiddenProperty(node, "parent", null);
             defineHiddenProperty(node, "suspended", false);
@@ -534,50 +565,29 @@ public final class MemoryRenderer {
         }
     }
 
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Array.isArray")
-    private static native boolean isArray(@Nullable Object value);
+    private record Mounted(@Nullable Object host) {}
 
     @JsMethod(namespace = JsPackage.GLOBAL, name = "console.error")
     private static native void consoleError(String message);
 
-    private static Children children(Object instance) {
+    private static Object[] children(Object instance) {
         return Js.uncheckedCast(Objects.requireNonNull(properties(instance).get("children")));
     }
 
     private static JsPropertyMap<@Nullable Object> properties(Object instance) {
-        return Js.uncheckedCast(instance);
+        return RuntimeValues.properties(instance);
     }
 
-    private static void defineHiddenProperty(Object instance, String name, @Nullable Object value) {
-        defineProperty(instance, name, JsPropertyMap.of("value", value, "writable", true));
+    private static int indexOf(Object[] children, Object instance) {
+        for (int i = 0; i < children.length; i++) {
+            if (instance == children[i]) {
+                return i;
+            }
+        }
+        return -1;
     }
 
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.defineProperty")
-    private static native void defineProperty(Object instance, String property, Object descriptor);
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "String")
-    private static native String stringValue(@Nullable Object value);
-
-    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Array")
-    private static final class Children {
-        @JsProperty(name = "length")
-        native int length();
-
-        native int indexOf(Object value);
-
-        native Children slice();
-
-        native void splice(int start, int count, Object... values);
-    }
-
-    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "WeakMap")
-    private static final class CommittedInstances {
-        native @Nullable Object get(Object value);
-
-        native boolean has(Object value);
-
-        native void set(Object value, @Nullable Object host);
-
-        native void delete(Object value);
+    private static void splice(Object parent, Object[] children, int start, int count, Object... values) {
+        properties(parent).set("children", FixtureValues.splice(children, start, count, values));
     }
 }

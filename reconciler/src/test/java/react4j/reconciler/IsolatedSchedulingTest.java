@@ -22,6 +22,7 @@ import react4j.ReactNode;
 import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -73,7 +74,7 @@ public final class IsolatedSchedulingTest {
         public @Nullable Object createInstance(
                 Object type, Object props, @Nullable Object container, @Nullable Object context, Object fiber) {
             creates++;
-            return withContainer ? null : Js.undefined();
+            return withContainer ? null : RuntimeValues.undefined();
         }
 
         @Override
@@ -193,12 +194,12 @@ public final class IsolatedSchedulingTest {
                         "initial [D] [commit]"),
                 trace);
         trace.clear();
-        subscribers.forEach(child -> child.setState(JsPropertyMap.of("text", "1")));
+        subscribers.forEach(child -> child.setState(FixtureValues.of("text", "1")));
         untilYield(harness, trace, 2);
         equal(List.of("1 [A] [render]", "1 [B] [render]"), trace);
         trace.clear();
 
-        subscribers.forEach(child -> child.setState(JsPropertyMap.of("text", "2")));
+        subscribers.forEach(child -> child.setState(FixtureValues.of("text", "2")));
         untilYield(harness, trace, 2);
         equal(List.of("1 [C] [render]", "1 [D] [render]"), trace);
         harness.flush();
@@ -298,7 +299,7 @@ public final class IsolatedSchedulingTest {
                     child.configure(harness, trace);
                     return child;
                 };
-                IsolatedReconcilerTest.props(type).set("childContextTypes", JsPropertyMap.of());
+                IsolatedReconcilerTest.props(type).set("childContextTypes", FixtureValues.of());
                 IsolatedReconcilerTest.props(type).set("displayName", "Foo");
                 final var first = ReactElement.createViewElement(type).input("step", 1);
                 final var warning = IsolatedReconcilerTest.captureWarnings(() -> harness.render(root, first));
@@ -428,7 +429,7 @@ public final class IsolatedSchedulingTest {
         void configure(IsolatedReconcilerTest.Harness harness, List<String> trace) {
             IsolatedReconcilerTest.props(this).set("UNSAFE_componentWillReceiveProps", (Hook) () -> {
                 trace.add("has callback before setState: " + harness.hasScheduledWork());
-                setState(JsPropertyMap.of("foo", "baz"));
+                setState(FixtureValues.of("foo", "baz"));
                 trace.add("has callback after setState: " + harness.hasScheduledWork());
             });
         }
@@ -456,16 +457,16 @@ public final class IsolatedSchedulingTest {
             _root = root;
             _trace = trace;
             _scenario = scenario;
-            applyState(JsPropertyMap.of("step", 7 == scenario ? 1 : 0));
+            applyState(FixtureValues.of("step", 7 == scenario ? 1 : 0));
             return this;
         }
 
         int step() {
-            return Js.coerceToInt(Objects.requireNonNull(state()).get("step"));
+            return RuntimeValues.coerceToInt(Objects.requireNonNull(state()).get("step"));
         }
 
         void setStep(int step) {
-            setState(JsPropertyMap.of("step", step));
+            setState(FixtureValues.of("step", step));
         }
 
         private void record(String name) {
@@ -492,10 +493,10 @@ public final class IsolatedSchedulingTest {
                     Objects.requireNonNull(_harness).memory.deferredUpdates(() -> updateStep("componentDidMount", 1));
                 case 7 ->
                     setStateWithCallback(
-                            JsPropertyMap.of("step", 2),
+                            FixtureValues.of("step", 2),
                             () -> setStateWithCallback(
-                                    JsPropertyMap.of("step", 3),
-                                    () -> setStateWithCallback(JsPropertyMap.of("step", 4), () -> setStep(5))));
+                                    FixtureValues.of("step", 3),
+                                    () -> setStateWithCallback(FixtureValues.of("step", 4), () -> setStep(5))));
                 default -> {}
             }
         }
@@ -564,7 +565,7 @@ public final class IsolatedSchedulingTest {
         @JsConstructor
         Connected(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("text", "initial"));
+            applyState(FixtureValues.of("text", "initial"));
         }
 
         @Override

@@ -70,7 +70,7 @@ All 198 cases in the input, select, option and textarea suites passed on both si
 
 The main matrix retains 39 development and 33 production failures. The originals rely on hydration or server adoption, manual root commits, scheduler tracing, private event registries, missing global `Symbol`, a JavaScript callback of the wrong type or a destroyed jsdom environment. The Java mappings retain mixed-case observations such as stable document bodies, adjacent text, fallback visibility and listener delivery. The per-case report gives the first failing assertion in each mode. [Original outcomes](cases.tsv) · [DOM roots](dom-root-assertions.tsv) · [Events](event-assertions.tsv)
 
-All 324 enabled cases in the 27 upstream reconciler suites passed against both runtimes in both modes. Both runtimes skipped the same 17 upstream cases. In development, 307 passes entered Java and made an effective assertion, 13 entered Java without one, and four exercised helpers. The production counts were 301, 19 and four. The matrix includes every original Suspense, work expiration, persistence and User Timing case. The six additional forwardRef cases also passed in both modes.
+All 324 enabled cases in the 27 upstream reconciler suites passed against both runtimes in both modes. Both runtimes skipped the same 17 upstream cases. In development, 307 passes entered Java and made an effective assertion, 13 entered Java without one, and four exercised helpers. The production counts were 301, 19 and four. The current engine matched these results and met the checked-in per-case baseline. The matrix includes every original Suspense, work expiration, persistence and User Timing case. The six additional forwardRef cases also passed in both modes.
 
 The second matrix covers 30 suites. Stock passed all 373 development and 371 production cases. With the Java adapter, 302 and 300 passed respectively. In both modes all 47 test-renderer originals passed, including traversal, asynchronous updates, public instances, host mocks and portal interoperation. The 19 cache and subscription originals and all three DevTools integration originals passed. [Individual results](additional-cases.tsv) · [Installed browser extension](../README.md)
 
@@ -95,11 +95,23 @@ Sixteen of the 71 remaining failures per mode require scheduler tracing or a hel
 
 ## Reconciler isolation
 
-The DOM and in-memory renderers use the same Java reconciler. The standalone `react4j.reconciler` package depends on React4j core. Its `Root` schedules work and commits effects. The package-private `Fiber` inside `Reconciler` holds component state, matches children and tracks pending work. Hosts receive a read-only view of the fiber. `DomReconcilerHost` supplies browser operations. The memory host supports mutation and persistence. Persistence builds a new tree at commit, reuses unchanged branches and leaves earlier snapshots readable. Another platform can supply host operations and a scheduler while reusing this engine. The standalone J2CL target compiles the engine for the isolated host. The public `//:dom` target compiles the same engine sources from the existing combined DOM publication archive. [Java reconciler](../../../../reconciler/src/main/java/react4j/reconciler/Reconciler.java) · [Host interface](../../../../reconciler/src/main/java/react4j/reconciler/ReconcilerHost.java) · [Upstream reconciler](https://github.com/facebook/react/tree/v16.6.0/packages/react-reconciler/src)
+The DOM and in-memory renderers use the same Java reconciler. The standalone `react4j.reconciler` package depends on React4j core. `RootWorkLoop` schedules work, `ChildReconciler` matches children, `Fiber` holds component state and `CommitPhase` applies effects. Hosts receive a read-only view of the fiber. `DomReconcilerHost` supplies browser operations. The memory host supports mutation and persistence. Persistence builds a new tree at commit, reuses unchanged branches and leaves earlier snapshots readable. The standalone JVM and J2CL targets compile the same engine with platform-specific value handling. The public `//:dom` target compiles those engine sources from the combined DOM publication archive. [Java reconciler](../../../../reconciler/src/main/java/react4j/reconciler/Reconciler.java) · [Host interface](../../../../reconciler/src/main/java/react4j/reconciler/ReconcilerHost.java) · [Upstream reconciler](https://github.com/facebook/react/tree/v16.6.0/packages/react-reconciler/src)
 
 All 341 cases in the 27 reconciler suites have individual assertion maps. Of the 324 enabled originals, 319 have Java counterparts for every applicable assertion. The other five exercise private Fiber-copy or Map-polyfill machinery, the unbound memo factory warning, or scheduler tracing bundle compatibility. Stock skips 17 cases in both modes.
 
-The original ReactNoop and test-renderer fixtures run without a DOM. The checked-in Java translations also run directly on the memory host in Node and in the repository’s Chromium gate. [Isolated Java cases](../../../../reconciler/src/test/java/react4j/reconciler) · [Test entry points](../../../../reconciler/src/test/js/react4j/testing/isolated_cases.js) Jest supplies the clock and controls when a slice yields. The Java scheduler owns priority, expiration and selection of the next root. Tests read committed in-memory records, host counters and callback order. The original host-context fixture supplies its own host and verifies the container passed to its commit hooks. Four helper-only passes check two JSX memo warnings, the private Fiber replay helper and the compatibility of the upstream scheduler tracing bundle with a profiling renderer. Separate Chromium fixtures exercise Java error recovery, User Timing, immutable snapshots and profiler durations. [Memory host](../../../../reconciler/src/test/java/react4j/reconciler/MemoryRenderer.java) · [Jest adapter](noop.js)
+The original ReactNoop and test-renderer fixtures run without a DOM. Jest supplies the clock and controls when a slice yields. The Java scheduler owns priority, expiration and selection of the next root. Tests read committed in-memory records, host counters and callback order. The original host-context fixture supplies its own host and verifies the container passed to its commit hooks. Four helper-only passes check two JSX memo warnings, the private Fiber replay helper and the compatibility of the upstream scheduler tracing bundle with a profiling renderer. [Memory host](../../../../reconciler/src/test/java/react4j/reconciler/MemoryRenderer.java) · [Jest adapter](noop.js)
+
+The shared Java runner lists 422 isolated scenarios in both modes. The JVM runs 419 against the memory host and reports each result by case name. The remaining three exercise JavaScript's `Context.Consumer.Consumer` accessor, `Context.Consumer.Provider` accessor, and the `Symbol` registry and raw record markers. The J2CL fixture runs all 422 in Chromium and Node. [Java runner](../../../../reconciler/src/test/java/react4j/reconciler/IsolatedCasesRunner.java) · [JavaScript entry point](../../../../reconciler/src/test/js/react4j/testing/isolated_cases.js)
+
+```sh
+bazel test //reconciler/src/test/java/react4j/reconciler:jvm_isolated_development \
+  //reconciler/src/test/java/react4j/reconciler:jvm_isolated_production --test_output=all
+bazel test //reconciler/src/test/js/react4j/testing:isolated_cases_test
+bazel test -c opt //reconciler/src/test/js/react4j/testing:isolated_cases_test
+bazel build //tools/verification/runtime:isolated_reconciler_tests
+node reconciler/src/test/js/react4j/testing/isolated-reconciler-tests.js \
+  "$(bazel info bazel-bin)/tools/verification/runtime/isolated_reconciler_tests.js"
+```
 
 The full upstream coverage run executed 3,416 of 3,677 reconciler lines (92.9%) and 2,999 of 3,963 branches (75.7%). At `a66dd4212`, React4j's instrumented Chromium fixtures executed 3,175 of 3,331 standalone reconciler lines (95.3%) and 2,398 of 2,550 branches (94.0%). The upstream denominator spans 42 source files, including additional hosts and scheduling facilities. The Java denominator covers eight sources and uses J2CL source maps. The 324 enabled originals run against both implementations provide the direct comparison of observable behavior.
 
@@ -123,6 +135,26 @@ python3 tools/verification/runtime/upstream/report.py "$work/development/cases.j
 ```
 
 The baseline check reports each missing case, lost pass, or loss of a Java renderer call or effective assertion in a previously passing case. It permits improvements and variation in the fuzz test's number of calls. Use `additional-cases.tsv` as the baseline for the second matrix.
+
+To rerun the 27 original reconciler suites, use the same checkout and bundles with this Bash command.
+
+```bash
+checkout=/tmp/react-16.6.0
+work=$(mktemp -d)
+suites=()
+for suite in "$checkout"/packages/react-reconciler/src/__tests__/*-test*.js; do
+  suites+=(--suite "${suite#"$checkout"/}")
+done
+for mode in development production; do
+  python3 tools/verification/runtime/upstream/compare.py "$checkout" \
+    "$bundles/upstream_renderer.js" "$work/$mode" --mode "$mode" \
+    --stock-node "$STOCK_NODE" --reconciler-bundle "$bundles/upstream_memory_renderer.js" "${suites[@]}"
+done
+awk -F '\t' 'NR == 1 || $1 ~ /^packages\/react-reconciler\//' \
+  tools/verification/runtime/upstream/cases.tsv > "$work/baseline.tsv"
+python3 tools/verification/runtime/upstream/report.py "$work/development/cases.json" "$work/production/cases.json" \
+  --baseline "$work/baseline.tsv" > "$work/cases.tsv"
+```
 
 Pass `--additional` for the second matrix, using a fresh output directory. Pass `--suite packages/react-dom/src/__tests__/ReactDOMInput-test.js` to run a single original suite. Reconciler suites require the isolated bundle flag and run after a Node smoke test verifies memory rendering, scheduling and host bookkeeping. The output contains the Jest logs, failures, test-side adaptations and per-case results for both runtimes. The generated ReactNewContext fuzz case chooses random actions, so its call and assertion counts can vary between runs. Both Jest modes use the inspectable J2CL BUNDLE with the requested environment defines. The separate shared Chromium suites compile and execute the actual optimized Java application and stock ReactDOM production script. [Chromium commands](../README.md)
 

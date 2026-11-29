@@ -9,6 +9,7 @@ import static react4j.reconciler.IsolatedReconcilerTest.host;
 import static react4j.reconciler.IsolatedReconcilerTest.props;
 import static react4j.reconciler.IsolatedReconcilerTest.rootShape;
 
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.function.Supplier;
 import jsinterop.annotations.JsFunction;
@@ -17,13 +18,14 @@ import jsinterop.annotations.JsPackage;
 import jsinterop.annotations.JsProperty;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.FixtureElement;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -123,7 +125,9 @@ public final class IsolatedChildDiagnosticsTest {
                     case 2 -> {
                         final var anonymous = named("unused");
                         props(anonymous).delete("displayName");
-                        defineProperty(anonymous, "name", JsPropertyMap.of("value", Js.undefined()));
+                        if (RuntimeValues.IS_JAVASCRIPT) {
+                            defineProperty(anonymous, "name", FixtureValues.of("value", RuntimeValues.undefined()));
+                        }
                         yield view(
                                 anonymous, () -> host("div", null, array(stored("span", null), stored("span", null))));
                     }
@@ -150,7 +154,7 @@ public final class IsolatedChildDiagnosticsTest {
                     case 9 -> host("div", null, array(staticChild("span"), staticChild("span")));
                     case 10 ->
                         view(named("IgnoresNonElements"), () -> host("div", null, null))
-                                .input("children", array(JsPropertyMap.of(), JsPropertyMap.of()));
+                                .input("children", array(FixtureValues.of(), FixtureValues.of()));
                     case 11 -> {
                         final var pairs = iterable(array(1d, stored("span", null)), array(2d, stored("span", null)));
                         props(pairs).set("entries", props(pairs).get("@@iterator"));
@@ -215,12 +219,8 @@ public final class IsolatedChildDiagnosticsTest {
         final var root = new IsolatedReconcilerTest.Harness().memory.createRoot(false);
         final int[] calls = {0};
         for (final var key : new String[] {null, "keyed"}) {
-            final var fragment = ReactElement.createFragment(key, ReactNode.of("hello"));
-            if (ref) {
-                props(fragment).set("ref", (Ref) ignored -> calls[0]++);
-            } else {
-                fragment.input("a", 1);
-            }
+            final var base = ReactElement.createFragment(key, ReactNode.of("hello"));
+            final var fragment = ref ? FixtureElement.withRef(base, (Ref) ignored -> calls[0]++) : base.input("a", 1);
             final var tree = view(named("FragmentOwner"), () -> fragment);
             final var warned = captureWarnings(() -> root.render(tree, null));
             final var expected = ref
@@ -244,25 +244,26 @@ public final class IsolatedChildDiagnosticsTest {
         final var grand = named("CloneGrandParent");
         final var parent = named("CloneParent");
         final var child = named("CloneComponent");
-        final PropTypeValidator.Validator color = (values, property, name, location, publicName, secret) ->
-                "number".equals(Js.typeof(props(Objects.requireNonNull(values)).get(property)))
-                        ? new ValidationError("CloneComponent expects a string color.")
-                        : null;
+        final PropTypeValidator.Validator color = (values, property, name, location, publicName, secret) -> "number"
+                        .equals(RuntimeValues.typeof(
+                                props(Objects.requireNonNull(values)).get(property)))
+                ? FixtureValues.error("CloneComponent expects a string color.")
+                : null;
         props(child).set("componentClass", child);
-        props(child).set("propTypes", JsPropertyMap.of("color", color));
-        final var owner = JsPropertyMap.of("type", grand);
+        props(child).set("propTypes", FixtureValues.of("color", color));
+        final var owner = FixtureValues.of("type", grand);
         final var tree = view(grand, () -> {
-            final var original = view(child, () -> host("div", null, null)).input("color", "red");
-            props(original).set("_owner", owner);
+            final var original = FixtureElement.withOwner(
+                    view(child, () -> host("div", null, null)).input("color", "red"), owner);
             final var middle = view(parent, () -> {
-                final var incoming = ReactElement.createViewElement(child)
-                        .input("output", original.inputs().get("output"))
-                        .input("color", 123d);
-                props(incoming).set("_owner", props(original).get("_owner"));
+                final var incoming = FixtureElement.withOwner(
+                        ReactElement.createViewElement(child)
+                                .input("output", original.inputs().get("output"))
+                                .input("color", 123d),
+                        original.owner());
                 return incoming;
             });
-            props(middle).set("_owner", owner);
-            return middle;
+            return FixtureElement.withOwner(middle, owner);
         });
         final var warnings = captureWarnings(() -> root.render(tree, null));
         if (development) {
@@ -275,11 +276,6 @@ public final class IsolatedChildDiagnosticsTest {
             equal("", warnings);
         }
         rootShape(root, "div()");
-    }
-
-    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Error")
-    private static final class ValidationError {
-        ValidationError(String message) {}
     }
 
     public static void symbolUniqueness() {
@@ -317,18 +313,17 @@ public final class IsolatedChildDiagnosticsTest {
         };
         for (int i = 0; i < markers.length; i++) {
             final var marker = markers[i];
-            check(Js.isTripleEqual(symbol("react." + names[i]), marker), "Expected registered " + names[i] + " symbol");
+            check(
+                    RuntimeValues.same(RuntimeValues.symbol("react." + names[i]), marker),
+                    "Expected registered " + names[i] + " symbol");
             for (int j = 0; j < i; j++) {
-                check(!Js.isTripleEqual(marker, markers[j]), names[i] + " must differ from " + names[j]);
+                check(!RuntimeValues.same(marker, markers[j]), names[i] + " must differ from " + names[j]);
             }
         }
     }
 
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Symbol.for")
-    private static native Object symbol(String name);
-
     public static void invalidTypes(boolean development) {
-        final Object[] invalid = {Js.undefined(), false, 3d};
+        final Object[] invalid = {RuntimeValues.undefined(), false, 3d};
         final String[] labels = {"undefined", "boolean", "number"};
         checkInvalidType(null, "null", development);
         for (int i = 0; i < invalid.length; i++) {
@@ -339,13 +334,12 @@ public final class IsolatedChildDiagnosticsTest {
     private static void checkInvalidType(@Nullable Object type, String label, boolean development) {
         final var root = new IsolatedReconcilerTest.Harness().memory.createRoot(false);
         final var owner = view(named("ParentComp"), () -> {
-            final var child = host("div", null, array(stored("span", null)));
-            props(child).set("type", type);
+            final var child = FixtureElement.withType(host("div", null, array(stored("span", null))), type);
             return child;
         });
         final @Nullable Object[] error = {null};
         final var warnings = captureWarnings(() -> error[0] = thrownBy(() -> root.render(owner, null)));
-        final var message = Js.asString(props(Objects.requireNonNull(error[0])).get("message"));
+        final var message = FixtureValues.message(Objects.requireNonNull(error[0]));
         check(
                 message.contains("Element type is invalid: expected a string (for built-in components)"
                         + " or a class/function (for composite components) but got: " + label + "."),
@@ -356,6 +350,10 @@ public final class IsolatedChildDiagnosticsTest {
 
     public static void numericChildren() {
         final var root = new IsolatedReconcilerTest.Harness().memory.createRoot(false);
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            assertNumericChildren(root);
+            return;
+        }
         final var prototype = props(numberPrototype());
         final var iterator = prototype.get("@@iterator");
         final boolean hadIterator = prototype.has("@@iterator");
@@ -363,8 +361,7 @@ public final class IsolatedChildDiagnosticsTest {
             throw new AssertionError("A numeric child must not invoke an inherited iterator");
         });
         try {
-            equal("", captureWarnings(() -> root.render(host("div", null, array(5d, 12d, 13d)), null)));
-            rootShape(root, "div(text(5),text(12),text(13))");
+            assertNumericChildren(root);
         } finally {
             if (hadIterator) {
                 prototype.set("@@iterator", iterator);
@@ -374,9 +371,14 @@ public final class IsolatedChildDiagnosticsTest {
         }
     }
 
+    private static void assertNumericChildren(MemoryRenderer.Root root) {
+        equal("", captureWarnings(() -> root.render(host("div", null, array(5d, 12d, 13d)), null)));
+        rootShape(root, "div(text(5),text(12),text(13))");
+    }
+
     private static ReactElement staticChild(String tag) {
         final var child = stored(tag, null);
-        props(child).set("_store", JsPropertyMap.of("validated", true));
+        props(child).set("_store", FixtureValues.of("validated", true));
         return child;
     }
 
@@ -392,25 +394,28 @@ public final class IsolatedChildDiagnosticsTest {
     }
 
     private static ReactElement stored(String tag, @Nullable String key) {
-        final var element = ReactElement.createHostElement(tag, key, null, JsPropertyMap.of());
-        props(element).set("_store", JsPropertyMap.of("validated", false));
+        final var element = ReactElement.createHostElement(tag, key, null, FixtureValues.of());
+        props(element).set("_store", FixtureValues.of("validated", false));
         return element;
     }
 
     private static Object iterable(Object... children) {
-        return JsPropertyMap.of("@@iterator", (Iterator) () -> {
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            return Arrays.asList(children);
+        }
+        return FixtureValues.of("@@iterator", (Iterator) () -> {
             final int[] index = {0};
-            return JsPropertyMap.of("next", (Iterator) () -> {
+            return FixtureValues.of("next", (Iterator) () -> {
                 if (children.length == index[0]) {
-                    return JsPropertyMap.of("done", true);
+                    return FixtureValues.of("done", true);
                 }
-                return JsPropertyMap.of("done", false, "value", children[index[0]++]);
+                return FixtureValues.of("done", false, "value", children[index[0]++]);
             });
         });
     }
 
     private static ViewConstructorFunction named(String name) {
-        final ViewConstructorFunction type = IsolatedReconcilerTest.Output::new;
+        final var type = FixtureValues.distinctType(IsolatedReconcilerTest.Output::new);
         props(type).set("displayName", name);
         return type;
     }

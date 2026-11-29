@@ -9,14 +9,12 @@ import static react4j.reconciler.IsolatedReconcilerTest.props;
 import static react4j.reconciler.IsolatedReconcilerTest.rootShape;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
@@ -24,12 +22,14 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
 import react4j.Contexts;
+import react4j.FixtureElement;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -51,11 +51,11 @@ public final class IsolatedWrappedViewsTest {
                 final ViewConstructorFunction resolved = inputs -> new Render(inputs).output(next -> {
                     final var text = next.get("text");
                     scenario.log.add(text);
-                    return Js.uncheckedCast(text);
+                    return RuntimeValues.node(text);
                 });
                 final var child = element(descriptor);
                 if (5 == number) {
-                    props(resolved).set("defaultProps", JsPropertyMap.of("text", "Hi"));
+                    props(resolved).set("defaultProps", FixtureValues.of("text", "Hi"));
                 } else {
                     child.input("text", "Hi");
                 }
@@ -74,7 +74,7 @@ public final class IsolatedWrappedViewsTest {
                     return;
                 }
                 if (3 == number) {
-                    primary.reject(nativeError("Bad network"));
+                    primary.reject(FixtureValues.error("Bad network"));
                     scenario.flushThrows("Bad network");
                     return;
                 }
@@ -84,7 +84,7 @@ public final class IsolatedWrappedViewsTest {
                 rootShape(scenario.root, "text(Hi)");
                 final var next = child.dup();
                 if (5 == number) {
-                    props(resolved).set("defaultProps", JsPropertyMap.of("text", "Hi again"));
+                    props(resolved).set("defaultProps", FixtureValues.of("text", "Hi again"));
                 } else {
                     next.input("text", "Hi again");
                 }
@@ -131,10 +131,9 @@ public final class IsolatedWrappedViewsTest {
                 rootShape(scenario.root, "text(B),text(A)");
             }
             case 6 -> {
-                final var ref = JsPropertyMap.<@Nullable Object>of("current", null);
+                final var ref = FixtureValues.<@Nullable Object>of("current", null);
                 final ViewConstructorFunction stateful = UpdatingText::new;
-                final var child = element(stateful).input("log", scenario.log);
-                setRef(child, ref);
+                final var child = FixtureElement.withRef(element(stateful).input("log", scenario.log), ref);
                 scenario.render(scenario.suspense(element(descriptor).input("children", child)));
                 scenario.yields("Loading...");
                 rootShape(scenario.root, "");
@@ -142,12 +141,12 @@ public final class IsolatedWrappedViewsTest {
                     scenario.log.add("Lazy");
                     return array(scenario.text(next.get("siblingText")), next.get("children"));
                 });
-                props(lazy).set("defaultProps", JsPropertyMap.of("siblingText", "Sibling"));
+                props(lazy).set("defaultProps", FixtureValues.of("siblingText", "Sibling"));
                 primary.module(lazy);
                 scenario.harness.flush();
                 scenario.yields("Lazy", "Sibling", "A");
                 rootShape(scenario.root, "text(Sibling),text(A)");
-                Js.<NativeView>uncheckedCast(ref.get("current")).setState(JsPropertyMap.of("text", "B"));
+                Js.<NativeView>uncheckedCast(ref.get("current")).setState(FixtureValues.of("text", "B"));
                 scenario.harness.flush();
                 scenario.yields("B");
                 rootShape(scenario.root, "text(Sibling),text(B)");
@@ -162,11 +161,10 @@ public final class IsolatedWrappedViewsTest {
                 rootShape(scenario.root, "div(text(A),text(B))");
             }
             case 8 -> {
-                final var ref = JsPropertyMap.<@Nullable Object>of("current", null);
+                final var ref = FixtureValues.<@Nullable Object>of("current", null);
                 final var secondary = new Pending();
                 final var a = element(descriptor);
-                final var b = element(lazyType(() -> secondary));
-                setRef(b, ref);
+                final var b = FixtureElement.withRef(element(lazyType(() -> secondary)), ref);
                 scenario.render(scenario.suspense(a, b));
                 scenario.yields("Loading...");
                 rootShape(scenario.root, "");
@@ -174,11 +172,9 @@ public final class IsolatedWrappedViewsTest {
                 primary.module(scenario.type(() -> scenario.text("Foo")));
                 final ForwardRender forward = (inputs, forwarded) -> {
                     scenario.log.add("forwardRef");
-                    final var bar = element(scenario.type(() -> scenario.text("Bar")));
-                    setRef(bar, forwarded);
-                    return bar;
+                    return FixtureElement.withRef(element(scenario.type(() -> scenario.text("Bar"))), forwarded);
                 };
-                secondary.module(JsPropertyMap.of("$$typeof", React.ForwardRef, "render", forward));
+                secondary.module(FixtureValues.of("$$typeof", React.ForwardRef, "render", forward));
                 scenario.harness.flush();
                 scenario.yields("Foo", "forwardRef", "Bar");
                 rootShape(scenario.root, "text(Foo),text(Bar)");
@@ -199,16 +195,16 @@ public final class IsolatedWrappedViewsTest {
                 return counts.consumer().render(value -> scenario.span("Count: " + value));
             }
             final var count = next.get("count");
-            return scenario.span(3 == number ? count + Js.asString(next.get("suffix")) : count);
+            return scenario.span(3 == number ? count + FixtureValues.stringValue(next.get("suffix")) : count);
         });
         if (3 == number) {
-            props(core).set("defaultProps", JsPropertyMap.of("suffix", "!"));
+            props(core).set("defaultProps", FixtureValues.of("suffix", "!"));
         }
         final Compare compare = (previous, next) -> {
             scenario.log.add("Old count: " + previous.get("count") + ", New count: " + next.get("count"));
-            return Js.isTripleEqual(previous.get("count"), next.get("count"));
+            return RuntimeValues.same(previous.get("count"), next.get("count"));
         };
-        final var memo = JsPropertyMap.<@Nullable Object>of(
+        final var memo = FixtureValues.<@Nullable Object>of(
                 "$$typeof", React.Memo, "type", core, "compare", 2 == number ? compare : null);
         final ViewConstructorFunction bridge = inputs -> new Render(inputs).output(next -> {
             final var wrapped = element(memo);
@@ -232,7 +228,7 @@ public final class IsolatedWrappedViewsTest {
         scenario.harness.flush();
         final var initialValue = memoValue(number, 0);
         scenario.yields(initialValue);
-        rootShape(scenario.root, "span[" + initialValue + "]()");
+        rootShape(scenario.root, "span[" + RuntimeValues.text(initialValue) + "]()");
 
         scenario.render(
                 1 == number ? initial.dup() : suspense(null, element(lazy).input("count", 0)));
@@ -241,10 +237,10 @@ public final class IsolatedWrappedViewsTest {
         } else {
             scenario.yields();
         }
-        rootShape(scenario.root, "span[" + initialValue + "]()");
+        rootShape(scenario.root, "span[" + RuntimeValues.text(initialValue) + "]()");
 
         if (1 == number) {
-            Objects.requireNonNull(parent[0]).setState(JsPropertyMap.of("count", 1));
+            Objects.requireNonNull(parent[0]).setState(FixtureValues.of("count", 1));
             scenario.harness.flush();
         } else {
             scenario.render(suspense(null, element(lazy).input("count", 1)));
@@ -255,37 +251,29 @@ public final class IsolatedWrappedViewsTest {
         } else {
             scenario.yields(nextValue);
         }
-        rootShape(scenario.root, "span[" + nextValue + "]()");
+        rootShape(scenario.root, "span[" + RuntimeValues.text(nextValue) + "]()");
     }
 
     private static Object memoValue(int number, int value) {
         return switch (number) {
             case 1 -> "Count: " + value;
             case 3 -> value + "!";
-            default -> (double) value;
+            default -> value;
         };
     }
 
     private static ReactElement element(Object type) {
-        final var element = host("span", null, null);
-        props(element).set("type", type);
+        final var element = FixtureElement.withType(host("span", null, null), type);
         return element;
     }
 
-    private static void setRef(ReactElement element, @Nullable Object ref) {
-        props(element).set("ref", ref);
-    }
-
     private static Object lazyType(Load loader) {
-        return JsPropertyMap.of("$$typeof", React.Lazy, "_ctor", loader, "_status", -1);
+        return FixtureValues.of("$$typeof", React.Lazy, "_ctor", loader, "_status", -1);
     }
 
     private static ReactElement suspense(@Nullable ReactNode fallback, @Nullable ReactNode... children) {
         return ReactElement.createSuspense(null, fallback, 5000, children);
     }
-
-    @JsMethod
-    private static native Object nativeError(String message);
 
     @JsFunction
     private interface Compare {
@@ -307,10 +295,21 @@ public final class IsolatedWrappedViewsTest {
         void accept(Object value);
     }
 
+    @JsFunction
+    private interface Register {
+        void then(Reconciler.Continuation resolve, Reconciler.Continuation reject);
+    }
+
     @JsType(namespace = "react4j.testing")
     public static final class Pending {
         private final ArrayList<Continuation> _resolved = new ArrayList<>();
         private final ArrayList<Continuation> _rejected = new ArrayList<>();
+
+        public Pending() {
+            if (!RuntimeValues.IS_JAVASCRIPT) {
+                props(this).set("then", (Register) (resolve, reject) -> then(resolve::call, reject::call));
+            }
+        }
 
         public void then(Continuation resolve, Continuation reject) {
             _resolved.add(resolve);
@@ -318,7 +317,7 @@ public final class IsolatedWrappedViewsTest {
         }
 
         void module(Object type) {
-            resolve(JsPropertyMap.of("default", type));
+            resolve(FixtureValues.of("default", type));
         }
 
         void resolve(Object value) {
@@ -347,7 +346,7 @@ public final class IsolatedWrappedViewsTest {
                 log.add(text);
                 return "host".equals(next.get("mode"))
                         ? host("span", null, null).input("prop", text)
-                        : Js.uncheckedCast(text);
+                        : RuntimeValues.node(text);
             });
         }
 
@@ -367,7 +366,7 @@ public final class IsolatedWrappedViewsTest {
 
         ReactNode text(@Nullable Object value) {
             log.add(value);
-            return Js.uncheckedCast(value);
+            return RuntimeValues.node(value);
         }
 
         void render(ReactNode node) {
@@ -375,7 +374,16 @@ public final class IsolatedWrappedViewsTest {
         }
 
         void yields(@Nullable Object... values) {
-            equal(Arrays.asList(values), log);
+            equal(values.length, log.size());
+            for (int i = 0; i < values.length; i++) {
+                final var expected = values[i];
+                final var actual = log.get(i);
+                if (expected instanceof Number before && actual instanceof Number after) {
+                    equal(before.doubleValue(), after.doubleValue());
+                } else {
+                    check(Objects.equals(expected, actual), "Expected " + expected + ", got " + actual);
+                }
+            }
             log.clear();
         }
 
@@ -419,7 +427,7 @@ public final class IsolatedWrappedViewsTest {
 
         @Override
         public ReactNode render() {
-            return Js.uncheckedCast(log(""));
+            return RuntimeValues.node(log(""));
         }
 
         @Override
@@ -444,14 +452,14 @@ public final class IsolatedWrappedViewsTest {
         @JsConstructor
         UpdatingText(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("text", "A"));
+            applyState(FixtureValues.of("text", "A"));
         }
 
         @Override
         public ReactNode render() {
             final var value = Objects.requireNonNull(state()).get("text");
             Js.<List<@Nullable Object>>uncheckedCast(requireInputs().get("log")).add(value);
-            return Js.uncheckedCast(value);
+            return RuntimeValues.node(value);
         }
     }
 
@@ -463,7 +471,7 @@ public final class IsolatedWrappedViewsTest {
         @JsConstructor
         Count(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("count", 0));
+            applyState(FixtureValues.of("count", 0));
         }
 
         Count provider(Context<Integer> context, Object lazy, Scenario scenario) {
@@ -477,7 +485,8 @@ public final class IsolatedWrappedViewsTest {
         public ReactNode render() {
             final var context = Objects.requireNonNull(_context);
             final var lazy = Objects.requireNonNull(_lazy);
-            final var count = Js.coerceToInt(Objects.requireNonNull(state()).get("count"));
+            final var count =
+                    RuntimeValues.coerceToInt(Objects.requireNonNull(state()).get("count"));
             return Objects.requireNonNull(_scenario)
                     .suspense(context.provide(count, element(lazy).input("label", "Count")));
         }

@@ -22,6 +22,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.FixtureElement;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -32,6 +33,7 @@ import react4j.internal.OnComponentDidCatch;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
 import react4j.internal.OnComponentWillUnmount;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -286,7 +288,8 @@ public final class IsolatedTestRendererTest {
                                                         qooShape)))));
             }
             case 27, 28 -> {
-                final var child = component(true, inputs -> ReactNode.of(Js.asString(inputs.get("value"))));
+                final var child =
+                        component(true, inputs -> ReactNode.of(FixtureValues.stringValue(inputs.get("value"))));
                 if (27 == number) {
                     final var context = new Context<String>();
                     props(context).set("_currentValue", "a");
@@ -315,19 +318,17 @@ public final class IsolatedTestRendererTest {
             }
             case 29 -> {
                 final Forward render = (ignored, ref) ->
-                        host("div", null, ReactElement.createHostElement("span", null, ref, JsPropertyMap.of()));
-                final var descriptor = JsPropertyMap.of("$$typeof", React.ForwardRef, "render", render);
-                final var ref = JsPropertyMap.<@Nullable Object>of("current", "before");
+                        host("div", null, ReactElement.createHostElement("span", null, ref, FixtureValues.of()));
+                final var descriptor = FixtureValues.of("$$typeof", React.ForwardRef, "render", render);
+                final var ref = FixtureValues.<@Nullable Object>of("current", "before");
                 final var app = component(false, ignored -> {
-                    final var wrapped = host("span", null, null);
-                    props(wrapped).set("type", descriptor);
-                    props(wrapped).set("ref", ref);
-                    return wrapped;
+                    final var wrapped = FixtureElement.withType(host("span", null, null), descriptor);
+                    return FixtureElement.withRef(wrapped, ref);
                 });
                 root.render(ReactElement.createViewElement(app), null);
                 assertTree(root, new Tree(1, app, plain, new Tree(5, "div", plain, new Tree(5, "span", plain))));
                 check(
-                        Js.isTripleEqual(null, ref.get("current")),
+                        RuntimeValues.same(null, ref.get("current")),
                         "A forwarded test host ref receives its default null");
             }
             default -> throw new IllegalArgumentException("Unexpected tree fixture " + number);
@@ -345,12 +346,14 @@ public final class IsolatedTestRendererTest {
         for (int i = 0; i < expected.length; i++) {
             final var node = children.get(i);
             final var tree = expected[i];
-            equal(tree.tag(), Js.coerceToInt(node.get("tag")));
+            equal(tree.tag(), RuntimeValues.coerceToInt(node.get("tag")));
             if (6 == tree.tag()) {
                 equal(Objects.requireNonNull(tree.type()), node.get("memoizedProps"));
                 continue;
             }
-            check(Js.isTripleEqual(tree.type(), node.get("type")), "Test renderer exposes the original component type");
+            check(
+                    RuntimeValues.same(tree.type(), node.get("type")),
+                    "Test renderer exposes the original component type");
             final var props = props(Objects.requireNonNull(node.get("memoizedProps")));
             final var names = new ArrayList<String>();
             props.forEach(name -> {
@@ -376,7 +379,7 @@ public final class IsolatedTestRendererTest {
         for (var child = parent.get("child"); null != child; ) {
             final var node = props(child);
             check(node.get("return") == parent, "Published child links point to the containing snapshot");
-            final int tag = Js.coerceToInt(node.get("tag"));
+            final int tag = RuntimeValues.coerceToInt(node.get("tag"));
             switch (tag) {
                 case 0, 1, 5, 6 -> children.add(node);
                 default -> exposedChildren(node, children);
@@ -436,8 +439,8 @@ public final class IsolatedTestRendererTest {
         final var pair = array(first, second);
         final Forward forward = (inputs, ignored) ->
                 host("section", null, Js.uncheckedCast(props(inputs).get("children")));
-        final var wrapped = host("section", null, pair);
-        props(wrapped).set("type", JsPropertyMap.of("$$typeof", React.ForwardRef, "render", forward));
+        final var wrapped = FixtureElement.withType(
+                host("section", null, pair), FixtureValues.of("$$typeof", React.ForwardRef, "render", forward));
         root.render(wrapped, null);
         assertTree(root, new Tree(5, "section", plain, div, div));
         final var context = new Context<Object>();
@@ -484,8 +487,8 @@ public final class IsolatedTestRendererTest {
         final var outerHost = props(Objects.requireNonNull(outer.get("child")));
         final var foo = props(Objects.requireNonNull(outerHost.get("child")));
         final var fooInputs = props(Objects.requireNonNull(foo.get("memoizedProps")));
-        equal(9, Js.<Object[]>uncheckedCast(fooInputs.get("children")).length);
-        check(Js.isTripleEqual(view, foo.get("type")), "The foo wrapper carries its original function type");
+        equal(9, ((Object[]) Objects.requireNonNull(RuntimeValues.nodeValue(fooInputs.get("children")))).length);
+        check(RuntimeValues.same(view, foo.get("type")), "The foo wrapper carries its original function type");
         final var fooHost = props(Objects.requireNonNull(foo.get("child")));
         check(fooHost.get("return") == foo, "The published host is attached to the foo wrapper");
         equal("RCTView", fooHost.get("type"));
@@ -496,7 +499,7 @@ public final class IsolatedTestRendererTest {
             final var inputs = props(Objects.requireNonNull(node.get("memoizedProps")));
             if (Boolean.TRUE.equals(inputs.get("nested"))) {
                 check(
-                        Js.isTripleEqual(view, node.get("type")),
+                        RuntimeValues.same(view, node.get("type")),
                         "Fragments and context are transparent to the nested view");
                 found++;
             }
@@ -509,15 +512,14 @@ public final class IsolatedTestRendererTest {
         final var bar = component(true, ignored -> textHost("div", "Hello, world"));
         props(bar).set("displayName", "Bar");
         final var foo = component(false, ignored -> {
-            final var child = ReactElement.createViewElement(bar);
-            props(child).set("ref", "foo");
+            final var child = FixtureElement.withRef(ReactElement.createViewElement(bar), "foo");
             props(child)
-                    .set("_source", JsPropertyMap.of("fileName", "IsolatedTestRendererTest.java", "lineNumber", 513));
+                    .set("_source", FixtureValues.of("fileName", "IsolatedTestRendererTest.java", "lineNumber", 513));
             return child;
         });
         props(foo).set("displayName", "Foo");
         final var baz =
-                component(false, ignored -> ReactElement.createHostElement("div", null, "baz", JsPropertyMap.of()));
+                component(false, ignored -> ReactElement.createHostElement("div", null, "baz", FixtureValues.of()));
         equal("", captureWarnings(() -> root.render(ReactElement.createViewElement(baz), null)));
         final var warning = captureWarnings(() -> root.render(ReactElement.createViewElement(foo), null));
         if (development) {
@@ -720,7 +722,7 @@ public final class IsolatedTestRendererTest {
         @JsConstructor
         UpdateOnMount(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("x", 3));
+            applyState(FixtureValues.of("x", 3));
         }
 
         @Override
@@ -731,7 +733,7 @@ public final class IsolatedTestRendererTest {
                             "div",
                             null,
                             array(
-                                    ReactNode.of(Js.coerceToInt(
+                                    ReactNode.of(RuntimeValues.coerceToInt(
                                             Objects.requireNonNull(state()).get("x"))),
                                     view(() -> {
                                         renders[0]++;
@@ -746,7 +748,7 @@ public final class IsolatedTestRendererTest {
 
         @Override
         public void componentDidMount() {
-            setState(JsPropertyMap.of("x", 7));
+            setState(FixtureValues.of("x", 7));
         }
     }
 
@@ -754,11 +756,11 @@ public final class IsolatedTestRendererTest {
         @JsConstructor
         Mouse(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("mouse", "mouse"));
+            applyState(FixtureValues.of("mouse", "mouse"));
         }
 
         private void handleMoose() {
-            setState(JsPropertyMap.of("mouse", "moose"));
+            setState(FixtureValues.of("mouse", "moose"));
         }
 
         @Override
@@ -766,7 +768,8 @@ public final class IsolatedTestRendererTest {
             return host(
                     "div",
                     null,
-                    ReactNode.of(Js.asString(Objects.requireNonNull(state()).get("mouse"))));
+                    ReactNode.of(FixtureValues.stringValue(
+                            Objects.requireNonNull(state()).get("mouse"))));
         }
     }
 
@@ -813,7 +816,7 @@ public final class IsolatedTestRendererTest {
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             trace().add("Boundary componentDidCatch");
-            setState(JsPropertyMap.of("error", true));
+            setState(FixtureValues.of("error", true));
         }
     }
 
@@ -825,7 +828,7 @@ public final class IsolatedTestRendererTest {
 
         @Override
         public ReactNode render() {
-            final int step = Js.coerceToInt(requireInputs().get("step"));
+            final int step = RuntimeValues.coerceToInt(requireInputs().get("step"));
             final var yields = Js.<List<String>>uncheckedCast(requireInputs().get("yields"));
             return array(yielding(yields, "A:" + step), yielding(yields, "B:" + step));
         }
@@ -833,7 +836,7 @@ public final class IsolatedTestRendererTest {
         @Override
         public void componentDidMount() {
             Js.<List<Integer>>uncheckedCast(requireInputs().get("mounts"))
-                    .add(Js.coerceToInt(requireInputs().get("step")));
+                    .add(RuntimeValues.coerceToInt(requireInputs().get("step")));
         }
 
         @Override

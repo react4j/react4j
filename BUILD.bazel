@@ -60,7 +60,11 @@ java_format_check(
         "//core:tests",
         "//dom",
         "//dom:tests",
+        "//core/src/j2cl/java/react4j/internal:sources",
         "//reconciler/src/main/java/react4j/reconciler",
+        "//reconciler/src/main/java/react4j/reconciler:reconciler-j2cl",
+        "//reconciler/src/test/java/react4j/reconciler:jvm_isolated_development",
+        "//reconciler/src/test/java/react4j/reconciler:keyed_root_jvm_test",
         "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//reconciler/src/test/java/react4j/reconciler:isolated_reconciler_tests",
         "//reconciler/src/test/java/react4j/reconciler:memory_renderer",
@@ -271,6 +275,9 @@ test_suite(
         "//css/utility-language:tests",
         "//dom:tests",
         "//processor:all_tests",
+        "//reconciler/src/test/java/react4j/reconciler:jvm_isolated_development",
+        "//reconciler/src/test/java/react4j/reconciler:jvm_isolated_production",
+        "//reconciler/src/test/java/react4j/reconciler:keyed_root_jvm_test",
     ],
 )
 

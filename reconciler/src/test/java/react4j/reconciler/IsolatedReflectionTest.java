@@ -106,7 +106,7 @@ public final class IsolatedReflectionTest {
         final MemoryRenderer memory = harness.memory;
         final MemoryRenderer.Root root = memory.createRoot(true);
         final List<@Nullable Object> trace = new ArrayList<>();
-        final ViewConstructorFunction constructor = ReflectingView::new;
+        final ViewConstructorFunction constructor = FixtureValues.distinctType(ReflectingView::new);
         final ViewConstructorFunction sibling = IsolatedReconcilerTest.Output::new;
         final boolean mounted;
 
@@ -115,7 +115,7 @@ public final class IsolatedReflectionTest {
 
         Fixture(boolean mounted) {
             this.mounted = mounted;
-            final var properties = Js.<JsPropertyMap<Object>>uncheckedCast(constructor);
+            final var properties = IsolatedReconcilerTest.props(constructor);
             properties.set("componentClass", constructor);
             properties.set("displayName", "ReflectionProbe");
         }
@@ -187,9 +187,9 @@ public final class IsolatedReflectionTest {
             super(inputs);
             fixture = Js.uncheckedCast(inputs.get("fixture"));
             fixture.instance = this;
-            final var properties = Js.<JsPropertyMap<Hook>>uncheckedCast(this);
-            properties.set("UNSAFE_componentWillMount", () -> observe("will mount"));
-            properties.set("UNSAFE_componentWillUpdate", () -> observe("will update"));
+            final var properties = IsolatedReconcilerTest.props(this);
+            properties.set("UNSAFE_componentWillMount", (Hook) () -> observe("will mount"));
+            properties.set("UNSAFE_componentWillUpdate", (Hook) () -> observe("will update"));
         }
 
         private void observe(String phase) {
@@ -215,7 +215,7 @@ public final class IsolatedReflectionTest {
         @Override
         public @Nullable ReactNode render() {
             fixture.trace.add("render");
-            final int step = Js.asInt(requireInputs().get("step"));
+            final int step = FixtureValues.intValue(requireInputs().get("step"));
             return 3 == step ? null : host(2 > step ? "span" : "div", null, null);
         }
     }

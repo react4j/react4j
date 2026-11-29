@@ -2,6 +2,7 @@ package react4j.reconciler;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -14,6 +15,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.FixtureElement;
 import react4j.JsError;
 import react4j.ReactElement;
 import react4j.ReactErrorInfo;
@@ -22,6 +24,7 @@ import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidCatch;
 import react4j.internal.OnComponentDidUpdate;
 import react4j.internal.OnShouldComponentUpdate;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -185,7 +188,7 @@ public final class IsolatedReconcilerTest {
         final var harness = new Harness();
         final var root = harness.memory.createRoot(true);
         final ViewConstructorFunction type = Output::new;
-        final Supplier<ReactNode> output = () -> number ? Js.uncheckedCast(10) : Js.uncheckedCast("foo");
+        final Supplier<ReactNode> output = () -> number ? ReactNode.of(10) : ReactNode.of("foo");
         harness.render(root, ReactElement.createViewElement(type).input("output", output));
         rootShape(root, number ? "text(10)" : "text(foo)");
     }
@@ -196,16 +199,13 @@ public final class IsolatedReconcilerTest {
         final ViewConstructorFunction boundary = derive ? Recovering::new : Catching::new;
         if (derive) {
             props(boundary).set("getDerivedStateFromError", (Derive)
-                    error -> JsPropertyMap.<@Nullable Object>of("error", error));
+                    error -> FixtureValues.<@Nullable Object>of("error", error));
         }
         final ViewConstructorFunction broken = Output::new;
         final boolean[] fail = {false};
         final Supplier<ReactNode> output = () -> {
             final var next = host("span", null, null).input("prop", "BrokenRender");
-            if (fail[0]) {
-                props(next).set("type", Js.undefined());
-            }
-            return next;
+            return fail[0] ? FixtureElement.withType(next, RuntimeValues.undefined()) : next;
         };
         final var child = ReactElement.createViewElement(broken).input("output", output);
         final var fallback = sameType ? "span" : "div";
@@ -348,7 +348,7 @@ public final class IsolatedReconcilerTest {
         counters(harness, persistent, 0, 0);
 
         if (2 == number) {
-            Objects.requireNonNull(counter[0]).setState(JsPropertyMap.of("name", "Robin"));
+            Objects.requireNonNull(counter[0]).setState(FixtureValues.of("name", "Robin"));
             harness.flush();
             counters(harness, persistent, 3, persistent ? 5 : 4);
         }
@@ -368,8 +368,10 @@ public final class IsolatedReconcilerTest {
 
     private static void counters(Harness harness, boolean persistent, int diffs, int mutations) {
         final var counters = props(persistent ? harness.memory.getPersistentCounters() : harness.memory.getCounters());
-        equal(diffs, Js.coerceToInt(counters.get("hostDiffCounter")));
-        equal(mutations, Js.coerceToInt(counters.get(persistent ? "hostCloneCounter" : "hostUpdateCounter")));
+        equal(diffs, RuntimeValues.coerceToInt(counters.get("hostDiffCounter")));
+        equal(
+                mutations,
+                RuntimeValues.coerceToInt(counters.get(persistent ? "hostCloneCounter" : "hostUpdateCounter")));
         harness.memory.resetCounters();
     }
 
@@ -394,7 +396,7 @@ public final class IsolatedReconcilerTest {
         @JsConstructor
         CounterChild(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("name", "Batman"));
+            applyState(FixtureValues.of("name", "Batman"));
         }
 
         @Override
@@ -403,7 +405,8 @@ public final class IsolatedReconcilerTest {
             return host(
                     "div",
                     null,
-                    persistentLeaf(Js.asString(Objects.requireNonNull(state()).get("name"))));
+                    persistentLeaf(FixtureValues.stringValue(
+                            Objects.requireNonNull(state()).get("name"))));
         }
     }
 
@@ -418,15 +421,15 @@ public final class IsolatedReconcilerTest {
     }
 
     static ReactNode array(@Nullable Object... values) {
-        return Js.uncheckedCast(values);
+        return RuntimeValues.node(values);
     }
 
     static ReactElement host(String type, @Nullable String key, @Nullable ReactNode children) {
-        return ReactElement.createHostElement(type, key, null, JsPropertyMap.of("children", children));
+        return ReactElement.createHostElement(type, key, null, FixtureValues.of("children", children));
     }
 
     static JsPropertyMap<@Nullable Object> props(Object value) {
-        return Js.uncheckedCast(value);
+        return RuntimeValues.properties(value);
     }
 
     static void rootShape(MemoryRenderer.Root root, String expected) {
@@ -444,7 +447,7 @@ public final class IsolatedReconcilerTest {
             } else {
                 final var prop = record.get("prop");
                 final var subtree = shape(Objects.requireNonNull(record.get("children")));
-                result.add(type + (null == prop ? "" : "[" + prop + "]") + "(" + subtree + ")");
+                result.add(type + (null == prop ? "" : "[" + RuntimeValues.text(prop) + "]") + "(" + subtree + ")");
             }
         }
         return String.join(",", result);
@@ -457,14 +460,21 @@ public final class IsolatedReconcilerTest {
     }
 
     static void equal(Object expected, @Nullable Object actual) {
-        check(expected.equals(actual), "Expected " + expected + ", got " + actual);
+        check(
+                expected.equals(actual) || (expected instanceof Number && RuntimeValues.same(expected, actual)),
+                "Expected " + expected + ", got " + actual);
     }
 
     @JsMethod
-    private static native Object iterable(Object[] elements);
+    private static native Object jsIterable(Object[] elements);
 
-    @JsMethod
-    static native String captureWarnings(Reconciler.Task action);
+    private static Object iterable(Object[] elements) {
+        return RuntimeValues.IS_JAVASCRIPT ? jsIterable(elements) : new LinkedHashSet<>(List.of(elements));
+    }
+
+    static String captureWarnings(Reconciler.Task action) {
+        return FixtureConsole.warnings(action);
+    }
 
     @JsFunction
     private interface Derive {
@@ -480,6 +490,7 @@ public final class IsolatedReconcilerTest {
         private double _timerNow;
         private BooleanSupplier _shouldYield = () -> false;
         private final boolean _timing;
+        private final ReconcilerHost.@Nullable TimingReporter _timingReporter;
         private final boolean _strictReplay;
         final MemoryRenderer memory;
 
@@ -492,8 +503,13 @@ public final class IsolatedReconcilerTest {
         }
 
         Harness(boolean timing, boolean strictReplay) {
+            this(timing, strictReplay, null);
+        }
+
+        Harness(boolean timing, boolean strictReplay, ReconcilerHost.@Nullable TimingReporter timingReporter) {
             _timing = timing;
             _strictReplay = strictReplay;
+            _timingReporter = timingReporter;
             memory = new MemoryRenderer(this);
         }
 
@@ -572,6 +588,11 @@ public final class IsolatedReconcilerTest {
         @Override
         public boolean userTimingEnabled() {
             return _timing;
+        }
+
+        @Override
+        public ReconcilerHost.@Nullable TimingReporter timingReporter() {
+            return _timingReporter;
         }
 
         @Override
@@ -662,7 +683,8 @@ public final class IsolatedReconcilerTest {
             final var state = state();
             final var inputs = requireInputs();
             return null != state && null != state.get("error")
-                    ? host(Js.asString(inputs.get("fallback")), null, null).input("prop", "ErrorBoundary")
+                    ? host(FixtureValues.stringValue(inputs.get("fallback")), null, null)
+                            .input("prop", "ErrorBoundary")
                     : Js.uncheckedCast(inputs.get("children"));
         }
     }
@@ -675,7 +697,7 @@ public final class IsolatedReconcilerTest {
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(JsPropertyMap.of("error", error));
+            setState(FixtureValues.of("error", error));
         }
     }
 }

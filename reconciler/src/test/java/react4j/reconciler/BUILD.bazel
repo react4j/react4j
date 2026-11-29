@@ -1,22 +1,38 @@
-load("//third_party/java:rules.bzl", "j2cl_library")
+load("//third_party/java:rules.bzl", "j2cl_library", "java_library", "java_test")
 
 _MEMORY_HOST_SOURCES = [
+    "FixtureValues.java",
     "MemoryRenderer.java",
     "TestHostPlan.java",
 ]
+
+java_library(
+    name = "jvm_memory_renderer",
+    testonly = True,
+    srcs = _MEMORY_HOST_SOURCES + ["HostFixture.java"],
+    visibility = ["//dom/src/test/java/react4j/dom:__pkg__"],
+    deps = [
+        "//core",
+        "//reconciler/src/main/java/react4j/reconciler",
+        "//third_party/java:base",
+        "//third_party/java:javaemul_internal_annotations",
+        "//third_party/java:jsinterop_annotations",
+    ],
+)
 
 j2cl_library(
     name = "memory_renderer",
     testonly = True,
     srcs = _MEMORY_HOST_SOURCES + ["HostFixture.java"],
+    ide = False,
     visibility = [
         "//:__pkg__",
-        "//dom/src/test/java/react4j/dom:__pkg__",
         "//tools/verification/runtime:__pkg__",
     ],
     deps = [
         "//:core",
         "//reconciler/src/main/java/react4j/reconciler:reconciler-j2cl",
+        "//third_party:javaemul_internal_annotations-j2cl",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
     ],
@@ -34,18 +50,18 @@ j2cl_library(
     deps = [
         "//:core",
         "//:dom",
+        "//third_party:javaemul_internal_annotations-j2cl",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
     ],
 )
 
 _ISOLATED_CASE_SOURCES = [
+    "IsolatedCasesRunner.java",
     "IsolatedChildDiagnosticsTest.java",
     "IsolatedContextTest.java",
     "IsolatedErrorHandlingTest.java",
-    "IsolatedErrorHandlingTest.native.js",
     "IsolatedErrorLoggingTest.java",
-    "IsolatedErrorLoggingTest.native.js",
     "IsolatedForwardRefTest.java",
     "IsolatedIncrementalTest.java",
     "IsolatedLegacyContextTest.java",
@@ -58,9 +74,7 @@ _ISOLATED_CASE_SOURCES = [
     "IsolatedSchedulingTest.java",
     "IsolatedSideEffectsTest.java",
     "IsolatedStrictClassTest.java",
-    "IsolatedStrictClassTest.native.js",
     "IsolatedSuspenseTest.java",
-    "IsolatedSuspenseTest.native.js",
     "IsolatedSuspenseVariantsTest.java",
     "IsolatedTestRendererTest.java",
     "IsolatedTimingTest.java",
@@ -68,13 +82,61 @@ _ISOLATED_CASE_SOURCES = [
     "IsolatedTriangleTest.java",
     "IsolatedUpdateQueueTest.java",
     "IsolatedWrappedViewsTest.java",
-    "IsolatedWrappedViewsTest.native.js",
 ]
+
+java_library(
+    name = "jvm_isolated_cases",
+    testonly = True,
+    srcs = [src for src in _ISOLATED_CASE_SOURCES if src.endswith(".java")] + [
+        "//reconciler/src/test/jvm/java/react4j/reconciler:FixtureConsole.java",
+    ],
+    deps = [
+        ":jvm_memory_renderer",
+        "//core",
+        "//reconciler/src/main/java/react4j/reconciler",
+        "//reconciler/src/test/java/react4j:fixture_element_jvm",
+        "//third_party/java:base",
+        "//third_party/java:jsinterop_annotations",
+        "//third_party/java:jspecify",
+    ],
+)
+
+java_test(
+    name = "jvm_isolated_development",
+    srcs = ["IsolatedJvmSuite.java"],
+    jvm_flags = ["-Dreact4j.environment=development"],
+    main_class = "react4j.reconciler.IsolatedJvmSuite",
+    use_testrunner = False,
+    visibility = ["//:__pkg__"],
+    deps = [
+        ":jvm_isolated_cases",
+        "//reconciler/src/main/java/react4j/reconciler",
+        "//third_party/java:jspecify",
+    ],
+)
+
+java_test(
+    name = "jvm_isolated_production",
+    srcs = ["IsolatedJvmSuite.java"],
+    jvm_flags = ["-Dreact4j.environment=production"],
+    main_class = "react4j.reconciler.IsolatedJvmSuite",
+    use_testrunner = False,
+    visibility = ["//:__pkg__"],
+    deps = [
+        ":jvm_isolated_cases",
+        "//reconciler/src/main/java/react4j/reconciler",
+        "//third_party/java:jspecify",
+    ],
+)
 
 j2cl_library(
     name = "isolated_reconciler_tests",
     testonly = True,
-    srcs = _ISOLATED_CASE_SOURCES,
+    srcs = _ISOLATED_CASE_SOURCES + [
+        "//reconciler/src/test/j2cl/java/react4j/reconciler:FixtureConsole.java",
+        "//reconciler/src/test/j2cl/java/react4j/reconciler:FixtureConsole.native.js",
+    ],
+    ide = False,
     visibility = [
         "//:__pkg__",
         "//reconciler/src/test/js/react4j/testing:__pkg__",
@@ -83,6 +145,7 @@ j2cl_library(
         ":memory_renderer",
         "//:core",
         "//reconciler/src/main/java/react4j/reconciler:reconciler-j2cl",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
@@ -92,13 +155,18 @@ j2cl_library(
 j2cl_library(
     name = "browser_reconciler_coverage",
     testonly = True,
-    srcs = _ISOLATED_CASE_SOURCES + ["HostFixture.java"],
+    srcs = _ISOLATED_CASE_SOURCES + [
+        "HostFixture.java",
+        "//reconciler/src/test/j2cl/java/react4j/reconciler:FixtureConsole.java",
+        "//reconciler/src/test/j2cl/java/react4j/reconciler:FixtureConsole.native.js",
+    ],
     ide = False,
     visibility = ["//reconciler/src/test/js/react4j/testing:__pkg__"],
     deps = [
         ":browser_memory_renderer",
         "//:core",
         "//:dom",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
@@ -118,5 +186,19 @@ j2cl_library(
         "//:dom",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
+    ],
+)
+
+java_test(
+    name = "keyed_root_jvm_test",
+    srcs = ["KeyedRootJvmTest.java"],
+    main_class = "react4j.reconciler.KeyedRootJvmTest",
+    use_testrunner = False,
+    visibility = ["//:__pkg__"],
+    deps = [
+        ":jvm_memory_renderer",
+        "//core",
+        "//reconciler/src/main/java/react4j/reconciler",
+        "//third_party/java:base",
     ],
 )

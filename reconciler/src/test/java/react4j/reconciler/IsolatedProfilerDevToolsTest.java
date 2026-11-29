@@ -14,13 +14,13 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsPackage;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.FixtureElement;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -28,6 +28,7 @@ import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentWillUnmount;
 import react4j.internal.OnShouldComponentUpdate;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -41,7 +42,7 @@ public final class IsolatedProfilerDevToolsTest {
     private IsolatedProfilerDevToolsTest() {}
 
     public static void autoProfile() {
-        withHook(clock -> {
+        withProfiler(clock -> {
             final var root = clock.memory.createTestRoot(false);
             final var app = ReactElement.createViewElement(APP).input("clock", clock);
             root.render(app.dup().input("multiplier", 1), null);
@@ -56,7 +57,7 @@ public final class IsolatedProfilerDevToolsTest {
     }
 
     public static void recoverTimingAfterError() {
-        withHook(clock -> {
+        withProfiler(clock -> {
             final var root = clock.memory.createTestRoot(false);
             clock.time += 20;
             root.render(host("div", null, timed(clock, 2, true)), null);
@@ -68,7 +69,7 @@ public final class IsolatedProfilerDevToolsTest {
                                     "div",
                                     null,
                                     "invalid-string-ref",
-                                    JsPropertyMap.of("children", timed(clock, 3, true))),
+                                    FixtureValues.of("children", timed(clock, 3, true))),
                             null);
                     throw new AssertionError("Expected the invalid string ref to throw");
                 } catch (RuntimeException expected) {
@@ -82,27 +83,28 @@ public final class IsolatedProfilerDevToolsTest {
     }
 
     public static void committedInteractions() {
-        withHook(clock -> {
+        withProfiler(clock -> {
             final var root = clock.memory.createTestRoot(false);
             root.render(host("div", null, null), null);
             final var state = props(Objects.requireNonNull(
                     props(Objects.requireNonNull(child(root).get("return"))).get("stateNode")));
-            equal(0, metric(props(Objects.requireNonNull(state.get("memoizedInteractions"))), "size"));
+            equal(0, events(state.get("memoizedInteractions")).size());
 
             clock.time += 10;
-            final var event = JsPropertyMap.of("name", "some event", "timestamp", clock.time);
+            final var event = FixtureValues.of("name", "some event", "timestamp", clock.time);
             clock.interactions.add(event);
             root.render(host("div", null, null), null);
             final var committed = Objects.requireNonNull(state.get("memoizedInteractions"));
-            equal(1, metric(props(committed), "size"));
-            check(Js.<NativeSet>uncheckedCast(committed).has(event), "The exact interaction was committed");
+            final var events = events(committed);
+            equal(1, events.size());
+            check(event == events.get(0), "The exact interaction was committed");
             check(state == clock.commits.get(1), "The committed root record remains stable across updates");
         });
     }
 
     public static void foreignPortal(boolean production) {
         final var root = new Clock(new ArrayList<>()).memory.createTestRoot(false);
-        final var container = JsPropertyMap.of("children", JsPropertyMap.of("length", 0));
+        final var container = FixtureValues.of("children", FixtureValues.of("length", 0));
         final var portal = Portal.create(host("div", null, null), container);
         final var warnings = captureWarnings(() -> {
             try {
@@ -133,7 +135,7 @@ public final class IsolatedProfilerDevToolsTest {
         final var input = new Object();
         final var li = new Object();
         final var anchor = new Object();
-        final Mock mock = description -> switch ((String)
+        final MemoryRenderer.NodeMock mock = description -> switch ((String)
                 Objects.requireNonNull(props(description).get("type"))) {
             case "div" -> div;
             case "input" -> input;
@@ -197,7 +199,7 @@ public final class IsolatedProfilerDevToolsTest {
     public static void mockedUpdatesAndUnmount() {
         final var memory = new Clock(new ArrayList<>()).memory;
         final var types = new ArrayList<@Nullable Object>();
-        final var mock = (Mock) description -> {
+        final var mock = (MemoryRenderer.NodeMock) description -> {
             final var type = props(description).get("type");
             types.add(type);
             return type;
@@ -236,8 +238,8 @@ public final class IsolatedProfilerDevToolsTest {
     }
 
     public static void interleavedRootTiming() {
-        withHook(first -> {
-            final var second = new Clock(first.commits);
+        withProfiler(first -> {
+            final var second = new Clock(first.commits, first.captureProfilerMetrics);
             final var one = first.memory.createTestRoot(true);
             final var two = second.memory.createTestRoot(true);
             first.time = 50;
@@ -257,20 +259,24 @@ public final class IsolatedProfilerDevToolsTest {
         });
     }
 
-    private static MemoryRenderer.Root testRoot(MemoryRenderer memory, @Nullable Mock mock) {
+    private static MemoryRenderer.Root testRoot(MemoryRenderer memory, MemoryRenderer.@Nullable NodeMock mock) {
         final var root = memory.createTestRoot(false);
         props(root.getContainer()).set("createNodeMock", mock);
         return root;
     }
 
     private static ReactElement refHost(String tag, Object ref) {
-        return ReactElement.createHostElement(tag, null, ref, JsPropertyMap.of());
+        return ReactElement.createHostElement(tag, null, ref, FixtureValues.of());
     }
 
-    private static void withHook(Consumer<Clock> action) {
-        final var previous = Js.global().get(HOOK);
+    private static void withProfiler(Consumer<Clock> action) {
         final var commits = new ArrayList<Object>();
-        final var hook = JsPropertyMap.of(
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            action.accept(new Clock(commits, true));
+            return;
+        }
+        final var previous = Js.global().get(HOOK);
+        final var hook = FixtureValues.of(
                 "supportsFiber", true,
                 "inject", (Inject) renderer -> 1,
                 "onCommitFiberRoot",
@@ -297,12 +303,13 @@ public final class IsolatedProfilerDevToolsTest {
     }
 
     private static int metric(JsPropertyMap<@Nullable Object> record, String name) {
-        return Js.coerceToInt(record.get(name));
+        return RuntimeValues.coerceToInt(record.get(name));
     }
 
-    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Set")
-    private static final class NativeSet {
-        native boolean has(Object value);
+    private static List<@Nullable Object> events(@Nullable Object set) {
+        final var events = new ArrayList<@Nullable Object>();
+        ((Reconciler.ProfilerInteractions) Objects.requireNonNull(set)).forEach(events::add);
+        return events;
     }
 
     private static ReactElement timed(Clock clock, int duration, boolean shouldUpdate) {
@@ -323,12 +330,6 @@ public final class IsolatedProfilerDevToolsTest {
     }
 
     @JsFunction
-    private interface Mock {
-        @Nullable
-        Object create(Object description);
-    }
-
-    @JsFunction
     private interface Commit {
         void commit(int id, Object node);
     }
@@ -344,6 +345,7 @@ public final class IsolatedProfilerDevToolsTest {
     private static final class Clock implements MemoryRenderer.SchedulerCallbacks {
         private final List<Object> commits;
         private final List<Sample> samples = new ArrayList<>();
+        private final boolean captureProfilerMetrics;
         private final Reconciler.ProfilerInteractions interactions = new Reconciler.ProfilerInteractions();
         private final MemoryRenderer memory = new MemoryRenderer(this);
         private final LinkedHashMap<Integer, Reconciler.Task> tasks = new LinkedHashMap<>();
@@ -353,7 +355,22 @@ public final class IsolatedProfilerDevToolsTest {
         private boolean yielded;
 
         Clock(List<Object> commits) {
+            this(commits, false);
+        }
+
+        Clock(List<Object> commits, boolean captureProfilerMetrics) {
             this.commits = commits;
+            this.captureProfilerMetrics = captureProfilerMetrics;
+        }
+
+        @Override
+        public boolean captureProfilerMetrics() {
+            return captureProfilerMetrics;
+        }
+
+        @Override
+        public void onProfilerCommit(Object root) {
+            commits.add(root);
         }
 
         @Override
@@ -426,26 +443,27 @@ public final class IsolatedProfilerDevToolsTest {
             final var clock = (Clock) Objects.requireNonNull(requireInputs().get("clock"));
             final var multiplier = metric(requireInputs(), "multiplier");
             clock.time += 2;
-            final var profiler = ReactElement.createHostElement(
-                    "div",
-                    null,
-                    null,
-                    JsPropertyMap.of(
-                            "id",
-                            "Profiler",
-                            "children",
-                            array(timed(clock, 3 * multiplier, true), timed(clock, 7 * multiplier, false)),
-                            "onRender",
-                            (Report) (id, phase, actual, base, start, commit, interactions) ->
-                                    clock.samples.add(new Sample(
-                                            id,
-                                            phase,
-                                            actual,
-                                            base,
-                                            start,
-                                            commit,
-                                            metric(props(interactions), "size")))));
-            props(profiler).set("type", React.Profiler);
+            final var profiler = FixtureElement.withType(
+                    ReactElement.createHostElement(
+                            "div",
+                            null,
+                            null,
+                            FixtureValues.of(
+                                    "id",
+                                    "Profiler",
+                                    "children",
+                                    array(timed(clock, 3 * multiplier, true), timed(clock, 7 * multiplier, false)),
+                                    "onRender",
+                                    (Report) (id, phase, actual, base, start, commit, interactions) ->
+                                            clock.samples.add(new Sample(
+                                                    id,
+                                                    phase,
+                                                    actual,
+                                                    base,
+                                                    start,
+                                                    commit,
+                                                    events(interactions).size())))),
+                    React.Profiler);
             return profiler;
         }
     }
