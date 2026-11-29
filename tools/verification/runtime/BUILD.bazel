@@ -1,6 +1,5 @@
-load("@rules_closure//closure:defs.bzl", "closure_js_binary", "closure_js_library")
+load("@rules_closure//closure:defs.bzl", "closure_js_binary")
 load("//:defs.bzl", "browser_application", "css_bundle")
-load("//tools/browser:rules.bzl", "browser_test")
 
 css_bundle(
     name = "styles",
@@ -32,8 +31,8 @@ closure_js_binary(
     dependency_mode = "SORT_ONLY",
     deps = [
         "//:dom",
-        "//tools/verification/runtime/java/react4j/dom:foreign_root_assertions",
-        "//tools/verification/runtime/java/react4j/reconciler:browser_memory_renderer",
+        "//dom/src/test/java/react4j/dom:foreign_root_assertions",
+        "//reconciler/src/test/java/react4j/reconciler:browser_memory_renderer",
     ],
 )
 
@@ -42,7 +41,7 @@ closure_js_binary(
     testonly = True,
     compilation_level = "BUNDLE",
     dependency_mode = "SORT_ONLY",
-    deps = ["//tools/verification/runtime/java/react4j/reconciler:memory_renderer"],
+    deps = ["//reconciler/src/test/java/react4j/reconciler:memory_renderer"],
 )
 
 closure_js_binary(
@@ -53,25 +52,22 @@ closure_js_binary(
     deps = [":isolated_cases"],
 )
 
-closure_js_library(
+alias(
     name = "isolated_cases",
     testonly = True,
-    srcs = ["isolated_cases.js"],
-    deps = ["//tools/verification/runtime/java/react4j/reconciler:isolated_reconciler_tests"],
+    actual = "//reconciler/src/test/js/react4j/testing:isolated_cases",
 )
 
-closure_js_library(
+alias(
     name = "reconciler_coverage",
     testonly = True,
-    srcs = ["isolated_cases.js"],
+    actual = "//reconciler/src/test/js/react4j/testing:reconciler_coverage",
     visibility = ["//tools/verification/src/test/js/react4j/verification:__pkg__"],
-    deps = ["//tools/verification/runtime/java/react4j/reconciler:browser_reconciler_coverage"],
 )
 
-browser_test(
+alias(
     name = "isolated_cases_test",
-    srcs = ["isolated_cases_test.js"],
-    entry_point = "react4j.testing.IsolatedCasesTest",
+    testonly = True,
+    actual = "//reconciler/src/test/js/react4j/testing:isolated_cases_test",
     visibility = ["//:__pkg__"],
-    deps = [":isolated_cases"],
 )

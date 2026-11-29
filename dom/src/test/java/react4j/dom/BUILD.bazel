@@ -45,12 +45,12 @@ j2cl_library(
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
+        "//reconciler/src/test/java/react4j/reconciler:browser_memory_renderer",
         "//third_party:arez_core-j2cl",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
-        "//tools/verification/runtime/java/react4j/reconciler:browser_fiber_test_access",
-        "//tools/verification/runtime/java/react4j/reconciler:browser_memory_renderer",
     ],
 )
 
@@ -71,10 +71,10 @@ j2cl_library(
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
-        "//tools/verification/runtime/java/react4j/reconciler:browser_fiber_test_access",
     ],
 )
 
@@ -93,12 +93,12 @@ j2cl_library(
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//third_party:arez_core-j2cl",
         "//third_party:braincheck_core-j2cl",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
-        "//tools/verification/runtime/java/react4j/reconciler:browser_fiber_test_access",
     ],
 )
 
@@ -178,9 +178,23 @@ j2cl_library(
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
-        "//tools/verification/runtime/java/react4j/reconciler:browser_fiber_test_access",
+    ],
+)
+
+j2cl_library(
+    name = "foreign_root_assertions",
+    testonly = True,
+    srcs = ["ForeignRootAssertions.java"],
+    visibility = [
+        "//:__pkg__",
+        "//tools/verification/runtime:__pkg__",
+    ],
+    deps = [
+        "//third_party:jsinterop_annotations-j2cl",
+        "//third_party:jspecify-j2cl",
     ],
 )

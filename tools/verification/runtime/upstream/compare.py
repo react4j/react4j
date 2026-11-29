@@ -176,7 +176,8 @@ def main():
         if args.reconciler_bundle is None:
             parser.error("reconciler suites require --reconciler-bundle")
         reconciler_bundle = args.reconciler_bundle.resolve(strict=True)
-        subprocess.run(["node", str(Path(__file__).with_name("memory-smoke.js")), str(reconciler_bundle)],
+        smoke = Path(__file__).resolve().parents[4] / "reconciler/src/test/js/react4j/testing/memory-smoke.js"
+        subprocess.run(["node", str(smoke), str(reconciler_bundle)],
                        check=True, timeout=30)
     output = args.output.resolve()
     output.mkdir()

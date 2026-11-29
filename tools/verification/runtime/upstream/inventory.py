@@ -200,7 +200,6 @@ def audit():
     for java, where in tests.items():
         cls, method = java.rsplit(".", 1)
         paths = list(root.glob(f"*/src/test/java/**/{cls}.java"))
-        paths.extend((root / "tools/verification/runtime/java").rglob(cls + ".java"))
         if not any(re.search(r"\b" + re.escape(method) + r"\s*\(", path.read_text()) for path in paths):
             raise ValueError(f"{where}: Java fixture method does not exist: {java}")
     missing = []

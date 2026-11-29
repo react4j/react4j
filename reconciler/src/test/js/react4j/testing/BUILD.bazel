@@ -1,0 +1,32 @@
+load("@rules_closure//closure:defs.bzl", "closure_js_library")
+load("//tools/browser:rules.bzl", "browser_test")
+
+closure_js_library(
+    name = "isolated_cases",
+    testonly = True,
+    srcs = ["isolated_cases.js"],
+    visibility = ["//tools/verification/runtime:__pkg__"],
+    deps = ["//reconciler/src/test/java/react4j/reconciler:isolated_reconciler_tests"],
+)
+
+closure_js_library(
+    name = "reconciler_coverage",
+    testonly = True,
+    srcs = ["isolated_cases.js"],
+    visibility = [
+        "//tools/verification/runtime:__pkg__",
+        "//tools/verification/src/test/js/react4j/verification:__pkg__",
+    ],
+    deps = ["//reconciler/src/test/java/react4j/reconciler:browser_reconciler_coverage"],
+)
+
+browser_test(
+    name = "isolated_cases_test",
+    srcs = ["isolated_cases_test.js"],
+    entry_point = "react4j.testing.IsolatedCasesTest",
+    visibility = [
+        "//:__pkg__",
+        "//tools/verification/runtime:__pkg__",
+    ],
+    deps = [":isolated_cases"],
+)

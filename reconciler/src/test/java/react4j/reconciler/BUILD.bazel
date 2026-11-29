@@ -11,6 +11,7 @@ j2cl_library(
     srcs = _MEMORY_HOST_SOURCES + ["HostFixture.java"],
     visibility = [
         "//:__pkg__",
+        "//dom/src/test/java/react4j/dom:__pkg__",
         "//tools/verification/runtime:__pkg__",
     ],
     deps = [
@@ -75,7 +76,7 @@ j2cl_library(
     srcs = _ISOLATED_CASE_SOURCES,
     visibility = [
         "//:__pkg__",
-        "//tools/verification/runtime:__pkg__",
+        "//reconciler/src/test/js/react4j/testing:__pkg__",
     ],
     deps = [
         ":memory_renderer",
@@ -91,7 +92,7 @@ j2cl_library(
     name = "browser_reconciler_coverage",
     testonly = True,
     srcs = _ISOLATED_CASE_SOURCES + ["HostFixture.java"],
-    visibility = ["//tools/verification/runtime:__pkg__"],
+    visibility = ["//reconciler/src/test/js/react4j/testing:__pkg__"],
     deps = [
         ":browser_memory_renderer",
         "//:core",
@@ -106,7 +107,10 @@ j2cl_library(
     name = "browser_fiber_test_access",
     testonly = True,
     srcs = ["ReconcilerTestAccess.java"],
-    visibility = ["//dom/src/test/java/react4j/dom:__pkg__"],
+    visibility = [
+        "//:__pkg__",
+        "//dom/src/test/java/react4j/dom:__pkg__",
+    ],
     deps = [
         "//:core",
         "//:dom",
