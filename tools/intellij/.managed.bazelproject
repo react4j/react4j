@@ -1,0 +1,11 @@
+# Default project view for the JetBrains Bazel plugin.
+derive_targets_from_directories: true
+allow_manual_targets_sync: true
+
+directories:
+  .
+  -core/src/j2cl
+  -reconciler/src/j2cl
+  -css/processor/src/test/fixtures
+  -processor/src/test/fixtures
+  -tools/webtesting/tests

@@ -32,6 +32,7 @@ java_library(
 j2cl_library(
     name = "reconciler-j2cl",
     srcs = _SOURCES + ["Reconciler.native.js"],
+    ide = False,
     deps = [
         "//:core",
         "//third_party:jsinterop_annotations-j2cl",

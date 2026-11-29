@@ -47,15 +47,15 @@ java_format_check(
         "//css/integration-tests/src/test/java/react4j/css/integration:asset_tests",
         "//css/integration-tests/src/test/java/react4j/css/integration:fixture_dependency_java",
         "//css/integration-tests/src/test/java/react4j/css/integration:fixture_bindings_java",
-        "//css/integration-tests/src/test/java/react4j/css/integration:liveness_entry_java",
+        "//css/integration-tests/src/test/java/react4j/css/integration:liveness_entry",
         "//css/integration-tests/src/test/java/react4j/css/integration:utility_dependency_java",
-        "//css/integration-tests/src/test/java/react4j/css/integration:native_bindings_java",
-        "//css/integration-tests/src/test/java/react4j/css/integration:other_native_bindings_java",
-        "//css/integration-tests/src/test/java/react4j/css/integration:peer_bindings_java",
+        "//css/integration-tests/src/test/java/react4j/css/integration:native_bindings",
+        "//css/integration-tests/src/test/java/react4j/css/integration:other_native_bindings",
+        "//css/integration-tests/src/test/java/react4j/css/integration:peer_bindings",
         "//css/processor/src/test/java/react4j/css/processor:processor_tests",
-        "//css/examples/save-button/src/main/java/react4j/css/example:browser_java",
+        "//css/examples/save-button/src/main/java/react4j/css/example:browser",
         "//css/examples/save-button/src/test/java/react4j/css/example:browser_tests",
-        "//css/examples/save-button/src/main/java/react4j/css/example:assets_java",
+        "//css/examples/save-button/src/main/java/react4j/css/example:assets",
         "//core",
         "//core:tests",
         "//dom",
@@ -92,7 +92,7 @@ java_format_check(
         "//tools/verification/src/test/java/react4j/verification:instrumenter_tests",
         "//tools/verification/src/test/java/react4j/verification:lcov_report_tests",
         "//tools/verification/src/test/java/react4j/verification:runtime_coverage_tests",
-        "//doc-examples:java",
+        "//doc-examples:j2cl",
         "//examples/drumloop/src/main/java/react4j/drumloop/browser/audio:audio",
         "//examples/drumloop/src/main/java/react4j/drumloop/browser/core:core",
         "//examples/drumloop/src/main/java/react4j/drumloop/browser/promise:promise",
@@ -144,33 +144,6 @@ java_format_check(
     ],
 )
 
-_RUNTIME = [
-    "//third_party:arez_core",
-    "//third_party/java:base",
-    "//third_party/java:braincheck_core",
-    "//third_party/java:javaemul_internal_annotations",
-    "//third_party/java:jsinterop_annotations",
-    "//third_party/java:jspecify",
-    "//third_party/java:org_jetbrains_annotations",
-    "//third_party/java:zemeckis_core",
-]
-
-java_import(
-    name = "_core_java",
-    jars = ["//tools/release:core_jar"],
-    srcjar = "//tools/release:core_sources",
-    visibility = ["//:__subpackages__"],
-    exports = _RUNTIME,
-)
-
-java_import(
-    name = "_dom_java",
-    jars = ["//tools/release:dom_jar"],
-    srcjar = "//tools/release:dom_sources",
-    visibility = ["//:__subpackages__"],
-    exports = [":_core_java"] + _RUNTIME,
-)
-
 java_import(
     name = "_processor_java",
     jars = ["//tools/release:processor_jar"],
@@ -202,6 +175,7 @@ j2cl_library(
     name = "_core_j2cl",
     srcs = ["//tools/release:core_sources"],
     experimental_enable_jspecify_support_do_not_enable_without_jspecify_static_checking_or_you_might_cause_an_outage = True,
+    tags = ["no-ide"],
     visibility = ["//visibility:private"],
     exports = _BROWSER_RUNTIME,
     deps = _BROWSER_RUNTIME,
@@ -211,6 +185,7 @@ j2cl_library(
     name = "_dom_j2cl",
     srcs = ["//tools/release:dom_sources"],
     experimental_enable_jspecify_support_do_not_enable_without_jspecify_static_checking_or_you_might_cause_an_outage = True,
+    tags = ["no-ide"],
     visibility = ["//visibility:private"],
     exports = [":_core_j2cl"],
     deps = [

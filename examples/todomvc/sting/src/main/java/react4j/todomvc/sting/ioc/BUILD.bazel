@@ -1,5 +1,4 @@
-load("@j2cl//build_defs:rules.bzl", "j2cl_library")
-load("//examples:checks.bzl", "JAVACOPTS")
+load("//third_party/java:rules.bzl", "j2cl_library")
 
 package(default_visibility = ["//:__subpackages__"])
 
@@ -9,16 +8,12 @@ j2cl_library(
         "TodoInjector.java",
         "package-info.java",
     ],
-    experimental_enable_jspecify_support_do_not_enable_without_jspecify_static_checking_or_you_might_cause_an_outage = True,
-    javacopts = JAVACOPTS,
     plugins = [
-        "@react4j//third_party:nullaway_plugin",
         "@react4j//third_party:sting_processor_plugin",
     ],
     deps = [
         "//examples/todomvc/sting/src/main/java/react4j/todomvc/sting/model",
         "//examples/todomvc/sting/src/main/java/react4j/todomvc/sting/views",
-        "@react4j//third_party:jspecify-j2cl",
         "@react4j//third_party:sting_core-j2cl",
     ],
 )

@@ -26,6 +26,7 @@ j2cl_library(
     name = "browser_memory_renderer",
     testonly = True,
     srcs = _MEMORY_HOST_SOURCES,
+    ide = False,
     visibility = [
         "//dom/src/test/java/react4j/dom:__pkg__",
         "//tools/verification/runtime:__pkg__",
@@ -92,6 +93,7 @@ j2cl_library(
     name = "browser_reconciler_coverage",
     testonly = True,
     srcs = _ISOLATED_CASE_SOURCES + ["HostFixture.java"],
+    ide = False,
     visibility = ["//reconciler/src/test/js/react4j/testing:__pkg__"],
     deps = [
         ":browser_memory_renderer",
