@@ -1,7 +1,7 @@
 package react4j;
 
-import jsinterop.annotations.JsMethod;
-import jsinterop.annotations.JsPackage;
+import static react4j.internal.RuntimeValues.symbol;
+
 import org.jspecify.annotations.Nullable;
 import react4j.internal.CurrentOwner;
 
@@ -68,9 +68,6 @@ public final class React {
     public static final Object ForwardRef = symbol("react.forward_ref");
     public static final Object Profiler = symbol("react.profiler");
     static final Object Element = symbol("react.element");
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Symbol.for")
-    private static native Object symbol(String name);
 
     static <T extends @Nullable Object> Context<T> createContext(@Nullable final T defaultValue) {
         return new Context<>(defaultValue);

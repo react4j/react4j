@@ -37,8 +37,12 @@ paths=(
   examples/testing/src/main/java
   tools/testing/src/main/java
   core/src/main/java
+  core/src/jvm/java
+  core/src/j2cl/java
   core/src/test/java
   reconciler/src/main/java
+  reconciler/src/jvm/java
+  reconciler/src/j2cl/java
   reconciler/src/test/java
   dom/src/main/java
   dom/src/test/java

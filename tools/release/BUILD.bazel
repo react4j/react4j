@@ -45,17 +45,20 @@ release_jar(
 
 release_source_jar(
     name = "core_sources",
+    exclude_prefixes = ["jvm/java/"],
     out = "react4j-core-sources.jar",
     java_targets = ["//core/src/main/java/react4j"],
     resource_entries = [
         "META-INF/LICENSE",
         "react4j/ReactConfig.native.js",
+        "react4j/internal/RuntimeValues.java",
         "react4j/react4j.js",
         "react4j/react.externs.js",
     ],
     resource_files = [
         "//:LICENSE",
         "//core/src/main/java/react4j:ReactConfig.native.js",
+        "//core/src/j2cl/java/react4j/internal:RuntimeValues.java",
         "//core/src/main/java/react4j:react4j.js",
         "//core/src/main/java/react4j:react.externs.js",
     ],

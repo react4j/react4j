@@ -6,6 +6,7 @@ import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.Nullable;
+import react4j.internal.RuntimeValues;
 
 /** A native node or a builder ready to produce one. */
 @JsType(isNative = true, name = "?", namespace = JsPackage.GLOBAL)
@@ -33,6 +34,6 @@ public interface Renderable {
                 return nodes;
             }
         }
-        return Js.uncheckedCast(values);
+        return RuntimeValues.nodeArray(values);
     }
 }

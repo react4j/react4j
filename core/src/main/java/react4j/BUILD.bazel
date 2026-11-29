@@ -22,6 +22,7 @@ java_library(
         "package-info.java",
         "//core/src/main/java/react4j/annotations:sources",
         "//core/src/main/java/react4j/internal:sources",
+        "//core/src/jvm/java/react4j/internal:RuntimeValues.java",
     ],
     resources = ["react4j.js"],
     deps = [

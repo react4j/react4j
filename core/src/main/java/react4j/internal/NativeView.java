@@ -39,17 +39,20 @@ public abstract class NativeView {
     @JsConstructor
     protected NativeView(@Nullable final JsPropertyMap<@Nullable Object> inputs) {
         _inputs = inputs;
-        Js.<JsPropertyMap<Object>>uncheckedCast(this).set("refs", EMPTY_REFS);
+        RuntimeValues.properties(this).set("refs", EMPTY_REFS);
     }
 
     private static Object emptyRefs() {
-        final var refs = JsPropertyMap.of();
+        final var refs = RuntimeValues.properties();
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            return refs;
+        }
         defineProperty(refs, EMPTY_REFS_MARKER, JsPropertyMap.of("value", refs));
         return DEVELOPMENT ? freeze(refs) : refs;
     }
 
     public static boolean isSharedEmptyRefs(Object refs) {
-        return refs == Js.<JsPropertyMap<Object>>uncheckedCast(refs).get(EMPTY_REFS_MARKER);
+        return RuntimeValues.IS_JAVASCRIPT ? refs == RuntimeValues.get(refs, EMPTY_REFS_MARKER) : refs == EMPTY_REFS;
     }
 
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.freeze")
@@ -135,13 +138,24 @@ public abstract class NativeView {
             boolean replay) {
         final var replacement = value instanceof Replacement change ? change : null;
         final var update = null == replacement ? value : replacement.value;
-        final var patch = "function".equals(Js.typeof(update))
+        final var patch = "function".equals(RuntimeValues.typeof(update))
                 ? invokeStateUpdater(Js.uncheckedCast(update), previous, inputs, replay)
                 : Js.<@Nullable JsPropertyMap<@Nullable Object>>uncheckedCast(update);
         if (null != replacement) {
             return patch;
         }
-        return null == patch ? previous : mergeState(JsPropertyMap.of(), previous, patch);
+        if (null == patch) {
+            return previous;
+        }
+        final var target = RuntimeValues.properties();
+        if (RuntimeValues.IS_JAVASCRIPT) {
+            return mergeState(target, previous, patch);
+        }
+        if (null != previous) {
+            previous.forEach(key -> target.set(key, previous.get(key)));
+        }
+        patch.forEach(key -> target.set(key, patch.get(key)));
+        return target;
     }
 
     private @Nullable JsPropertyMap<@Nullable Object> invokeStateUpdater(
@@ -167,9 +181,14 @@ public abstract class NativeView {
     private void warnOnNestedUpdate() {
         if (DEVELOPMENT && this == c_processingUpdate && !c_warnedAboutNestedUpdate) {
             c_warnedAboutNestedUpdate = true;
-            consoleError("Warning: An update (setState, replaceState, or forceUpdate) was scheduled from inside"
+            final var message = "Warning: An update (setState, replaceState, or forceUpdate) was scheduled from inside"
                     + " an update function. Update functions should be pure, with zero side-effects."
-                    + " Consider using componentDidUpdate or a callback.");
+                    + " Consider using componentDidUpdate or a callback.";
+            if (RuntimeValues.IS_JAVASCRIPT) {
+                consoleError(message);
+            } else {
+                System.err.println(message);
+            }
         }
     }
 

@@ -3,10 +3,10 @@ package react4j;
 import jsinterop.annotations.JsFunction;
 import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsPackage;
-import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
 import react4j.internal.CurrentOwner;
+import react4j.internal.RuntimeValues;
 
 /**
  * Context is designed to share data that can be considered "global" for a tree of views.
@@ -17,8 +17,8 @@ import react4j.internal.CurrentOwner;
  */
 public final class Context<T extends @Nullable Object> {
     private static final boolean DEVELOPMENT = "development".equals(System.getProperty("react4j.environment"));
-    private static final Object CONTEXT_TYPE = symbol("react.context");
-    private static final Object PROVIDER_TYPE = symbol("react.provider");
+    private static final Object CONTEXT_TYPE = RuntimeValues.symbol("react.context");
+    private static final Object PROVIDER_TYPE = RuntimeValues.symbol("react.provider");
 
     private final @Nullable T _defaultValue;
     private final Provider<T> _provider = new Provider<>(this);
@@ -30,7 +30,10 @@ public final class Context<T extends @Nullable Object> {
 
     Context(@Nullable final T defaultValue) {
         _defaultValue = defaultValue;
-        final var record = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(this);
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            return;
+        }
+        final var record = RuntimeValues.properties(this);
         record.set("$$typeof", CONTEXT_TYPE);
         record.set("_currentValue", defaultValue);
         record.set("Provider", _provider);
@@ -69,12 +72,12 @@ public final class Context<T extends @Nullable Object> {
     @JsMethod(namespace = JsPackage.GLOBAL, name = "console.error")
     private static native void consoleError(String message);
 
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Symbol.for")
-    private static native Object symbol(String name);
-
     private static void describe(final Object descriptor, final Object marker, final Context<?> context) {
         // The React DevTools backend reads these properties by name outside the compiled application.
-        final var record = Js.<JsPropertyMap<Object>>uncheckedCast(descriptor);
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            return;
+        }
+        final var record = RuntimeValues.properties(descriptor);
         record.set("$$typeof", marker);
         record.set("_context", context);
     }
