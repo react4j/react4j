@@ -1,44 +1,33 @@
 package react4j.reconciler;
 
+import java.util.ArrayList;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
 
 @NullMarked
-public final class IsolatedJvmSuite implements IsolatedCasesRunner.Runner {
-    private final String _mode;
-    private int _passed;
-    private int _browserOnly;
-    private int _failed;
-
-    private IsolatedJvmSuite(String mode) {
-        _mode = mode;
-    }
-
-    public static void main(String[] args) {
+public final class IsolatedJvmSuite {
+    @DataProvider(parallel = false)
+    public Object[][] scenarios() {
         final var mode = System.getProperty("react4j.environment", "production");
-        final var suite = new IsolatedJvmSuite(mode);
-        IsolatedCasesRunner.runCases("development".equals(mode), suite);
-        System.out.printf(
-                "%s: %d passed, %d browser-only, %d failed%n", mode, suite._passed, suite._browserOnly, suite._failed);
-        if (0 != suite._failed) {
-            throw new AssertionError(suite._failed + " isolated cases failed in " + mode);
-        }
+        final var cases = new ArrayList<Object[]>();
+        IsolatedCasesRunner.runCases("development".equals(mode), (name, browserFeature, action) -> {
+            if (null == browserFeature) {
+                cases.add(new Object[] {new Scenario(name, action)});
+            }
+        });
+        return cases.toArray(Object[][]::new);
     }
 
-    @Override
-    public void accept(String name, @Nullable String browserFeature, Reconciler.Task action) {
-        if (null != browserFeature) {
-            _browserOnly++;
-            System.out.println("BROWSER-ONLY " + name + " (" + browserFeature + ")");
-            return;
-        }
-        try {
-            action.run();
-            _passed++;
-            System.out.println("PASS " + name);
-        } catch (Throwable error) {
-            _failed++;
-            new AssertionError(_mode + " " + name, error).printStackTrace(System.err);
+    @Test(dataProvider = "scenarios")
+    public void isolatedScenario(Scenario scenario) {
+        scenario.action().run();
+    }
+
+    record Scenario(String name, Reconciler.Task action) {
+        @Override
+        public String toString() {
+            return name;
         }
     }
 }

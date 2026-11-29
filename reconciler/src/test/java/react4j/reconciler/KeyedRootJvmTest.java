@@ -4,14 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.testng.annotations.Test;
 import react4j.ReactElement;
 import react4j.internal.RuntimeValues;
 
 @NullMarked
 public final class KeyedRootJvmTest {
-    private KeyedRootJvmTest() {}
-
-    public static void main(String[] args) {
+    @Test
+    public void keyedReorderPreservesHostInstances() {
         final var root = new MemoryRenderer(new SynchronousScheduler()).createRoot(false);
         final var trace = new ArrayList<String>();
         root.render(ReactElement.createFragment(null, entry("a", "A"), entry("b", "B")), () -> trace.add("mount"));
