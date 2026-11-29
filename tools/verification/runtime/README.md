@@ -62,6 +62,21 @@ This opens Chrome DevTools, inspects a generated component, checks the highlight
 
 ## Measured results
 
+### Production with the JVM-capable reconciler
+
+Chrome 145.0.7632.117 ran pinned React 16.6 and the Java renderer on CPUs 0–5. Each cell shows the stock median followed by the Java median over 30 measured pairs. Run zero is warm-up. Every pair preserved the rendered rows and host node identities. [Individual samples](reconciler-measurements.csv)
+
+| Application | Load (ms) | Add 50 (ms) | Toggle 25 (ms) | 1,000 keys (ms) | Heap (bytes) | JavaScript (bytes) | Gzip (bytes) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Raw | 91.90 / 95.45 | 75.20 / 78.95 | 25.85 / 18.35 | 27.00 / 28.05 | 1,995,632 / 2,077,584 | 166,367 / 155,273 | 54,943 / 54,550 |
+| Arez | 43.95 / 51.40 | 228.95 / 227.55 | 8.40 / 8.05 | 11.65 / 9.25 | 2,587,338 / 2,658,636 | 184,824 / 175,542 | 59,922 / 59,940 |
+| Sting | 34.05 / 33.60 | 212.45 / 217.75 | 8.30 / 7.35 | 10.60 / 9.50 | 2,592,344 / 2,662,616 | 185,631 / 176,416 | 60,272 / 60,256 |
+| Arez, quieter repeat | 30.65 / 32.60 | 212.30 / 214.90 | 7.60 / 8.05 | 10.35 / 9.40 | 2,587,372 / 2,658,636 | 184,824 / 175,542 | 59,922 / 59,940 |
+
+The initial runs overlapped compilation and verification. Arez startup exceeded the budget by taking 17% longer than stock. A quieter repeat with the same bundles took 6.4% longer and passed. The remaining initial measurements passed. Across the three applications the Java renderer used 2.7–4.1% more retained heap.
+
+React DevTools 8.0.0 inspected and highlighted the input component and recorded 125 commits in each build. Default optimized production recorded 11 positive-duration input updates. Optimized production with names enabled recorded nine and exposed `TodoEntry` and `TodoItem.todo`. The application source maps included the extracted Fiber, root work loop, child reconciler and commit phase.
+
 ### Production at `a66dd4212`
 
 Chrome 145.0.7632.117 ran 30 measured pairs per application and CPU configuration after the repository gate and upstream comparisons finished. Each cell gives stock React 16.6 followed by Java. All pairs agreed on row order, retained DOM nodes, input value and completed items. [Individual samples](measurements.csv)

@@ -36,6 +36,18 @@ Edit generator sources and regenerate expected output; do not hand-edit generate
 
 Processor fixtures are in `processor/src/test/fixtures`. The harness checks complete output sets and exact formatted/unformatted goldens, then compiles every emitted body with the full checker policy, including integrated Arez/Sting output. Update only the affected family with `tools/update_goldens.sh generated`, `jspecify` or `regressions`. The updater protects concurrent edits, copies only changed candidate outputs and reruns the family. Review the resulting diff, including diagnostics and file additions/removals. CSS fixtures use `css/processor/src/test/fixtures` and `tools/update_goldens.sh css`, with paired formatted/unformatted goldens covering generated Java, CSS resources and diagnostics.
 
+## Reconciler development
+
+Use the JVM development suite to step through a component update with ordinary Java breakpoints.
+
+```sh
+bazel test //reconciler/src/test/java/react4j/reconciler:jvm_isolated_development
+bazel test //reconciler/src/test/java/react4j/reconciler:jvm_isolated_production
+bazel test //reconciler/src/test/js/react4j/testing:isolated_cases_test
+```
+
+The [engine package](reconciler/src/main/java/react4j/reconciler) contains the per-root work loop, Fiber state, child matching, cross-root scheduling and commit passes. The [test package](reconciler/src/test/java/react4j/reconciler) contains the in-memory host, shared case registry and plain Java fixture components. The [upstream mappings](tools/verification/runtime/upstream/README.md) identify the original assertions and the cases that exercise JavaScript directly. See the [runtime source-set decision](docs/adr/0009-run-the-reconciler-on-the-jvm-and-j2cl.md) for the JVM and browser boundaries.
+
 ## Browser and distribution boundaries
 
 Public `//:core` and `//:dom` provide J2CL libraries derived from the complete publication source archives; `//:css` supplies CSS annotations. `//:processor` and `//:css_processor` are annotation processor plugins. Root `//:defs.bzl` re-exports the public build rules, macros and providers. Curated dependency aliases in `//third_party` share upstream library compilations and offer optional processors/checkers. Implementation targets and Starlark modules restrict access to repository consumers. See the [Bazel integration contract](docs/specs/bazel-integration.md).
