@@ -139,6 +139,20 @@ public interface ReconcilerHost {
         return null;
     }
 
+    interface TimingReporter {
+        void mark(String name);
+
+        void measure(String name, String mark);
+
+        void clearMarks(String name);
+
+        void clearMeasures(String name);
+    }
+
+    default @Nullable TimingReporter timingReporter() {
+        return null;
+    }
+
     default boolean userTimingEnabled() {
         return false;
     }

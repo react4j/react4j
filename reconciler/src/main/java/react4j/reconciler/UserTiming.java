@@ -13,7 +13,7 @@ final class UserTiming {
     private static @Nullable UserTiming c_activeCommit;
     private static int c_nextRoot;
 
-    private final Reporter _reporter;
+    private final ReconcilerHost.TimingReporter _reporter;
     private final int _root = c_nextRoot++;
     private final ArrayList<Work> _work = new ArrayList<>();
     private final HashSet<String> _commitPhaseLabels = new HashSet<>();
@@ -24,7 +24,7 @@ final class UserTiming {
     private boolean _scheduledDuringCommit;
     private @Nullable Phase _phase;
 
-    UserTiming(Reporter reporter) {
+    UserTiming(ReconcilerHost.TimingReporter reporter) {
         _reporter = reporter;
     }
 
@@ -168,7 +168,7 @@ final class UserTiming {
     }
 
     @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Performance")
-    interface Reporter {
+    interface Performance {
         void mark(String name);
 
         void measure(String name, String mark);
@@ -176,6 +176,28 @@ final class UserTiming {
         void clearMarks(String name);
 
         void clearMeasures(String name);
+    }
+
+    record BrowserReporter(Performance performance) implements ReconcilerHost.TimingReporter {
+        @Override
+        public void mark(String name) {
+            performance.mark(name);
+        }
+
+        @Override
+        public void measure(String name, String mark) {
+            performance.measure(name, mark);
+        }
+
+        @Override
+        public void clearMarks(String name) {
+            performance.clearMarks(name);
+        }
+
+        @Override
+        public void clearMeasures(String name) {
+            performance.clearMeasures(name);
+        }
     }
 
     static final class Work {

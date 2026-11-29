@@ -6,33 +6,33 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
 import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidUpdate;
 import react4j.internal.OnGetSnapshotBeforeUpdate;
+import react4j.internal.RuntimeValues;
 
-/** Class lifecycle methods exposed by JavaScript component constructors. */
+/** Class lifecycle hooks and diagnostics. */
 final class ClassComponent {
     static final Object LEGACY_CONTEXT = new Object();
-    static final JsPropertyMap<@Nullable Object> EMPTY_CONTEXT = JsPropertyMap.of();
+    static final JsPropertyMap<@Nullable Object> EMPTY_CONTEXT = RuntimeValues.properties();
 
     private static final boolean DEVELOPMENT = "development".equals(System.getProperty("react4j.environment"));
-    private static final Reconciler.WeakKeys<Object, Boolean> MOUNT_CHECKED = new Reconciler.WeakKeys<>();
-    private static final Reconciler.WeakKeys<Object, Boolean> UNDEFINED_DERIVED = new Reconciler.WeakKeys<>();
-    private static final Reconciler.WeakKeys<Object, Boolean> UNDEFINED_SNAPSHOT = new Reconciler.WeakKeys<>();
-    private static final Reconciler.WeakKeys<Object, Boolean> CONTEXT_CHECKED = new Reconciler.WeakKeys<>();
-    private static final Reconciler.WeakKeys<Object, Boolean> RECEIVE_STATE_WARNING = new Reconciler.WeakKeys<>();
-    private static final Reconciler.WeakKeys<Object, Boolean> MISSING_CHILD_CONTEXT = new Reconciler.WeakKeys<>();
-    private static final Reconciler.WeakKeys<Object, Boolean> FUNCTION_CHECKED = new Reconciler.WeakKeys<>();
+    private static final WeakKeys<Object, Boolean> MOUNT_CHECKED = new WeakKeys<>();
+    private static final WeakKeys<Object, Boolean> UNDEFINED_DERIVED = new WeakKeys<>();
+    private static final WeakKeys<Object, Boolean> UNDEFINED_SNAPSHOT = new WeakKeys<>();
+    private static final WeakKeys<Object, Boolean> CONTEXT_CHECKED = new WeakKeys<>();
+    private static final WeakKeys<Object, Boolean> RECEIVE_STATE_WARNING = new WeakKeys<>();
+    private static final WeakKeys<Object, Boolean> MISSING_CHILD_CONTEXT = new WeakKeys<>();
+    private static final WeakKeys<Object, Boolean> FUNCTION_CHECKED = new WeakKeys<>();
     private static final HashSet<String> WARNED_UNMOUNTED_UPDATES = new HashSet<>();
 
     private ClassComponent() {}
 
     static JsPropertyMap<@Nullable Object> properties(Object object) {
-        return Js.uncheckedCast(object);
+        return RuntimeValues.properties(object);
     }
 
     static @Nullable Object classType(Object factory) {
@@ -51,16 +51,11 @@ final class ClassComponent {
 
     static @Nullable Object method(Object receiver, String name) {
         final var value = properties(receiver).get(name);
-        return "function".equals(Js.typeof(value)) ? value : null;
-    }
-
-    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Function")
-    private static final class NativeMethod {
-        native @Nullable Object apply(Object receiver, @Nullable Object[] args);
+        return "function".equals(RuntimeValues.typeof(value)) ? value : null;
     }
 
     static @Nullable Object apply(Object method, Object receiver, @Nullable Object[] args) {
-        return Js.<NativeMethod>uncheckedCast(method).apply(receiver, args);
+        return ClassInvocation.apply(method, receiver, args);
     }
 
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.assign")
@@ -71,7 +66,18 @@ final class ClassComponent {
 
     static JsPropertyMap<@Nullable Object> merge(
             JsPropertyMap<@Nullable Object> target, @Nullable Object first, @Nullable Object second) {
-        return assign(target, Js.uncheckedCast(first), Js.uncheckedCast(second));
+        if (RuntimeValues.IS_JAVASCRIPT) {
+            return assign(target, Js.uncheckedCast(first), Js.uncheckedCast(second));
+        }
+        if (null != first) {
+            final var source = properties(first);
+            source.forEach(key -> target.set(key, source.get(key)));
+        }
+        if (null != second) {
+            final var source = properties(second);
+            source.forEach(key -> target.set(key, source.get(key)));
+        }
+        return target;
     }
 
     static JsPropertyMap<@Nullable Object> mask(Object type, Object context) {
@@ -79,8 +85,8 @@ final class ClassComponent {
         if (null == keys) {
             return EMPTY_CONTEXT;
         }
-        final var masked = JsPropertyMap.<@Nullable Object>of();
-        properties(keys).forEach(key -> masked.set(key, properties(context).get(key)));
+        final var masked = RuntimeValues.properties();
+        properties(keys).forEach(key -> masked.set(key, RuntimeValues.get(context, key)));
         return masked;
     }
 
@@ -130,15 +136,18 @@ final class ClassComponent {
             apply(fn, type, args);
         }
         final var result = apply(fn, type, args);
-        if (DEVELOPMENT && !error && "undefined".equals(Js.typeof(result)) && firstWarning(UNDEFINED_DERIVED, type)) {
+        if (DEVELOPMENT
+                && !error
+                && "undefined".equals(RuntimeValues.typeof(result))
+                && firstWarning(UNDEFINED_DERIVED, type)) {
             warn("Warning: " + name(type)
                     + ".getDerivedStateFromProps(): A valid state object (or null) must be returned. You have"
                     + " returned undefined.");
         }
-        return null == result ? previous : merge(JsPropertyMap.of(), previous, result);
+        return null == result ? previous : merge(RuntimeValues.properties(), previous, result);
     }
 
-    private static boolean firstWarning(Reconciler.WeakKeys<Object, Boolean> seen, Object type) {
+    private static boolean firstWarning(WeakKeys<Object, Boolean> seen, Object type) {
         if (null != seen.get(type)) {
             return false;
         }
@@ -157,7 +166,7 @@ final class ClassComponent {
 
     static boolean isPure(Object type) {
         final var prototype = properties(type).get("prototype");
-        return null != prototype && Js.isTruthy(properties(prototype).get("isPureReactComponent"));
+        return null != prototype && RuntimeValues.truthy(properties(prototype).get("isPureReactComponent"));
     }
 
     static void warnUndefinedSnapshot(Object type) {
@@ -174,7 +183,7 @@ final class ClassComponent {
         }
         if (function) {
             warn("Warning: " + name(type) + ": Function components do not support contextType.");
-        } else if ("object".equals(Js.typeof(context))) {
+        } else if ("object".equals(RuntimeValues.typeof(context))) {
             final var name = name(type);
             if (!valid) {
                 warn("Warning: " + name + " defines an invalid contextType. "
@@ -210,7 +219,7 @@ final class ClassComponent {
     static void warnFunctionType(Object type) {
         if (firstWarning(FUNCTION_CHECKED, type)) {
             final var name = name(type);
-            if (Js.isTruthy(properties(type).get("childContextTypes"))) {
+            if (RuntimeValues.truthy(properties(type).get("childContextTypes"))) {
                 warn("Warning: " + name + "(...): childContextTypes cannot be defined on a function component.");
             }
             if (null != method(type, "getDerivedStateFromProps")) {
@@ -227,7 +236,7 @@ final class ClassComponent {
         final var state = view.state();
         final var snapshot = view instanceof OnGetSnapshotBeforeUpdate;
         warnClassShape(type, view, name, state);
-        if (view.inputs() != inputs && !"undefined".equals(Js.typeof(view.inputs()))) {
+        if (view.inputs() != inputs && !"undefined".equals(RuntimeValues.typeof(view.inputs()))) {
             warn("Warning: " + name + "(...): When calling super() in `" + name + "`, make sure to pass up the same"
                     + " props that your component's constructor was passed.");
         }
@@ -236,7 +245,7 @@ final class ClassComponent {
                     + " props won't be reflected in state. In most cases, it is better to use props directly.");
         }
         if (derive && null == state && !Boolean.TRUE.equals(properties(factory).get("functionComponent"))) {
-            final var unset = "undefined".equals(Js.typeof(state)) ? "undefined" : "null";
+            final var unset = "undefined".equals(RuntimeValues.typeof(state)) ? "undefined" : "null";
             warn("Warning: `" + name + "` uses `getDerivedStateFromProps` but its initial state is " + unset
                     + ". This is not recommended. Instead, define the initial state by assigning an object to"
                     + " `this.state` in the constructor of `" + name
@@ -273,26 +282,28 @@ final class ClassComponent {
             warn("Warning: " + name + ": getSnapshotBeforeUpdate() is defined as a static method"
                     + " and will be ignored. Instead, declare it as an instance method.");
         }
-        if (null != state && Js.isTruthy(state) && (!"object".equals(Js.typeof(state)) || Reconciler.isArray(state))) {
+        if (null != state
+                && RuntimeValues.truthy(state)
+                && (!"object".equals(RuntimeValues.typeof(state)) || Reconciler.isArray(state))) {
             warn("Warning: " + name + ".state: must be set to an object or null");
         }
         final var initial = method(view, "getInitialState");
         if (null != initial
-                && !Js.isTruthy(state)
-                && !Js.isTruthy(properties(initial).get("isReactClassApproved"))) {
+                && !RuntimeValues.truthy(state)
+                && !RuntimeValues.truthy(properties(initial).get("isReactClassApproved"))) {
             warn("Warning: getInitialState was defined on " + name + ", a plain JavaScript class."
                     + " This is only supported for classes created using React.createClass."
                     + " Did you mean to define a state property instead?");
         }
         final var defaults = method(view, "getDefaultProps");
-        if (null != defaults && !Js.isTruthy(properties(defaults).get("isReactClassApproved"))) {
+        if (null != defaults && !RuntimeValues.truthy(properties(defaults).get("isReactClassApproved"))) {
             warn("Warning: getDefaultProps was defined on " + name + ", a plain JavaScript class."
                     + " This is only supported for classes created using React.createClass."
                     + " Use a static property to define defaultProps instead.");
         }
         final var instance = properties(view);
         for (final var property : new String[] {"propTypes", "contextType", "contextTypes"}) {
-            if (Js.isTruthy(instance.get(property))) {
+            if (RuntimeValues.truthy(instance.get(property))) {
                 warn("Warning: " + property + " was defined as an instance property on " + name
                         + ". Use a static property to define " + property + " instead.");
             }
@@ -317,13 +328,13 @@ final class ClassComponent {
                     + " componentWillReceiveProps(). If you meant to fetch data or run side-effects or mutations after"
                     + " React has updated the UI, use componentDidUpdate().");
         }
-        if (Js.isTruthy(instance.get("defaultProps"))) {
+        if (RuntimeValues.truthy(instance.get("defaultProps"))) {
             warn("Warning: Setting defaultProps as an instance property on " + name
                     + " is not supported and will be ignored. Instead, define defaultProps as a static property on "
                     + name + ".");
         }
         if (null != method(view, "getChildContext")
-                && !"object".equals(Js.typeof(properties(type).get("childContextTypes")))) {
+                && !"object".equals(RuntimeValues.typeof(properties(type).get("childContextTypes")))) {
             warn("Warning: " + name
                     + ".getChildContext(): childContextTypes must be defined in order to use getChildContext().");
         }
@@ -346,7 +357,7 @@ final class ClassComponent {
     }
 
     static final class Deprecations {
-        private static final Reconciler.WeakKeys<Object, Boolean> WARNED = new Reconciler.WeakKeys<>();
+        private static final WeakKeys<Object, Boolean> WARNED = new WeakKeys<>();
         private final LinkedHashSet<Object> _types = new LinkedHashSet<>();
         private final ArrayList<String> _mount = new ArrayList<>();
         private final ArrayList<String> _receive = new ArrayList<>();
@@ -402,8 +413,8 @@ final class ClassComponent {
     }
 
     static final class Warnings {
-        private static final Reconciler.WeakKeys<Object, Boolean> WARNED_LIFECYCLES = new Reconciler.WeakKeys<>();
-        private static final Reconciler.WeakKeys<Object, Boolean> WARNED_CONTEXT = new Reconciler.WeakKeys<>();
+        private static final WeakKeys<Object, Boolean> WARNED_LIFECYCLES = new WeakKeys<>();
+        private static final WeakKeys<Object, Boolean> WARNED_CONTEXT = new WeakKeys<>();
         private static final String LEARN_MORE =
                 "\n\nLearn more about this warning here:\nhttps://fb.me/react-strict-mode-warnings";
         private final LinkedHashSet<Object> _lifecycleTypes = new LinkedHashSet<>();
@@ -469,9 +480,18 @@ final class ClassComponent {
         }
     }
 
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "console.error")
-    private static native void warn(String message);
+    private static void warn(String message) {
+        Reconciler.consoleError(message);
+    }
 
     @JsMethod(namespace = JsPackage.GLOBAL, name = "console.warn")
-    private static native void warnLowPriority(String message);
+    private static native void warnLowPriorityJavaScript(String message);
+
+    private static void warnLowPriority(String message) {
+        if (RuntimeValues.IS_JAVASCRIPT) {
+            warnLowPriorityJavaScript(message);
+        } else {
+            Reconciler.consoleError(message);
+        }
+    }
 }

@@ -8,17 +8,16 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
 import react4j.React;
+import react4j.internal.RuntimeValues;
 
 /** Publishes committed trees in the React 16.6 Fiber protocol. */
 public final class FiberDevTools {
     private static boolean _loggedError;
     private final @Nullable Hook _hook;
     private final int _id;
-    private final Reconciler.WeakKeys<Reconciler.Root, JsPropertyMap<@Nullable Object>> _roots =
-            new Reconciler.WeakKeys<>();
-    private final Reconciler.WeakKeys<Reconciler.Fiber, JsPropertyMap<@Nullable Object>> _fibers =
-            new Reconciler.WeakKeys<>();
-    private final Reconciler.WeakKeys<Object, JsPropertyMap<@Nullable Object>> _hosts;
+    private final WeakKeys<Reconciler.Root, JsPropertyMap<@Nullable Object>> _roots = new WeakKeys<>();
+    private final WeakKeys<Reconciler.Fiber, JsPropertyMap<@Nullable Object>> _fibers = new WeakKeys<>();
+    private final WeakKeys<Object, JsPropertyMap<@Nullable Object>> _hosts;
 
     @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
     private static class Hook {
@@ -38,16 +37,17 @@ public final class FiberDevTools {
         Object find(Object node);
     }
 
-    private FiberDevTools(
-            @Nullable Hook hook, int id, Reconciler.WeakKeys<Object, JsPropertyMap<@Nullable Object>> hosts) {
+    private FiberDevTools(@Nullable Hook hook, int id, WeakKeys<Object, JsPropertyMap<@Nullable Object>> hosts) {
         _hook = hook;
         _id = id;
         _hosts = hosts;
     }
 
     public static FiberDevTools connect(String rendererPackageName) {
-        final var hosts = new Reconciler.WeakKeys<Object, JsPropertyMap<@Nullable Object>>();
-        final Hook hook = Js.uncheckedCast(Js.global().get("__REACT_DEVTOOLS_GLOBAL_HOOK__"));
+        final var hosts = new WeakKeys<Object, JsPropertyMap<@Nullable Object>>();
+        final Hook hook = RuntimeValues.IS_JAVASCRIPT
+                ? Js.uncheckedCast(Js.global().get("__REACT_DEVTOOLS_GLOBAL_HOOK__"))
+                : null;
         if (null == hook || !hook.supportsFiber || hook.isDisabled) {
             return new FiberDevTools(null, 0, hosts);
         }
@@ -100,7 +100,7 @@ public final class FiberDevTools {
     private JsPropertyMap<@Nullable Object> publish(Reconciler.Root root) {
         var record = _roots.get(root);
         if (null == record) {
-            record = JsPropertyMap.of();
+            record = RuntimeValues.properties();
             record.set("containerInfo", root.container);
             _roots.set(root, record);
         }
@@ -111,7 +111,7 @@ public final class FiberDevTools {
     }
 
     private static int viewTag(Reconciler.Fiber fiber) {
-        final var descriptor = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(fiber.type);
+        final var descriptor = RuntimeValues.properties(fiber.type);
         final var marker = descriptor.get("$$typeof");
         if (React.ForwardRef == marker) {
             return 11;
@@ -168,7 +168,7 @@ public final class FiberDevTools {
                         ? fiber.devToolsText()
                         : null == fiber.node ? null : fiber.node.inputs());
         if (Reconciler.Kind.ROOT == fiber.kind) {
-            final var state = JsPropertyMap.<@Nullable Object>of();
+            final var state = RuntimeValues.properties();
             state.set("element", 0 == fiber.children.length ? null : fiber.children[0].type);
             next.set("memoizedState", state);
         } else {
@@ -192,7 +192,9 @@ public final class FiberDevTools {
             final var primary = fragment(oldPrimary, next, mode);
             final var fallback =
                     fragment(null == oldPrimary ? null : Js.uncheckedCast(oldPrimary.get("sibling")), next, mode);
-            next.set("memoizedState", JsPropertyMap.of("didTimeout", true));
+            final var state = RuntimeValues.properties();
+            state.set("didTimeout", true);
+            next.set("memoizedState", state);
             next.set("child", primary);
             primary.set("sibling", fallback);
             children(fiber, primary, root, 0, count);
@@ -222,7 +224,7 @@ public final class FiberDevTools {
     private static JsPropertyMap<@Nullable Object> alternate(@Nullable JsPropertyMap<@Nullable Object> old) {
         JsPropertyMap<@Nullable Object> next = null == old ? null : Js.uncheckedCast(old.get("alternate"));
         if (null == next) {
-            next = JsPropertyMap.of();
+            next = RuntimeValues.properties();
         }
         if (null != old) {
             old.set("alternate", next);

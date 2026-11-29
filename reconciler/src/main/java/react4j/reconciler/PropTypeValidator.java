@@ -3,20 +3,19 @@ package react4j.reconciler;
 import java.util.HashSet;
 import java.util.Set;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
-import jsinterop.annotations.JsPackage;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
 import react4j.JsError;
 import react4j.ReactElement;
+import react4j.internal.RuntimeValues;
 
 /** Development diagnostics for the JavaScript PropTypes protocol. */
 final class PropTypeValidator {
     private static final boolean DEVELOPMENT = "development".equals(System.getProperty("react4j.environment"));
     private static final String SECRET = "SECRET_DO_NOT_PASS_THIS_OR_YOU_WILL_BE_FIRED";
     private static final Set<String> WARNED = new HashSet<>();
-    private static final Reconciler.WeakKeys<ReactElement, Boolean> CHECKED = new Reconciler.WeakKeys<>();
+    private static final WeakKeys<ReactElement, Boolean> CHECKED = new WeakKeys<>();
     private static boolean _warnedCapitalizedTypes;
 
     private PropTypeValidator() {}
@@ -45,8 +44,8 @@ final class PropTypeValidator {
             final var name = ClassComponent.name(type);
             final var definitions = spec.get("propTypes");
             check(definitions, element.inputs(), "prop", name, stack);
-            if (!Js.isTruthy(definitions)
-                    && !"undefined".equals(Js.typeof(spec.get("PropTypes")))
+            if (!RuntimeValues.truthy(definitions)
+                    && !"undefined".equals(RuntimeValues.typeof(RuntimeValues.get(spec, "PropTypes")))
                     && !_warnedCapitalizedTypes) {
                 _warnedCapitalizedTypes = true;
                 warn("Warning: Component " + name + " declared `PropTypes` instead of `propTypes`. "
@@ -54,7 +53,7 @@ final class PropTypeValidator {
             }
             final var defaults = ClassComponent.method(type, "getDefaultProps");
             if (null != defaults
-                    && !Js.isTruthy(ClassComponent.properties(defaults).get("isReactClassApproved"))) {
+                    && !RuntimeValues.truthy(ClassComponent.properties(defaults).get("isReactClassApproved"))) {
                 warn("Warning: getDefaultProps is only used on classic React.createClass definitions. "
                         + "Use a static property named `defaultProps` instead.");
             }
@@ -71,11 +70,11 @@ final class PropTypeValidator {
 
     static void check(
             @Nullable Object definitions, @Nullable Object values, String location, String name, Stack stack) {
-        if (DEVELOPMENT && Js.isTruthy(definitions)) {
+        if (DEVELOPMENT && RuntimeValues.truthy(definitions)) {
             final var types = ClassComponent.properties(Js.uncheckedCast(definitions));
             types.forEach(key -> {
                 final var validator = types.get(key);
-                final var kind = Js.typeof(validator);
+                final var kind = RuntimeValues.typeof(validator);
                 if (!"function".equals(kind)) {
                     fail(
                             name + ": " + location + " type `" + key + "` is invalid; it must be a function, "
@@ -100,11 +99,11 @@ final class PropTypeValidator {
                         if (message instanceof String text) {
                             fail(text, location, stack);
                         }
-                    } else if (Js.isTruthy(result)) {
+                    } else if (RuntimeValues.truthy(result)) {
                         warn("Warning: " + name + ": type specification of " + location + " `" + key
                                 + "` is invalid; the type checker function must return `null` or an `Error`"
                                 + " but returned a "
-                                + Js.typeof(result)
+                                + RuntimeValues.typeof(result)
                                 + ". You may have forgotten to pass an argument to the type checker creator"
                                 + " (arrayOf, instanceOf, objectOf, oneOf, oneOfType, and shape all require an"
                                 + " argument).");
@@ -120,6 +119,7 @@ final class PropTypeValidator {
         }
     }
 
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "console.error")
-    private static native void warn(String message);
+    private static void warn(String message) {
+        Reconciler.consoleError(message);
+    }
 }
