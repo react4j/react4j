@@ -2,6 +2,9 @@ package react4j.internal;
 
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -141,7 +144,7 @@ public final class RuntimeValues {
     }
 
     public static String typeof(@Nullable Object value) {
-        if (value == UNDEFINED) {
+        if (UNDEFINED == value) {
             return "undefined";
         }
         if (value instanceof String) {
@@ -174,22 +177,40 @@ public final class RuntimeValues {
     }
 
     public static String text(@Nullable Object value) {
-        if (value == UNDEFINED) {
+        if (UNDEFINED == value) {
             return "undefined";
         }
         if (value instanceof Symbol tag) {
             return "Symbol(" + tag.name() + ")";
         }
         if (value instanceof Number num) {
-            final double n = num.doubleValue();
-            if (Math.abs(n) < 0x1p63 && n == (long) n) {
-                return Long.toString((long) n);
-            }
+            return numberText(num.doubleValue());
         }
         if (value instanceof JsPropertyMap<?>) {
             return "[object Object]";
         }
         return String.valueOf(value);
+    }
+
+    private static String numberText(double value) {
+        if (0 == value) {
+            return "0";
+        }
+        if (!Double.isFinite(value)) {
+            return Double.toString(value);
+        }
+        var decimal = BigDecimal.valueOf(value).stripTrailingZeros();
+        if (2 == decimal.precision()) {
+            // Double.toString can choose two significant digits even if one digit round-trips.
+            final var oneDigit = new BigDecimal(value, new MathContext(1, RoundingMode.HALF_EVEN));
+            if (value == oneDigit.doubleValue()) {
+                decimal = oneDigit;
+            }
+        }
+        final int exponent = decimal.precision() - decimal.scale() - 1;
+        return -6 <= exponent && 21 > exponent
+                ? decimal.toPlainString()
+                : decimal.toString().replace('E', 'e');
     }
 
     public static String[] objectKeys(Object value) {
@@ -211,7 +232,7 @@ public final class RuntimeValues {
             final double n = number.doubleValue();
             return 0 != n && !Double.isNaN(n);
         }
-        return null != value && value != UNDEFINED && !Boolean.FALSE.equals(value) && !"".equals(value);
+        return null != value && UNDEFINED != value && !Boolean.FALSE.equals(value) && !"".equals(value);
     }
 
     public static int coerceToInt(@Nullable Object value) {

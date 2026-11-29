@@ -189,8 +189,42 @@ public final class IsolatedReconcilerTest {
         final var root = harness.memory.createRoot(true);
         final ViewConstructorFunction type = Output::new;
         final Supplier<ReactNode> output = () -> number ? ReactNode.of(10) : ReactNode.of("foo");
-        harness.render(root, ReactElement.createViewElement(type).input("output", output));
+        final var element = ReactElement.createViewElement(type).input("output", output);
+        harness.render(root, element);
         rootShape(root, number ? "text(10)" : "text(foo)");
+        if (number) {
+            final double[] values = {
+                1e-6,
+                1e-7,
+                1e20,
+                1e21,
+                -0.0,
+                Double.NaN,
+                Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY,
+                Double.MIN_VALUE,
+                2 * Double.MIN_VALUE,
+                1_000_000_000_000_000_128d
+            };
+            final String[] expected = {
+                "0.000001",
+                "1e-7",
+                "100000000000000000000",
+                "1e+21",
+                "0",
+                "NaN",
+                "Infinity",
+                "-Infinity",
+                "5e-324",
+                "1e-323",
+                "1000000000000000100"
+            };
+            for (int i = 0; i < values.length; i++) {
+                final var value = values[i];
+                harness.render(root, element.dup().input("output", (Supplier<ReactNode>) () -> ReactNode.of(value)));
+                rootShape(root, "text(" + expected[i] + ")");
+            }
+        }
     }
 
     public static void errorBoundary(boolean concurrent, boolean derive, boolean sameType) {

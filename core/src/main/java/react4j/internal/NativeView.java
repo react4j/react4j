@@ -52,7 +52,7 @@ public abstract class NativeView {
     }
 
     public static boolean isSharedEmptyRefs(Object refs) {
-        return RuntimeValues.IS_JAVASCRIPT ? refs == RuntimeValues.get(refs, EMPTY_REFS_MARKER) : refs == EMPTY_REFS;
+        return RuntimeValues.IS_JAVASCRIPT ? refs == RuntimeValues.get(refs, EMPTY_REFS_MARKER) : EMPTY_REFS == refs;
     }
 
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.freeze")
