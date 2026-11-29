@@ -104,8 +104,7 @@ public class ReactElement implements ReactNode {
         final var element = createRawNode(React.Element, React.Fragment);
         element.key = key;
         element.ref = null;
-        element.inputs = RuntimeValues.properties();
-        element.inputs.set("children", Renderable.toReactNodes(children));
+        element.inputs = RuntimeValues.properties("children", Renderable.toReactNodes(children));
         return element;
     }
 
@@ -117,9 +116,8 @@ public class ReactElement implements ReactNode {
      */
     @JsOverlay
     public static ReactNode createStrictMode(final @Nullable Renderable... children) {
-        final var inputs = RuntimeValues.properties();
-        inputs.set("children", Renderable.toReactNodes(children));
-        return createRawElement(React.StrictMode, null, null, inputs);
+        return createRawElement(
+                React.StrictMode, null, null, RuntimeValues.properties("children", Renderable.toReactNodes(children)));
     }
 
     @JsOverlay
@@ -133,10 +131,10 @@ public class ReactElement implements ReactNode {
         final var element = createRawNode(React.Element, React.Suspense);
         element.key = key;
         element.ref = null;
-        element.inputs = RuntimeValues.properties();
-        element.inputs.set("children", childNodes);
-        element.inputs.set("fallback", fallbackNode);
-        element.inputs.set("ms", maxTimeToFallback);
+        element.inputs = RuntimeValues.properties(
+                "children", childNodes,
+                "fallback", fallbackNode,
+                "ms", maxTimeToFallback);
         return element;
     }
 

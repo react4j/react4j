@@ -18,6 +18,25 @@ public final class RuntimeValues {
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Symbol.for")
     public static native Object symbol(String name);
 
+    public static JsPropertyMap<@Nullable Object> properties(String key, @DoNotAutobox @Nullable Object value) {
+        final var props = properties();
+        props.set(key, value);
+        return props;
+    }
+
+    public static JsPropertyMap<@Nullable Object> properties(
+            String first,
+            @DoNotAutobox @Nullable Object firstValue,
+            String second,
+            @DoNotAutobox @Nullable Object secondValue,
+            String third,
+            @DoNotAutobox @Nullable Object thirdValue) {
+        final var props = properties(first, firstValue);
+        props.set(second, secondValue);
+        props.set(third, thirdValue);
+        return props;
+    }
+
     public static JsPropertyMap<@Nullable Object> properties() {
         return Js.uncheckedCast(JsPropertyMap.of());
     }
@@ -49,10 +68,18 @@ public final class RuntimeValues {
     public static native String text(@Nullable Object value);
 
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.keys")
-    public static native String[] objectKeys(Object value);
+    private static native String[] keys(JsPropertyMap<?> value);
+
+    public static String[] objectKeys(Object value) {
+        return keys(properties(value));
+    }
 
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.prototype.hasOwnProperty.call")
-    public static native boolean ownsProperty(Object value, String key);
+    private static native boolean hasOwn(JsPropertyMap<?> value, String key);
+
+    public static boolean ownsProperty(Object value, String key) {
+        return hasOwn(properties(value), key);
+    }
 
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Array.isArray")
     public static native boolean isArray(@Nullable Object value);

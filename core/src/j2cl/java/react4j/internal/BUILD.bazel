@@ -2,3 +2,9 @@ exports_files(
     ["RuntimeValues.java"],
     visibility = ["//:__subpackages__"],
 )
+
+filegroup(
+    name = "sources",
+    srcs = ["RuntimeValues.java"],
+    visibility = ["//:__pkg__"],
+)

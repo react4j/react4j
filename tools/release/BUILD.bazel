@@ -45,8 +45,8 @@ release_jar(
 
 release_source_jar(
     name = "core_sources",
-    exclude_prefixes = ["jvm/java/"],
     out = "react4j-core-sources.jar",
+    exclude_prefixes = ["jvm/java/"],
     java_targets = ["//core/src/main/java/react4j"],
     resource_entries = [
         "META-INF/LICENSE",
@@ -124,8 +124,8 @@ release_jar(
 
 release_source_jar(
     name = "dom_sources",
-    exclude_prefixes = ["jvm/java/"],
     out = "react4j-dom-sources.jar",
+    exclude_prefixes = ["jvm/java/"],
     java_targets = [
         "//dom/src/main/java/react4j/dom",
         "//reconciler/src/main/java/react4j/reconciler",

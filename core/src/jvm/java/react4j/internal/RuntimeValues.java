@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import javaemul.internal.annotations.DoNotAutobox;
 import jsinterop.annotations.JsFunction;
 import jsinterop.base.JsForEachCallbackFn;
 import jsinterop.base.JsPropertyMap;
@@ -94,6 +95,25 @@ public final class RuntimeValues {
 
     public static synchronized Object symbol(String name) {
         return SYMBOLS.computeIfAbsent(name, Symbol::new);
+    }
+
+    public static JsPropertyMap<@Nullable Object> properties(String key, @DoNotAutobox @Nullable Object value) {
+        final var props = properties();
+        props.set(key, value);
+        return props;
+    }
+
+    public static JsPropertyMap<@Nullable Object> properties(
+            String first,
+            @DoNotAutobox @Nullable Object firstValue,
+            String second,
+            @DoNotAutobox @Nullable Object secondValue,
+            String third,
+            @DoNotAutobox @Nullable Object thirdValue) {
+        final var props = properties(first, firstValue);
+        props.set(second, secondValue);
+        props.set(third, thirdValue);
+        return props;
     }
 
     public static JsPropertyMap<@Nullable Object> properties() {
