@@ -198,7 +198,7 @@ public final class RuntimeCoverageTest {
         final var strictMethod = source.indexOf("public static ReactNode createStrictMode(");
         assertTrue(0 <= strictMethod, "Missing strict-mode factory");
         final var strictLine =
-                sourceLine(source, source.indexOf("Js.uncheckedCast(JsPropertyMap.of(\"children\"", strictMethod));
+                sourceLine(source, source.indexOf("RuntimeValues.properties(\"children\"", strictMethod));
         final var suspenseLine = sourceLine(source, source.indexOf("\"ms\", maxTimeToFallback"));
         var mappedLines = new HashSet<Integer>();
         original.visitMappings((file, symbol, start, generated, end) -> mappedLines.add(start.getLine() + 1));

@@ -480,7 +480,17 @@ final class RuntimeCoverage implements CoverageInstrumenter.Locations {
     }
 
     static Map<String, Path> publishedArchives(Path core, Path dom) {
-        return Map.of("core/src/main/java", core, "dom/src/main/java", dom, "reconciler/src/main/java", dom);
+        return Map.of(
+                "core/src/main/java",
+                core,
+                "core/src/j2cl/java",
+                core,
+                "dom/src/main/java",
+                dom,
+                "reconciler/src/main/java",
+                dom,
+                "reconciler/src/j2cl/java",
+                dom);
     }
 
     public static void main(String[] args) throws Exception {

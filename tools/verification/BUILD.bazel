@@ -31,6 +31,28 @@ j2cl_modules(
     ],
 )
 
+filegroup(
+    name = "core_browser_bytecode",
+    testonly = True,
+    srcs = [":core_modules"],
+    output_group = "bytecode",
+    visibility = [
+        "//tools/verification/src/main/java/react4j/verification:__pkg__",
+        "//tools/verification/src/test/java/react4j/verification:__pkg__",
+    ],
+)
+
+filegroup(
+    name = "dom_browser_bytecode",
+    testonly = True,
+    srcs = [":dom_modules"],
+    output_group = "bytecode",
+    visibility = [
+        "//tools/verification/src/main/java/react4j/verification:__pkg__",
+        "//tools/verification/src/test/java/react4j/verification:__pkg__",
+    ],
+)
+
 source_inventory(
     name = "runtime_sources",
     testonly = True,
