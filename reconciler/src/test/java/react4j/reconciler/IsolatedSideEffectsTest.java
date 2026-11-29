@@ -442,7 +442,7 @@ public final class IsolatedSideEffectsTest {
         root.render(hostOwner, null);
         final var owner = Objects.requireNonNull(child[0]).owner();
         check(
-                owner instanceof Reconciler.Fiber fiber && fiber.publicInstance() == instance[0],
+                owner instanceof Fiber fiber && fiber.publicInstance() == instance[0],
                 "The element owner resolves to the creating component's mounted instance");
     }
 

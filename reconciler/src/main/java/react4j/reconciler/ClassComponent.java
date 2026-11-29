@@ -90,7 +90,7 @@ final class ClassComponent {
         return masked;
     }
 
-    static void before(Reconciler.Fiber fiber, NativeView instance, String name, @Nullable Object... args) {
+    static void before(Fiber fiber, NativeView instance, String name, @Nullable Object... args) {
         final var old = method(instance, name);
         final var unsafe = method(instance, "UNSAFE_" + name);
         if (null != old || null != unsafe) {
@@ -108,8 +108,7 @@ final class ClassComponent {
         }
     }
 
-    static void beforeState(
-            Reconciler.Fiber fiber, Object type, NativeView instance, boolean mounting, @Nullable Object... args) {
+    static void beforeState(Fiber fiber, Object type, NativeView instance, boolean mounting, @Nullable Object... args) {
         final var hook = mounting ? "componentWillMount" : "componentWillReceiveProps";
         final var previous = instance.state();
         before(fiber, instance, hook, args);

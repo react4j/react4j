@@ -266,7 +266,7 @@ function createRenderer(moduleFor, sourceReact) {
   const JavaReact = moduleFor('react4j.React');
   const owner = moduleFor('react4j.internal.CurrentOwner');
   const currentOwner = owner[member(owner, 'm_get__')].bind(owner);
-  const Fiber = moduleFor('react4j.reconciler.Reconciler.Fiber');
+  const Fiber = moduleFor('react4j.reconciler.Fiber');
   const reconciler = moduleFor('react4j.reconciler.Reconciler');
   const readContext = member(reconciler, 'm_readCurrentContext__');
   function strictReplay() {
@@ -531,7 +531,7 @@ function createDOMAdapter(moduleFor, member, current, currentOwner, constructedC
   const dom = moduleFor('react4j.dom.ReactDOM');
   // Find the committed host exposed through refs in Java fixtures. Each Jest case owns its roots.
   const domRenderer = moduleFor('react4j.dom.Renderer');
-  const Fiber = moduleFor('react4j.reconciler.Reconciler.Fiber');
+  const Fiber = moduleFor('react4j.reconciler.Fiber');
   const isMountedView = member(Fiber.prototype, 'm_isMountedView__');
   const publicInstance = member(Fiber.prototype, 'm_publicInstance__');
   const Failure = moduleFor('react4j.reconciler.Reconciler.RenderFailure');

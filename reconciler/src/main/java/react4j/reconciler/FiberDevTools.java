@@ -16,7 +16,7 @@ public final class FiberDevTools {
     private final @Nullable Hook _hook;
     private final int _id;
     private final WeakKeys<Reconciler.Root, JsPropertyMap<@Nullable Object>> _roots = new WeakKeys<>();
-    private final WeakKeys<Reconciler.Fiber, JsPropertyMap<@Nullable Object>> _fibers = new WeakKeys<>();
+    private final WeakKeys<Fiber, JsPropertyMap<@Nullable Object>> _fibers = new WeakKeys<>();
     private final WeakKeys<Object, JsPropertyMap<@Nullable Object>> _hosts;
 
     @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
@@ -101,16 +101,16 @@ public final class FiberDevTools {
         var record = _roots.get(root);
         if (null == record) {
             record = RuntimeValues.properties();
-            record.set("containerInfo", root.container);
+            record.set("containerInfo", root.work.container);
             _roots.set(root, record);
         }
-        record.set("memoizedInteractions", root.profilerInteractions());
-        final var current = snapshot(root.fiber, null, record);
+        record.set("memoizedInteractions", root.work.profilerInteractions());
+        final var current = snapshot(root.work.fiber, null, record);
         record.set("current", current);
         return record;
     }
 
-    private static int viewTag(Reconciler.Fiber fiber) {
+    private static int viewTag(Fiber fiber) {
         final var descriptor = RuntimeValues.properties(fiber.type);
         final var marker = descriptor.get("$$typeof");
         if (React.ForwardRef == marker) {
@@ -126,7 +126,7 @@ public final class FiberDevTools {
     }
 
     private JsPropertyMap<@Nullable Object> snapshot(
-            Reconciler.Fiber fiber, @Nullable Object parent, JsPropertyMap<@Nullable Object> root) {
+            Fiber fiber, @Nullable Object parent, JsPropertyMap<@Nullable Object> root) {
         final var old = _fibers.get(fiber);
         final var next = alternate(old);
         _fibers.set(fiber, next);
@@ -182,7 +182,7 @@ public final class FiberDevTools {
         next.set("treeBaseDuration", fiber.treeBaseDuration);
         next.set("selfBaseDuration", fiber.selfBaseDuration);
         final var owner = null == fiber.node ? null : fiber.node.owner();
-        next.set("_debugOwner", owner instanceof Reconciler.Fiber owningFiber ? _fibers.get(owningFiber) : null);
+        next.set("_debugOwner", owner instanceof Fiber owningFiber ? _fibers.get(owningFiber) : null);
         next.set("sibling", null);
         final int count = fiber.suspendedPrimaryCount();
         if (count >= 0) {
@@ -206,7 +206,7 @@ public final class FiberDevTools {
     }
 
     private void children(
-            Reconciler.Fiber fiber,
+            Fiber fiber,
             JsPropertyMap<@Nullable Object> next,
             JsPropertyMap<@Nullable Object> root,
             int start,
@@ -246,7 +246,7 @@ public final class FiberDevTools {
     }
 
     public void onCommitUnmount(ReconcilerHost.HostFiber info) {
-        final var fiber = (Reconciler.Fiber) info;
+        final var fiber = (Fiber) info;
         final var current = _fibers.get(fiber);
         if (null != current) {
             if (null != _hook) {

@@ -18,7 +18,6 @@ import react4j.React;
 import react4j.ReactElement;
 import react4j.internal.RuntimeValues;
 import react4j.reconciler.Reconciler.Completion;
-import react4j.reconciler.Reconciler.Fiber;
 import react4j.reconciler.Reconciler.Kind;
 import react4j.reconciler.Reconciler.RenderFailure;
 import react4j.reconciler.Reconciler.Scope;
@@ -75,8 +74,12 @@ final class ChildReconciler {
         if (RuntimeValues.IS_JAVASCRIPT) {
             invalidChildObjectJavaScript(value, addendum);
         } else {
+            final var text = RuntimeValues.text(value);
+            final var description = "[object Object]".equals(text)
+                    ? "object with keys {" + String.join(", ", RuntimeValues.objectKeys(value)) + "}"
+                    : text;
             throw new IllegalArgumentException(
-                    "Objects are not valid as a React child (found: " + value + ")." + addendum);
+                    "Objects are not valid as a React child (found: " + description + ")." + addendum);
         }
     }
 

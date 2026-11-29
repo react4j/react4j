@@ -37,33 +37,33 @@ public final class ReconcilerTestAccess {
     }
 
     public static boolean isMountedView(Object fiber, NativeView view) {
-        return ((Reconciler.Fiber) fiber).isMountedView(view);
+        return ((Fiber) fiber).isMountedView(view);
     }
 
     public static void initializeModuleComponent(NativeView view) {
-        ((Reconciler.Fiber) currentFiber()).initializeModuleComponent(view);
+        ((Fiber) currentFiber()).initializeModuleComponent(view);
     }
 
     public static Object rootFiber(Reconciler.Root root) {
-        return root.fiber;
+        return root.work.fiber;
     }
 
     public static Object[] children(Object fiber) {
-        final var children = ((Reconciler.Fiber) fiber).children;
+        final var children = ((Fiber) fiber).children;
         final var snapshot = new Object[children.length];
         System.arraycopy(children, 0, snapshot, 0, children.length);
         return snapshot;
     }
 
     public static @Nullable Object parent(Object fiber) {
-        return ((Reconciler.Fiber) fiber).parent;
+        return ((Fiber) fiber).parent;
     }
 
     public static @Nullable Object hostInstance(Object fiber) {
-        return ((Reconciler.Fiber) fiber).hostInstance;
+        return ((Fiber) fiber).hostInstance;
     }
 
     public static boolean isFragment(Object fiber) {
-        return Reconciler.Kind.FRAGMENT == ((Reconciler.Fiber) fiber).kind;
+        return Reconciler.Kind.FRAGMENT == ((Fiber) fiber).kind;
     }
 }

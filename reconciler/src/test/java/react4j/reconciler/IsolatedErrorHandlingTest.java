@@ -657,7 +657,7 @@ public final class IsolatedErrorHandlingTest {
         final var module = ReactElement.createViewElement(provider)
                 .input("output", (Function<Effects, ReactNode>) view -> {
                     final var owner = CurrentOwner.get();
-                    ((Reconciler.Fiber) Objects.requireNonNull(owner)).initializeModuleComponent(view);
+                    ((Fiber) Objects.requireNonNull(owner)).initializeModuleComponent(view);
                     return ReactNode.of("Hi");
                 })
                 .input("module", true);

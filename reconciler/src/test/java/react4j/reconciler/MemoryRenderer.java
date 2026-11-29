@@ -269,7 +269,7 @@ public final class MemoryRenderer {
 
         @Override
         public void onCommitUnmount(HostFiber info) {
-            final var fiber = (Reconciler.Fiber) info;
+            final var fiber = (Fiber) info;
             if (null != _devTools) {
                 _devTools.onCommitUnmount(fiber);
             }
@@ -284,7 +284,7 @@ public final class MemoryRenderer {
                 _instances.delete(instance);
             }
             _unmounted.clear();
-            cacheHostInstances(root.fiber);
+            cacheHostInstances(root.work.fiber);
         }
 
         @Override
@@ -317,7 +317,7 @@ public final class MemoryRenderer {
             }
         }
 
-        private @Nullable Object cacheHostInstances(Reconciler.Fiber fiber) {
+        private @Nullable Object cacheHostInstances(Fiber fiber) {
             var host = fiber.hostInstance;
             for (final var child : fiber.children) {
                 final var first = cacheHostInstances(child);

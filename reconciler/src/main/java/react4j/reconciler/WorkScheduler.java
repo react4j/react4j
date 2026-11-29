@@ -4,7 +4,6 @@ import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
 import org.jspecify.annotations.Nullable;
 import react4j.reconciler.Reconciler.Batch;
-import react4j.reconciler.Reconciler.Root;
 
 /** Selects work across roots and owns the execution modes shared by nested updates. */
 final class WorkScheduler {
@@ -16,12 +15,12 @@ final class WorkScheduler {
     private static boolean _synchronous;
     private static boolean _deferred;
     private static boolean _unbatched;
-    private static @Nullable Root _lastCommittedRoot;
+    private static @Nullable RootWorkLoop _lastCommittedRoot;
     private static int _nestedUpdateCount;
-    static final ArrayDeque<Root> PENDING = new ArrayDeque<>();
-    static final LinkedHashSet<Root> INTERACTIVE = new LinkedHashSet<>();
-    static final LinkedHashSet<Root> SYNCHRONOUS = new LinkedHashSet<>();
-    static final LinkedHashSet<Root> SCHEDULED = new LinkedHashSet<>();
+    static final ArrayDeque<RootWorkLoop> PENDING = new ArrayDeque<>();
+    static final LinkedHashSet<RootWorkLoop> INTERACTIVE = new LinkedHashSet<>();
+    static final LinkedHashSet<RootWorkLoop> SYNCHRONOUS = new LinkedHashSet<>();
+    static final LinkedHashSet<RootWorkLoop> SCHEDULED = new LinkedHashSet<>();
     private static final WeakKeys<ReconcilerScheduler, Double> EVENT_TIMES = new WeakKeys<>();
 
     private WorkScheduler() {}
@@ -56,7 +55,7 @@ final class WorkScheduler {
         _working = false;
     }
 
-    static void beginCommit(Root root) {
+    static void beginCommit(RootWorkLoop root) {
         if (_lastCommittedRoot == root) {
             _nestedUpdateCount++;
         } else {
@@ -163,8 +162,8 @@ final class WorkScheduler {
         return now;
     }
 
-    static @Nullable Root selectRoot(ReconcilerScheduler scheduler, double latest) {
-        Root selected = null;
+    static @Nullable RootWorkLoop selectRoot(ReconcilerScheduler scheduler, double latest) {
+        RootWorkLoop selected = null;
         for (final var root : SCHEDULED) {
             if (root.scheduler == scheduler) {
                 final var expiration = root.expiration();
@@ -200,7 +199,7 @@ final class WorkScheduler {
         }
     }
 
-    private static void flushPriority(LinkedHashSet<Root> roots) {
+    private static void flushPriority(LinkedHashSet<RootWorkLoop> roots) {
         while (!roots.isEmpty()) {
             final var root = roots.iterator().next();
             roots.remove(root);

@@ -6,20 +6,18 @@ import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import react4j.internal.OnComponentDidCatch;
-import react4j.reconciler.Reconciler.Fiber;
 import react4j.reconciler.Reconciler.RenderFailure;
-import react4j.reconciler.Reconciler.Root;
 import react4j.reconciler.Reconciler.Task;
 
 /** Owns the ordered snapshot, host mutation, and lifecycle passes for one root. */
 final class CommitPhase {
-    private final Root root;
+    private final RootWorkLoop root;
     final List<Effect> layout = new ArrayList<>();
     final List<CommitEffect> mutations = new ArrayList<>();
     final List<Effect> snapshots = new ArrayList<>();
     private final List<CommitFailure> failures = new ArrayList<>();
 
-    CommitPhase(Root root) {
+    CommitPhase(RootWorkLoop root) {
         this.root = root;
     }
 
@@ -69,11 +67,11 @@ final class CommitPhase {
                 } finally {
                     root.host.resetAfterCommit(commitState);
                 }
-                root.host.onHostTreeCommitted(root);
+                root.host.onHostTreeCommitted(root.handle);
                 root.fiber.updateDurations(0);
                 commitPass("Calling Lifecycle Methods", null == effectCount ? 0 : effectCount.lifecycle(), () -> {
                     runEffects(layout);
-                    root.host.onCommitRoot(root);
+                    root.host.onCommitRoot(root.handle);
                     if (!callbacks.isEmpty()) {
                         if (root._heldFallbacks.isEmpty()) {
                             runEffect(root.fiber, () -> callbacks.forEach(Task::run));
@@ -123,8 +121,8 @@ final class CommitPhase {
                         failure.error.addSuppressed(disposal.failure.error);
                     }
                 }
-                root.host.onHostTreeCommitted(root);
-                root.host.onCommitRoot(root);
+                root.host.onHostTreeCommitted(root.handle);
+                root.host.onCommitRoot(root.handle);
             });
         } finally {
             if (null != root.timing) {
@@ -236,8 +234,8 @@ final class CommitPhase {
             if (null != root.persistence) {
                 root.fiber.publishPersistentChildren();
             }
-            root.host.onHostTreeCommitted(root);
-            root.host.onCommitRoot(root);
+            root.host.onHostTreeCommitted(root.handle);
+            root.host.onCommitRoot(root.handle);
             throw Reconciler.unchecked(unhandled);
         }
     }
