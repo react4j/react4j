@@ -6,6 +6,7 @@ import static react4j.reconciler.IsolatedReconcilerTest.check;
 import static react4j.reconciler.IsolatedReconcilerTest.equal;
 import static react4j.reconciler.IsolatedReconcilerTest.host;
 import static react4j.reconciler.IsolatedReconcilerTest.props;
+import static react4j.reconciler.IsolatedReconcilerTest.rootShape;
 import static react4j.reconciler.IsolatedSchedulingTest.untilYield;
 
 import java.util.ArrayList;
@@ -80,6 +81,52 @@ public final class IsolatedSuspenseTest {
                     host("span", null, scenario.textNode("C")));
         }
         return array(scenario.textNode("A"), scenario.async(middle, 1000), scenario.textNode("C"));
+    }
+
+    static void rollbackPrimaryMutations() {
+        final var s = new Scenario(true, false, true);
+        final var target = s.harness.memory.createRoot(false);
+        final var portal = s.harness.memory.createPortal(host("em", null, null), target, null);
+        final var refs = new ArrayList<String>();
+        final var pending = new IsolatedWrappedViewsTest.Pending();
+        final boolean[] ready = {true};
+        final var gate = s.wrapper(() -> ready[0] ? host("i", null, null) : Reconciler.suspend(pending), null);
+        final var initial =
+                FixtureElement.withRef(host("span", "retained", portal).input("prop", "before"), (Ref)
+                        value -> refs.add(null == value ? "detach old" : "attach old"));
+        s.render(s.boundary(0, ReactNode.of("waiting"), array(initial, gate)));
+        rootShape(s.root, "span[before](),i()");
+        rootShape(target, "em()");
+        equal(List.of("attach old"), refs);
+        final var committedHost = Js.<Object[]>uncheckedCast(s.root.getChildren())[0];
+        final var committedPortalHost = Js.<Object[]>uncheckedCast(target.getChildren())[0];
+
+        refs.clear();
+        ready[0] = false;
+        final var updated =
+                FixtureElement.withRef(host("span", "retained", null).input("prop", "after"), (Ref)
+                        value -> refs.add(null == value ? "detach new" : "attach new"));
+        s.render(s.boundary(0, ReactNode.of("waiting"), array(updated, gate.dup())));
+        s.visible("waiting");
+        equal("before", props(committedHost).get("prop"));
+        equal(List.of(), refs);
+        rootShape(target, "em()");
+        check(
+                committedPortalHost == Js.<Object[]>uncheckedCast(target.getChildren())[0],
+                "Suspense preserves the committed portal host");
+
+        ready[0] = true;
+        pending.resolve("ready");
+        s.flush();
+        rootShape(s.root, "span[after](),i()");
+        check(committedHost == Js.<Object[]>uncheckedCast(s.root.getChildren())[0], "Retry reuses the primary host");
+        equal(List.of("detach old", "attach new"), refs);
+        rootShape(target, "");
+    }
+
+    @JsFunction
+    private interface Ref {
+        void set(@Nullable Object value);
     }
 
     public static void suspense(int number) {

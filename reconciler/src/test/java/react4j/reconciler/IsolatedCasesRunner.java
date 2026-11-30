@@ -104,6 +104,8 @@ public final class IsolatedCasesRunner {
             runner.accept("ReactSuspense spec" + caseNumber, () -> IsolatedSuspenseTest.suspense(caseNumber));
         }
         runner.accept(
+                "Concurrent Suspense rolls back primary mutations", IsolatedSuspenseTest::rollbackPrimaryMutations);
+        runner.accept(
                 "ReactIncrementalReflection deferred mount", () -> IsolatedReflectionTest.deferredMount(development));
         runner.accept(
                 "ReactIncrementalReflection deferred unmount",
