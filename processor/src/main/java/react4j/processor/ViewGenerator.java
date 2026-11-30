@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import javax.annotation.processing.ProcessingEnvironment;
-import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
@@ -24,12 +23,10 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
-import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.WildcardType;
 import org.realityforge.proton.GeneratorUtil;
 import org.realityforge.proton.MemberChecks;
-import org.realityforge.proton.ProcessorException;
 import org.realityforge.proton.SuppressWarningsUtil;
 
 @SuppressWarnings("Duplicates")
@@ -171,27 +168,16 @@ final class ViewGenerator {
 
         final AnnotationSpec suppression = SuppressWarningsUtil.maybeSuppressWarningsAnnotation(
                 descriptor.viewAccessesDeprecatedElements() ? "deprecation" : null,
-                descriptor.getInputs().stream()
-                                .anyMatch(input -> TypeKind.ARRAY
-                                                == input.getType().getKind()
-                                        && null != input.getEqualityComparator()
-                                        && Constants.OBJECTS_EQUALS_COMPARATOR_CLASSNAME.contentEquals(
-                                                input.getEqualityComparator().getQualifiedName()))
+                descriptor.getInputs().stream().anyMatch(InputEquality::requiresArrayEqualsSuppression)
                         ? "ArrayEquals"
                         : null);
         if (null != suppression) {
             builder.addAnnotation(suppression);
         }
         for (final var input : descriptor.getInputs()) {
-            if (input.hasCustomEqualityComparator()) {
-                builder.addField(FieldSpec.builder(
-                                ClassName.bestGuess(Constants.EQUALITY_COMPARATOR_CLASSNAME),
-                                InputEquality.field(input),
-                                Modifier.PRIVATE,
-                                Modifier.STATIC,
-                                Modifier.FINAL)
-                        .initializer("new $T()", ClassName.get(Objects.requireNonNull(input.getEqualityComparator())))
-                        .build());
+            final var field = InputEquality.comparatorField(input);
+            if (null != field) {
+                builder.addField(field);
             }
         }
         builder.addAnnotation(buildSuppressArezWarnings(descriptor));
@@ -438,7 +424,7 @@ final class ViewGenerator {
             method.addCode(block.build());
         }
 
-        final var convertMethodName = getConverter(returnType, methodElement);
+        final var convertMethodName = InputValues.converter(returnType, methodElement);
         final var resultKind = methodElement.getReturnType().getKind();
         if (!resultKind.isPrimitive() && input.getNullness() == Nullability.Nullness.NULLABLE) {
             // Need to add a Nullable if it is not present as invariant path can return nulls.
@@ -467,25 +453,6 @@ final class ViewGenerator {
                     convertMethodName);
         }
         return method;
-    }
-
-    private static String getConverter(final TypeMirror type, final Element element) {
-        return switch (type.getKind()) {
-            case BOOLEAN -> "asBoolean";
-            case BYTE -> "asByte";
-            case CHAR -> "asChar";
-            case DOUBLE -> "asDouble";
-            case FLOAT -> "asFloat";
-            case INT -> "asInt";
-            case LONG -> "asLong";
-            case SHORT -> "asShort";
-            case TYPEVAR, ARRAY -> "cast";
-            case DECLARED ->
-                "java.lang.String".equals(((DeclaredType) type).asElement().toString()) ? "asString" : "cast";
-            default ->
-                throw new ProcessorException(
-                        "Return type of @Input method is not yet " + "handled. Type: " + type.getKind(), element);
-        };
     }
 
     private static MethodSpec.Builder buildInputObservableValueRefMethod(final InputDescriptor input) {
@@ -529,7 +496,7 @@ final class ViewGenerator {
                     sb.append(", ");
                 }
                 requireComma = true;
-                final var convertMethodName = getConverter(input.getType(), input.getElement());
+                final var convertMethodName = InputValues.converter(input.getType(), input.getElement());
                 final var resultKind = input.getType().getKind();
                 if (!resultKind.isPrimitive() && !input.isNonNull()) {
                     sb.append("$T.uncheckedCast( inputs.getAsAny( Inputs.$N ) )");
@@ -980,7 +947,7 @@ final class ViewGenerator {
                 if (input.hasValidateMethod()) {
                     final var block = CodeBlock.builder();
                     block.beginControlFlow("if ( null != $N )", rawName);
-                    final var converter = getConverter(input.getType(), input.getElement());
+                    final var converter = InputValues.converter(input.getType(), input.getElement());
                     block.addStatement(
                             "final $L $N = $T.$N( $N )",
                             InputValues.convertedLocalType(input, converter),
@@ -1169,7 +1136,7 @@ final class ViewGenerator {
                     params.add(DISPOSABLE_CLASSNAME);
                     params.add(Objects.class);
                     params.add(input.getConstantName());
-                    params.add(getConverter(input.getType(), input.getElement()));
+                    params.add(InputValues.converter(input.getType(), input.getElement()));
                 }
             }
 
@@ -1186,38 +1153,11 @@ final class ViewGenerator {
                         .map(InputDescriptor::getName)
                         .toList();
                 for (final var input : descriptor.getConstructorInputs()) {
-                    final var localName = input.getName();
-                    final var convertMethodName = getConverter(input.getType(), input.getElement());
-                    if (!input.getType().getKind().isPrimitive()
-                            && input.getNullness() == Nullability.Nullness.NULLABLE) {
-                        final var extraction = CodeBlock.builder();
-                        extraction.addStatement("$T $N", input.getTypeName().withoutAnnotations(), localName);
-                        extraction.beginControlFlow("if ( $T.shouldCheckInvariants() )", REACT_CLASSNAME);
-                        var rawName = "raw$" + localName;
-                        while (constructorInputNames.contains(rawName)) {
-                            rawName += "$";
-                        }
-                        extraction.addStatement(
-                                "final var $N = inputs.getAsAny( Inputs.$N )", rawName, input.getConstantName());
-                        extraction.addStatement(
-                                "$N = null != $N ? $N.$N() : null", localName, rawName, rawName, convertMethodName);
-                        extraction.nextControlFlow("else");
-                        extraction.addStatement(
-                                "$N = $T.uncheckedCast( inputs.getAsAny( Inputs.$N ) )",
-                                localName,
-                                JS_CLASSNAME,
-                                input.getConstantName());
-                        extraction.endControlFlow();
-                        method.addCode(extraction.build());
-                    } else {
-                        method.addStatement(
-                                "final $L $N = $T.requireNonNull( inputs.getAsAny( Inputs.$N ) ).$N()",
-                                InputValues.convertedLocalType(input, convertMethodName),
-                                localName,
-                                Objects.class,
-                                input.getConstantName(),
-                                convertMethodName);
-                    }
+                    method.addCode(InputValues.constructorLocal(
+                            input,
+                            input.getName(),
+                            constructorInputNames,
+                            CodeBlock.of("inputs.getAsAny( Inputs.$N )", input.getConstantName())));
                 }
                 if (prefix.isEmpty()) {
                     final var statement = new StringBuilder("$N = new $T" + infix + "( this");

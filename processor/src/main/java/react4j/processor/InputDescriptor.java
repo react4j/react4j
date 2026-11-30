@@ -33,13 +33,6 @@ final class InputDescriptor {
         _equalityComparator = comparator;
     }
 
-    boolean hasCustomEqualityComparator() {
-        return null != _equalityComparator
-                && !Constants.OBJECTS_EQUALS_COMPARATOR_CLASSNAME.contentEquals(_equalityComparator.getQualifiedName())
-                && !Constants.OBJECTS_DEEP_EQUALS_COMPARATOR_CLASSNAME.contentEquals(
-                        _equalityComparator.getQualifiedName());
-    }
-
     @Nullable
     KeyProvider getKeyGenerator() {
         return _keyGenerator;
