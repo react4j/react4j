@@ -1,8 +1,30 @@
-"""Declared unoptimized J2CL module inputs for runtime coverage."""
+"""Declared runtime coverage inputs and unoptimized J2CL module outputs."""
 
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 
-visibility(["//tools/verification", "//tools/verification/src/test/java/react4j/verification"])
+visibility([
+    "//tools/verification",
+    "//tools/verification/src/main/java/react4j/verification",
+    "//tools/verification/src/test/java/react4j/verification",
+])
+
+_RUNTIME_COVERAGE_INPUTS = {
+    "coverage.runtime.bundle": "//tools/verification/src/test/js/react4j/verification:runtime.js",
+    "coverage.runtime.core.jar": "//tools/verification:core_browser_bytecode",
+    "coverage.runtime.core.modules": "//tools/verification:core_modules",
+    "coverage.runtime.core.sources": "//tools/release:core_sources",
+    "coverage.runtime.dom.jar": "//tools/verification:dom_browser_bytecode",
+    "coverage.runtime.dom.modules": "//tools/verification:dom_modules",
+    "coverage.runtime.dom.sources": "//tools/release:dom_sources",
+    "coverage.runtime.sources": "//tools/verification:runtime_sources",
+    "react4j.browser.metadata": "//tools/webtesting:chromium.json",
+}
+
+RUNTIME_COVERAGE_DATA = _RUNTIME_COVERAGE_INPUTS.values()
+RUNTIME_COVERAGE_JVM_FLAGS = [
+    "-D%s=$(rootpath %s)" % (property, label)
+    for property, label in _RUNTIME_COVERAGE_INPUTS.items()
+]
 
 def _j2cl_modules_impl(ctx):
     trees = [file for file in ctx.files.library if file.is_directory]

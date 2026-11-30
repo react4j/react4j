@@ -493,27 +493,35 @@ final class RuntimeCoverage implements CoverageInstrumenter.Locations {
                 dom);
     }
 
+    private static Path runfile(Runfiles runfiles, String property) {
+        String path = Objects.requireNonNull(System.getProperty(property), property);
+        return Path.of(Objects.requireNonNull(
+                runfiles.rlocation("_main/" + Path.of(path).normalize()), path));
+    }
+
     public static void main(String[] args) throws Exception {
-        if (10 != args.length) {
-            throw new IllegalArgumentException(
-                    "Expected bundle, browser metadata, two source archives, two module sets, source"
-                            + " inventory, two class archives, output LCOV");
+        if (1 != args.length) {
+            throw new IllegalArgumentException("Expected one output LCOV path");
         }
         var runfiles = Runfiles.preload().withSourceRepository(AutoBazelRepository_RuntimeCoverage.NAME);
-        var paths = new ArrayList<Path>();
-        for (int i = 0; i < 9; i++) {
-            paths.add(Path.of(Objects.requireNonNull(
-                    runfiles.rlocation("_main/" + Path.of(args[i]).normalize()))));
-        }
-        var destination = Path.of(args[9]);
+        var destination = Path.of(args[0]);
         Files.deleteIfExists(destination);
-        String bundle = Files.readString(paths.get(0));
-        var declared = Set.copyOf(Files.readAllLines(paths.get(6)));
+        Path browserMetadata = runfile(runfiles, "react4j.browser.metadata");
+        String bundle = Files.readString(runfile(runfiles, "coverage.runtime.bundle"));
+        var declared = Set.copyOf(Files.readAllLines(runfile(runfiles, "coverage.runtime.sources")));
         var collector = new RuntimeCoverage(
                 bundle,
-                JavaInventory.read(publishedArchives(paths.get(7), paths.get(8)), declared),
-                publishedArchives(paths.get(2), paths.get(3)),
-                paths.subList(4, 6),
+                JavaInventory.read(
+                        publishedArchives(
+                                runfile(runfiles, "coverage.runtime.core.jar"),
+                                runfile(runfiles, "coverage.runtime.dom.jar")),
+                        declared),
+                publishedArchives(
+                        runfile(runfiles, "coverage.runtime.core.sources"),
+                        runfile(runfiles, "coverage.runtime.dom.sources")),
+                List.of(
+                        runfile(runfiles, "coverage.runtime.core.modules"),
+                        runfile(runfiles, "coverage.runtime.dom.modules")),
                 declared);
         var instrumentation = CoverageInstrumenter.instrument(bundle, collector);
         var runs = new ArrayList<JsonObject>();
@@ -549,7 +557,7 @@ final class RuntimeCoverage implements CoverageInstrumenter.Locations {
                                 + "\nPromise.resolve().then(()=>window['" + suite
                                 + "']()).then(()=>window.coverageDone=true,e=>window.coverageError=String(e));");
                 var result = BrowserCoverage.run(
-                        paths.get(1),
+                        browserMetadata,
                         assets,
                         "window.coverageError||window.coverageDone",
                         "({error:window.coverageError,counters:window['" + instrumentation.variable() + "']})");
