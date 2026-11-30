@@ -1424,6 +1424,8 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             }
             _captured = true;
             output = null;
+            // Preserve deletions for children already removed from the tree.
+            // Dispose the remaining children before their queued mutations can run.
             queueDeletions(children, mutations);
             children = NO_CHILDREN;
             final Task report = () -> reportCapture(failure, catcher);
@@ -1733,6 +1735,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             final var nextDeadline = suspended ? deadline : Math.max(deadline, fallbackDeadline(failure));
             rollback(undo, checkpoint);
             root._fallbackDeadline = nextDeadline;
+            // Discard speculative primary effects because rollback can leave their Fibers mounted.
             root.effects
                     .snapshots
                     .subList(snapshots, root.effects.snapshots.size())

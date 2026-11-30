@@ -3,6 +3,10 @@ package react4j.reconciler;
 import org.jspecify.annotations.Nullable;
 import react4j.ReactElement;
 
+/**
+ * Platform operations for the shared reconciler. Rendering can yield or restart. A host can
+ * initialize detached instances during render, but changes to the visible tree belong in commit.
+ */
 public interface ReconcilerHost {
     interface HostFiber {
         /** React element type, or container for a root or portal. */
@@ -25,6 +29,7 @@ public interface ReconcilerHost {
         String hostOwnerName(ReactElement element);
     }
 
+    /** Builds new host snapshots while keeping previously published trees readable. */
     interface Persistence {
         boolean childrenMatch(Object parent, Object[] children);
 
@@ -39,6 +44,7 @@ public interface ReconcilerHost {
         return null;
     }
 
+    /** A render-time decision about child traversal and the host work needed at commit. */
     interface HostPlan {
         boolean reconcileChildren();
 
@@ -57,6 +63,7 @@ public interface ReconcilerHost {
 
     Object createElement(HostFiber fiber, Object container, ReactElement element, HostPlan plan);
 
+    /** Called after the reconciler assembles the new instance's children. The returned state belongs to the host. */
     @Nullable
     Object initializeElement(Object instance, ReactElement element, HostPlan plan);
 
@@ -161,6 +168,11 @@ public interface ReconcilerHost {
         return false;
     }
 
+    /**
+     * Captures host state before snapshots and mutations. Once this returns, the reconciler calls
+     * {@link #resetAfterCommit} in a finally block before running layout effects. The DOM host uses
+     * the pair to preserve focus and pause event delivery while it mutates the tree.
+     */
     default @Nullable Object prepareCommit(Object container) {
         return null;
     }

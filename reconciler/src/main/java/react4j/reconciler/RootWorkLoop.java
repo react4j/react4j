@@ -50,6 +50,7 @@ final class RootWorkLoop {
     private boolean _initialized;
     private int _scheduled;
     double _activeExpiration = Double.POSITIVE_INFINITY;
+    // Membership in the legacy FIFO is independent of concurrent slice and priority scheduling.
     boolean _queued;
     private boolean _preparedCommit;
     private boolean _interrupted;
@@ -220,6 +221,7 @@ final class RootWorkLoop {
         final var expiration = (Math.floor((WorkScheduler.eventTime(scheduler) + window) / bucket) + 1) * bucket;
         for (final var root : WorkScheduler.SCHEDULED) {
             if (root.scheduler == scheduler && root._activeExpiration == expiration && 0 == root._fallbackTimer) {
+                // Keep this update out of the batch already rendering at that deadline.
                 return expiration + 10;
             }
         }
