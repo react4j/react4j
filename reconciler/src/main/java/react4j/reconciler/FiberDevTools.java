@@ -245,7 +245,7 @@ public final class FiberDevTools {
         return record;
     }
 
-    public void onCommitUnmount(ReconcilerHost.HostFiber info) {
+    public void onCommitUnmount(ReconcilerHost.HostFiber<?, ?, ?> info) {
         final var fiber = (Fiber) info;
         final var current = _fibers.get(fiber);
         if (null != current) {

@@ -8,12 +8,16 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
 import react4j.ReactElement;
 import react4j.dom.DomHost.Element;
+import react4j.dom.DomHost.HostElement;
+import react4j.dom.DomHost.HostNode;
 import react4j.dom.DomHost.Node;
 import react4j.reconciler.FiberDevTools;
 import react4j.reconciler.Reconciler;
 import react4j.reconciler.ReconcilerHost;
 
-final class DomReconcilerHost implements ReconcilerHost {
+final class DomReconcilerHost
+        implements ReconcilerHost<
+                HostNode, HostElement, DomEvents.State, String, DomReconcilerHost.DomPlan, DomHost.Focus> {
     private static final FiberDevTools DEV_TOOLS = FiberDevTools.connect("react4j-dom");
 
     static final DomReconcilerHost INSTANCE = new DomReconcilerHost();
@@ -32,8 +36,11 @@ final class DomReconcilerHost implements ReconcilerHost {
     }
 
     @Override
-    public HostPlan planHost(
-            HostFiber fiber, ReactElement element, @Nullable ReactElement previousElement, boolean mounting) {
+    public DomPlan planHost(
+            HostFiber<HostNode, HostElement, String> fiber,
+            ReactElement element,
+            @Nullable ReactElement previousElement,
+            boolean mounting) {
         final var inputs = element.inputs();
         final var tag = Js.asString(fiber.type());
         final var content = inputs.get("children");
@@ -46,12 +53,9 @@ final class DomReconcilerHost implements ReconcilerHost {
             if (mounting || null != text) {
                 DomNesting.checkHost(fiber, tag, mounting, text, fiber::hostStack);
             }
+            final var host = mounting ? null : fiber.hostElement();
             DomHost.warnProperties(
-                    tag,
-                    inputs,
-                    mounting ? null : Js.uncheckedCast(fiber.hostInstance()),
-                    fiber.hostOwnerName(element),
-                    fiber::hostStack);
+                    tag, inputs, null == host ? null : host.element(), fiber.hostOwnerName(element), fiber::hostStack);
         }
         final var hasHtml = DomHost.validateAndHasHtml(tag, inputs, content, DEVELOPMENT ? fiber::hostStack : null);
         final var namespace = mounting ? DomHost.elementNamespace(parentNamespace(fiber), tag) : null;
@@ -82,7 +86,7 @@ final class DomReconcilerHost implements ReconcilerHost {
                 reconcile, reset, childContext, namespace, text, properties ? inputs : null, restoreControl, autofocus);
     }
 
-    private record DomPlan(
+    record DomPlan(
             boolean reconcileChildren,
             boolean resetContent,
             @Nullable String childContext,
@@ -91,28 +95,28 @@ final class DomReconcilerHost implements ReconcilerHost {
             @Nullable JsPropertyMap<@Nullable Object> inputs,
             boolean restoreControl,
             boolean needsMountEffect)
-            implements HostPlan {
+            implements HostPlan<String> {
         @Override
-        public @Nullable Object update() {
-            return null != inputs || restoreControl ? this : null;
+        public boolean hasUpdate() {
+            return null != inputs || restoreControl;
         }
     }
 
-    private String parentNamespace(HostFiber fiber) {
+    private String parentNamespace(HostFiber<HostNode, HostElement, String> fiber) {
         final var parent = Objects.requireNonNull(fiber.parentHost());
         if (parent.isHostElement()) {
-            return Js.asString(Objects.requireNonNull(parent.childHostContext()));
+            return Objects.requireNonNull(parent.childHostContext());
         }
-        return DomHost.rootNamespace(Js.uncheckedCast(mountParent(parent.type())));
+        return DomHost.rootNamespace(mountParent(parent.hostContainer()));
     }
 
     @Override
-    public Object createElement(HostFiber fiber, Object container, ReactElement element, HostPlan plan) {
-        final var initial = Js.<DomPlan>uncheckedCast(plan);
+    public Element createElement(
+            HostFiber<HostNode, HostElement, String> fiber, HostNode container, ReactElement element, DomPlan plan) {
         final var tag = Js.asString(fiber.type());
         final var inputs = element.inputs();
-        final var namespace = Js.<String>uncheckedCast(initial.namespace());
-        final var host = DomHost.createElement(Js.uncheckedCast(container), namespace, tag, inputs);
+        final var namespace = Objects.requireNonNull(plan.namespace());
+        final var host = DomHost.createElement(container.node(), namespace, tag, inputs);
         if (DEVELOPMENT) {
             DomHost.warnTag(host, namespace, tag, inputs, fiber::hostStack);
             DomHost.warnShadyDom(host, tag, inputs, fiber.hostOwnerName(element), fiber::hostStack);
@@ -121,125 +125,113 @@ final class DomReconcilerHost implements ReconcilerHost {
     }
 
     @Override
-    public Object initializeElement(Object instance, ReactElement element, HostPlan plan) {
-        final var initial = Js.<DomPlan>uncheckedCast(plan);
-        final var host = Js.<Element>uncheckedCast(instance);
-        return DomHost.prepareInitial(host, Js.asString(element.type()), element.inputs(), initial.text());
+    public DomEvents.State initializeElement(HostElement instance, ReactElement element, DomPlan plan) {
+        return DomHost.prepareInitial(instance.element(), Js.asString(element.type()), element.inputs(), plan.text());
     }
 
     @Override
-    public void updateElement(Object instance, @Nullable Object state, Object update) {
-        final var host = Js.<Element>uncheckedCast(instance);
-        final var hostState = Js.<DomEvents.State>uncheckedCast(Objects.requireNonNull(state));
-        final var change = Js.<DomPlan>uncheckedCast(update);
-        if (null != change.inputs()) {
-            DomHost.update(host, hostState, change.inputs(), change.text());
+    public void updateElement(HostElement instance, DomEvents.State state, DomPlan plan) {
+        if (null != plan.inputs()) {
+            DomHost.update(instance.element(), state, plan.inputs(), plan.text());
         }
-        if (change.restoreControl()) {
-            DomHost.restoreControlled(host, hostState);
+        if (plan.restoreControl()) {
+            DomHost.restoreControlled(instance.element(), state);
         }
     }
 
     @Override
-    public Object createText(HostFiber fiber, Object container, String text) {
+    public Node createText(HostFiber<HostNode, HostElement, String> fiber, HostNode container, String text) {
         if (DEVELOPMENT) {
             DomNesting.checkText(fiber, text, fiber::hostStack);
         }
-        return DomHost.createText(Js.uncheckedCast(container), text);
+        return DomHost.createText(container.node(), text);
     }
 
     @Override
-    public boolean textMatches(Object instance, String text) {
-        return text.equals(Js.<Node>uncheckedCast(instance).nodeValue);
+    public boolean textMatches(HostNode instance, String text) {
+        return text.equals(instance.node().nodeValue);
     }
 
     @Override
-    public void setText(Object instance, String text) {
-        Js.<Node>uncheckedCast(instance).nodeValue = text;
+    public void setText(HostNode instance, String text) {
+        instance.node().nodeValue = text;
     }
 
     @Override
-    public void insert(Object parent, Object instance, @Nullable Object anchor) {
-        final var container = Js.<Node>uncheckedCast(parent);
-        final var node = Js.<Node>uncheckedCast(instance);
+    public void insert(HostNode parent, HostNode instance, @Nullable HostNode anchor) {
         if (null == anchor) {
-            container.appendChild(node);
+            parent.node().appendChild(instance.node());
         } else {
-            container.insertBefore(node, Js.uncheckedCast(anchor));
+            parent.node().insertBefore(instance.node(), anchor.node());
         }
     }
 
     @Override
-    public void remove(Object parent, Object instance) {
-        Js.<Node>uncheckedCast(parent).removeChild(Js.uncheckedCast(instance));
+    public void remove(HostNode parent, HostNode instance) {
+        parent.node().removeChild(instance.node());
     }
 
     @Override
-    public void resetContent(Object instance) {
-        Js.<Node>uncheckedCast(instance).textContent = "";
+    public void resetContent(HostElement instance) {
+        instance.element().textContent = "";
     }
 
     @Override
-    public void setHidden(Object instance, ReactElement element, boolean hidden) {
-        final var host = Js.<Element>uncheckedCast(instance);
+    public void setHidden(HostElement instance, ReactElement element, boolean hidden) {
         if (hidden) {
-            host.style.setProperty("display", "none");
+            instance.element().style.setProperty("display", "none");
         } else {
             final var style = element.inputs().get("style");
             final var display = null == style
                     ? null
                     : Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(style).get("display");
-            host.style.setProperty("display", null == display ? "" : stringValue(display));
+            instance.element().style.setProperty("display", null == display ? "" : stringValue(display));
         }
     }
 
     @Override
-    public Object mountParent(Object container) {
-        final var node = Js.<Node>uncheckedCast(container);
+    public Node mountParent(HostNode container) {
+        final var node = container.node();
         return 8 == node.nodeType ? DomHost.requireNode(node.parentNode) : node;
     }
 
     @Override
-    public @Nullable Object containerAnchor(Object container) {
-        return 8 == Js.<Node>uncheckedCast(container).nodeType ? container : null;
+    public @Nullable HostNode containerAnchor(HostNode container) {
+        return 8 == container.node().nodeType ? container : null;
     }
 
     @Override
-    public Object createPortalState(Object container) {
+    public Object createPortalState(HostNode container) {
         return JsPropertyMap.of("containerInfo", container, "pendingChildren", null, "implementation", null);
     }
 
     @Override
-    public void onPortalPlacement(Object boundary, Object parent) {
-        if (!Renderer.isRoot(boundary)) {
-            DomHost.trapPortalClick(Js.uncheckedCast(parent));
+    public void onPortalPlacement(HostNode boundary, HostNode parent) {
+        if (!Renderer.isRoot(boundary.node())) {
+            DomHost.trapPortalClick(parent.node());
         }
     }
 
     @Override
     public void attachElement(
-            @Nullable Object state, Object container, Object rootContainer, @Nullable Object parentState) {
-        DomEvents.attach(
-                Js.uncheckedCast(Objects.requireNonNull(state)),
-                Js.uncheckedCast(container),
-                Js.uncheckedCast(rootContainer),
-                Js.uncheckedCast(parentState));
+            DomEvents.State state, HostNode container, HostNode rootContainer, DomEvents.@Nullable State parentState) {
+        DomEvents.attach(state, container.node(), rootContainer.node(), parentState);
     }
 
     @Override
-    public void clearElement(Object instance) {
-        DomHost.clear(Js.uncheckedCast(instance));
+    public void clearElement(HostElement instance) {
+        DomHost.clear(instance.element());
     }
 
     @Override
-    public void commitMount(Object instance) {
-        Js.<Element>uncheckedCast(instance).focus(null);
+    public void commitMount(HostElement instance) {
+        instance.element().focus(null);
     }
 
     @Override
-    public void initializeRoot(Object container, boolean concurrent) {
+    public void initializeRoot(HostNode container, boolean concurrent) {
         if (!concurrent) {
-            final var node = Js.<Node>uncheckedCast(container);
+            final var node = container.node();
             for (var child = node.firstChild; null != child; child = node.firstChild) {
                 node.removeChild(child);
             }
@@ -252,17 +244,17 @@ final class DomReconcilerHost implements ReconcilerHost {
     }
 
     @Override
-    public @Nullable Object prepareCommit(Object container) {
-        final var focus = DomHost.Focus.read(Js.<Node>uncheckedCast(container).document());
+    public DomHost.@Nullable Focus prepareCommit(HostNode container) {
+        final var focus = DomHost.Focus.read(container.node().document());
         DomEvents.pause();
         return focus;
     }
 
     @Override
-    public void resetAfterCommit(@Nullable Object state) {
+    public void resetAfterCommit(DomHost.@Nullable Focus state) {
         try {
             if (null != state) {
-                Js.<DomHost.Focus>uncheckedCast(state).restore();
+                state.restore();
             }
         } finally {
             DomEvents.resume();
@@ -277,7 +269,7 @@ final class DomReconcilerHost implements ReconcilerHost {
     }
 
     @Override
-    public void onCommitUnmount(HostFiber fiber) {
+    public void onCommitUnmount(HostFiber<?, ?, ?> fiber) {
         DEV_TOOLS.onCommitUnmount(fiber);
     }
 

@@ -623,7 +623,7 @@ final class DomHost {
     static void warnProperties(
             final String tag,
             final JsPropertyMap<@Nullable Object> inputs,
-            @Nullable final Node host,
+            @Nullable final Element host,
             final String owner,
             final Supplier<String> stack) {
         if (!isCustom(tag, inputs)) {
@@ -636,7 +636,7 @@ final class DomHost {
             }
         }
         final var style = inputs.get("style");
-        final var state = null == host ? null : DomEvents.state(Js.uncheckedCast(host));
+        final var state = null == host ? null : DomEvents.state(host);
         if (null == state || !Js.isTripleEqual(state.inputs.get("style"), style)) {
             StyleWarnings.warn(style, stack);
             if (null != style && "object".equals(Js.typeof(style))) {
@@ -1726,9 +1726,27 @@ final class DomHost {
         native boolean test(String value);
     }
 
+    // DOM objects from another window fail instanceof against this window's constructors.
+    // The host boundary uses structural types to keep J2CL bridge casts realm-independent.
+    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "?")
+    interface HostNode {
+        @JsOverlay
+        default Node node() {
+            return Js.uncheckedCast(this);
+        }
+    }
+
+    @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "?")
+    interface HostElement extends HostNode {
+        @JsOverlay
+        default Element element() {
+            return Js.uncheckedCast(this);
+        }
+    }
+
     @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Node")
     @SuppressWarnings("NullAway.Init")
-    static class Node {
+    static class Node implements HostNode {
         @Nullable
         Node parentNode;
 
@@ -1774,7 +1792,7 @@ final class DomHost {
 
     @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Element")
     @SuppressWarnings("NullAway.Init")
-    static class Element extends Node {
+    static class Element extends Node implements HostElement {
         String localName;
         String tagName;
 

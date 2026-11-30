@@ -33,7 +33,7 @@ import react4j.reconciler.CommitPhase.Placement;
 import react4j.reconciler.CommitPhase.TextUpdate;
 
 /** Mounted component state, render work, and its connection to the host tree. */
-final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFiber {
+final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFiber<Object, Object, Object> {
     final RootWorkLoop root;
     final @Nullable Fiber parent;
     final Kind kind;
@@ -852,7 +852,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
 
     private void finishHost(
             ReactElement element,
-            ReconcilerHost.@Nullable HostPlan plan,
+            ReconcilerHost.@Nullable HostPlan<Object> plan,
             boolean mounting,
             double duration,
             @Nullable Scope scope,
@@ -873,7 +873,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             duration += profileTime() - started;
         }
         final var persistence = root.persistence;
-        final var update = null == plan ? null : plan.update();
+        final var update = null != plan && plan.hasUpdate() ? plan : null;
         if (!mounting && null != persistence) {
             refreshPersistentInstance(persistence, element, null != update);
         }
@@ -896,7 +896,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         finishUpdate(null, scope, complete);
     }
 
-    private void mountHost(ReactElement element, ReconcilerHost.HostPlan plan) {
+    private void mountHost(ReactElement element, ReconcilerHost.HostPlan<Object> plan) {
         final var host = root.host;
         final var container = host.mountParent(_hostContainer);
         final var instance = host.createElement(this, container, element, plan);
@@ -917,7 +917,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
     }
 
     @Override
-    public ReconcilerHost.@Nullable HostFiber parentHost() {
+    public ReconcilerHost.@Nullable HostFiber<Object, Object, Object> parentHost() {
         for (var current = parent; null != current; current = current.parent) {
             if (Kind.HOST == current.kind || Kind.ROOT == current.kind || Kind.PORTAL == current.kind) {
                 return current;
@@ -927,13 +927,18 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
     }
 
     @Override
+    public Object hostContainer() {
+        return _hostContainer;
+    }
+
+    @Override
     public boolean isHostElement() {
         return Kind.HOST == kind;
     }
 
     @Override
-    public @Nullable Object hostInstance() {
-        return hostInstance;
+    public @Nullable Object hostElement() {
+        return Kind.HOST == kind ? hostInstance : null;
     }
 
     @Override
@@ -2255,10 +2260,10 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         }
     }
 
-    private Object[] persistentChildren() {
+    private List<Object> persistentChildren() {
         final var instances = new ArrayList<Object>();
         appendPersistentChildren(instances, false);
-        return instances.toArray();
+        return instances;
     }
 
     private void appendPersistentChildren(List<Object> instances, boolean hidden) {
@@ -2294,7 +2299,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
     }
 
     private void refreshPersistentInstance(
-            ReconcilerHost.Persistence persistence, ReactElement element, boolean propsChanged) {
+            ReconcilerHost.Persistence<Object, Object> persistence, ReactElement element, boolean propsChanged) {
         final var previous = Objects.requireNonNull(hostInstance);
         final var nextChildren = persistentChildren();
         final var keepChildren = persistence.childrenMatch(previous, nextChildren);

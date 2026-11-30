@@ -27,8 +27,8 @@ final class Renderer {
         return node;
     }
 
-    static boolean isRoot(Object container) {
-        return null != ROOTS.get(Js.uncheckedCast(container));
+    static boolean isRoot(Node container) {
+        return null != ROOTS.get(container);
     }
 
     static Reconciler.Root createRoot(Node container) {

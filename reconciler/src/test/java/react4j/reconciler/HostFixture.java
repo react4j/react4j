@@ -61,7 +61,9 @@ public final class HostFixture {
         double now();
     }
 
-    private static final class Container {
+    private sealed interface Target permits Container, Instance {}
+
+    private static final class Container implements Target {
         private final FixtureHost host;
         private final Reconciler.Root root;
 
@@ -93,7 +95,7 @@ public final class HostFixture {
         }
     }
 
-    private static final class Instance {
+    private static final class Instance implements Target {
         // The reconciler needs a stable, non-null handle even when the callback returns null.
         private final @Nullable Object value;
         private boolean initialized;
@@ -103,7 +105,28 @@ public final class HostFixture {
         }
     }
 
-    private static final class FixtureHost implements ReconcilerHost {
+    private record FixturePlan(
+            boolean reconcileChildren,
+            @Nullable Object childContext,
+            @Nullable Object parentContext) implements ReconcilerHost.HostPlan<Object> {
+        @Override
+        public boolean resetContent() {
+            return false;
+        }
+
+        @Override
+        public boolean hasUpdate() {
+            return false;
+        }
+
+        @Override
+        public boolean needsMountEffect() {
+            return false;
+        }
+    }
+
+    private static final class FixtureHost
+            implements ReconcilerHost<Target, Instance, @Nullable Void, Object, FixturePlan, @Nullable Void> {
         private final Callbacks _callbacks;
         private final @Nullable Object _container;
         private @Nullable Object _rootContext;
@@ -117,7 +140,7 @@ public final class HostFixture {
             _rootContext = _callbacks.getRootHostContext(_container);
         }
 
-        private @Nullable Object parentContext(HostFiber fiber) {
+        private @Nullable Object parentContext(HostFiber<Target, Instance, Object> fiber) {
             for (var parent = fiber.parentHost(); null != parent; parent = parent.parentHost()) {
                 if (parent.isHostElement()) {
                     return parent.childHostContext();
@@ -127,8 +150,11 @@ public final class HostFixture {
         }
 
         @Override
-        public HostPlan planHost(
-                HostFiber fiber, ReactElement element, @Nullable ReactElement previous, boolean mounting) {
+        public FixturePlan planHost(
+                HostFiber<Target, Instance, Object> fiber,
+                ReactElement element,
+                @Nullable ReactElement previous,
+                boolean mounting) {
             if (!mounting) {
                 throw unsupported();
             }
@@ -136,51 +162,51 @@ public final class HostFixture {
             final var context = parentContext(fiber);
             final var childContext = _callbacks.getChildHostContext(context, type, _container);
             final var directText = _callbacks.shouldSetTextContent(type, element.inputs());
-            return new TestHostPlan(!directText, false, childContext, context, null, false);
+            return new FixturePlan(!directText, childContext, context);
         }
 
         @Override
-        public Object createElement(HostFiber fiber, Object container, ReactElement element, HostPlan plan) {
-            final var context = ((TestHostPlan) plan).initialValue();
+        public Instance createElement(
+                HostFiber<Target, Instance, Object> fiber, Target container, ReactElement element, FixturePlan plan) {
+            final var context = plan.parentContext();
             final var value = _callbacks.createInstance(element.type(), element.inputs(), _container, context, fiber);
             return new Instance(value);
         }
 
         @Override
-        public @Nullable Object initializeElement(Object instance, ReactElement element, HostPlan plan) {
-            final var host = (Instance) instance;
+        public @Nullable Void initializeElement(Instance instance, ReactElement element, FixturePlan plan) {
             final var mount = _callbacks.finalizeInitialChildren(
-                    host.value, element.type(), element.inputs(), _container, ((TestHostPlan) plan).initialValue());
+                    instance.value, element.type(), element.inputs(), _container, plan.parentContext());
             if (Boolean.TRUE.equals(mount)) {
                 throw unsupported();
             }
-            host.initialized = true;
+            instance.initialized = true;
             return null;
         }
 
         @Override
-        public void updateElement(Object instance, @Nullable Object state, Object update) {
+        public void updateElement(Instance instance, @Nullable Void state, FixturePlan plan) {
             throw unsupported();
         }
 
         @Override
-        public Object createText(HostFiber fiber, Object container, String text) {
+        public Instance createText(HostFiber<Target, Instance, Object> fiber, Target container, String text) {
             final var context = parentContext(fiber);
             return new Instance(_callbacks.createTextInstance(text, _container, context, fiber));
         }
 
         @Override
-        public boolean textMatches(Object instance, String text) {
+        public boolean textMatches(Target instance, String text) {
             return false;
         }
 
         @Override
-        public void setText(Object instance, String text) {
+        public void setText(Target instance, String text) {
             throw unsupported();
         }
 
         @Override
-        public void insert(Object parent, Object instance, @Nullable Object anchor) {
+        public void insert(Target parent, Target instance, @Nullable Target anchor) {
             if (null != anchor) {
                 throw unsupported();
             }
@@ -197,29 +223,29 @@ public final class HostFixture {
         }
 
         @Override
-        public void remove(Object parent, Object instance) {
+        public void remove(Target parent, Target instance) {
             throw unsupported();
         }
 
         @Override
-        public void resetContent(Object instance) {
+        public void resetContent(Instance instance) {
             throw unsupported();
         }
 
         @Override
-        public void setHidden(Object instance, ReactElement element, boolean hidden) {
+        public void setHidden(Instance instance, ReactElement element, boolean hidden) {
             throw unsupported();
         }
 
         @Override
-        public @Nullable Object prepareCommit(Object container) {
+        public @Nullable Void prepareCommit(Target container) {
             _callbacks.prepareForCommit(_container);
-            return _container;
+            return null;
         }
 
         @Override
-        public void resetAfterCommit(@Nullable Object state) {
-            _callbacks.resetAfterCommit(state);
+        public void resetAfterCommit(@Nullable Void state) {
+            _callbacks.resetAfterCommit(_container);
         }
     }
 

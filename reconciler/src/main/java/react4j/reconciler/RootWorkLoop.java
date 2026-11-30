@@ -17,7 +17,7 @@ import react4j.reconciler.CommitPhase.Effect;
 final class RootWorkLoop {
     final Reconciler.Root handle;
     final Object container;
-    final ReconcilerHost host;
+    final ReconcilerHost<Object, Object, @Nullable Object, Object, ReconcilerHost.HostPlan<Object>, Object> host;
     final ReconcilerScheduler scheduler;
     final Fiber fiber;
     final boolean concurrent;
@@ -91,15 +91,15 @@ final class RootWorkLoop {
     @Nullable
     ReactNode node;
 
-    RootWorkLoop(
+    <N> RootWorkLoop(
             Reconciler.Root handle,
-            Object container,
+            N container,
             boolean concurrent,
-            ReconcilerHost host,
+            ReconcilerHost<N, ?, ?, ?, ?, ?> host,
             ReconcilerScheduler scheduler) {
         this.handle = handle;
-        this.host = host;
-        persistence = host.persistence();
+        this.host = eraseHost(host);
+        persistence = this.host.persistence();
         var reporter = host.timingReporter();
         if (null == reporter && RuntimeValues.IS_JAVASCRIPT && host.userTimingEnabled()) {
             final var performance = userTimingReporter();
@@ -114,8 +114,16 @@ final class RootWorkLoop {
         fiber = new Fiber(this, null, Kind.ROOT, container, null);
     }
 
-    final ReconcilerHost.@Nullable Persistence persistence;
+    final ReconcilerHost.@Nullable Persistence<Object, Object> persistence;
     final @Nullable UserTiming timing;
+
+    // The work loop stores host values alongside JS-facing values in the tagged fiber tree.
+    // Each root keeps one host, and only that host produces and consumes its plans and state.
+    @SuppressWarnings("unchecked")
+    private static ReconcilerHost<Object, Object, @Nullable Object, Object, ReconcilerHost.HostPlan<Object>, Object>
+            eraseHost(ReconcilerHost<?, ?, ?, ?, ?, ?> host) {
+        return (ReconcilerHost<Object, Object, @Nullable Object, Object, ReconcilerHost.HostPlan<Object>, Object>) host;
+    }
 
     void submit(@Nullable ReactNode children, @Nullable Task callback) {
         if (DEVELOPMENT && _renderPhase && !_warnedNestedRender && null != currentFiber()) {

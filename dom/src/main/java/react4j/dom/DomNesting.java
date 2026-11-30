@@ -160,7 +160,7 @@ final class DomNesting {
     }
 
     static void checkHost(
-            final HostFiber fiber,
+            final HostFiber<?, ?, ?> fiber,
             final String tag,
             final boolean mounting,
             final @Nullable String text,
@@ -175,11 +175,11 @@ final class DomNesting {
         }
     }
 
-    static void checkText(final HostFiber fiber, final String text, final Supplier<String> stack) {
+    static void checkText(final HostFiber<?, ?, ?> fiber, final String text, final Supplier<String> stack) {
         check("#text", text, ancestors(fiber), stack);
     }
 
-    private static List<String> ancestors(final HostFiber fiber) {
+    private static List<String> ancestors(final HostFiber<?, ?, ?> fiber) {
         final List<String> tags = new ArrayList<>();
         for (var parent = fiber.parentHost(); null != parent; parent = parent.parentHost()) {
             if (parent.isHostElement()) {

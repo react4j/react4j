@@ -1,6 +1,5 @@
 package react4j.reconciler;
 
-import java.util.Arrays;
 import java.util.Objects;
 import javaemul.internal.annotations.DoNotAutobox;
 import jsinterop.annotations.JsMethod;
@@ -104,19 +103,11 @@ final class FixtureValues {
         return result;
     }
 
-    static Object[] copyChildren(Object[] children) {
-        return RuntimeValues.IS_JAVASCRIPT
-                ? Js.<JsArray>uncheckedCast(children).slice()
-                : Arrays.copyOf(children, children.length);
-    }
-
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.defineProperty")
     private static native void defineProperty(Object instance, String property, Object descriptor);
 
     @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Array")
     private static final class JsArray {
-        native Object[] slice();
-
         native void splice(int start, int count, Object... values);
     }
 

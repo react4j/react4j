@@ -1,28 +1,46 @@
 package react4j.reconciler;
 
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 import react4j.ReactElement;
 
 /**
  * Platform operations for the shared reconciler. Rendering can yield or restart. A host can
  * initialize detached instances during render, but changes to the visible tree belong in commit.
+ *
+ * @param <N> host node, including text nodes and containers
+ * @param <E> host element
+ * @param <S> mounted element state
+ * @param <C> child host context
+ * @param <P> render plan, including any commit update
+ * @param <K> state captured before commit and restored afterward
  */
-public interface ReconcilerHost {
-    interface HostFiber {
+public interface ReconcilerHost<
+        N,
+        E extends N,
+        S extends @Nullable Object,
+        C extends @Nullable Object,
+        P extends ReconcilerHost.HostPlan<C>,
+        K extends @Nullable Object> {
+    interface HostFiber<N, E extends N, C extends @Nullable Object> {
         /** React element type, or container for a root or portal. */
         Object type();
 
         /** Nearest ancestor host element, root, or portal. */
         @Nullable
-        HostFiber parentHost();
+        HostFiber<N, E, C> parentHost();
+
+        /** Container associated with this fiber, including a portal when applicable. */
+        N hostContainer();
 
         boolean isHostElement();
 
+        /** Mounted element, if this fiber represents one. */
         @Nullable
-        Object hostInstance();
+        E hostElement();
 
         @Nullable
-        Object childHostContext();
+        C childHostContext();
 
         String hostStack();
 
@@ -30,87 +48,84 @@ public interface ReconcilerHost {
     }
 
     /** Builds new host snapshots while keeping previously published trees readable. */
-    interface Persistence {
-        boolean childrenMatch(Object parent, Object[] children);
+    interface Persistence<N, E extends N> {
+        boolean childrenMatch(N parent, List<N> children);
 
-        Object cloneElement(Object instance, ReactElement element, Object[] children, boolean keepChildren);
+        E cloneElement(E instance, ReactElement element, List<N> children, boolean keepChildren);
 
-        Object cloneHidden(Object instance, @Nullable ReactElement element);
+        N cloneHidden(N instance, @Nullable ReactElement element);
 
-        void replaceChildren(Object container, Object[] children);
+        void replaceChildren(N container, List<N> children);
     }
 
-    default @Nullable Persistence persistence() {
+    default @Nullable Persistence<N, E> persistence() {
         return null;
     }
 
     /** A render-time decision about child traversal and the host work needed at commit. */
-    interface HostPlan {
+    interface HostPlan<C extends @Nullable Object> {
         boolean reconcileChildren();
 
         boolean resetContent();
 
         @Nullable
-        Object childContext();
+        C childContext();
 
-        @Nullable
-        Object update();
+        boolean hasUpdate();
 
         boolean needsMountEffect();
     }
 
-    HostPlan planHost(HostFiber fiber, ReactElement element, @Nullable ReactElement previous, boolean mounting);
+    P planHost(HostFiber<N, E, C> fiber, ReactElement element, @Nullable ReactElement previous, boolean mounting);
 
-    Object createElement(HostFiber fiber, Object container, ReactElement element, HostPlan plan);
+    E createElement(HostFiber<N, E, C> fiber, N container, ReactElement element, P plan);
 
     /** Called after the reconciler assembles the new instance's children. The returned state belongs to the host. */
-    @Nullable
-    Object initializeElement(Object instance, ReactElement element, HostPlan plan);
+    S initializeElement(E instance, ReactElement element, P plan);
 
-    void updateElement(Object instance, @Nullable Object state, Object update);
+    void updateElement(E instance, S state, P plan);
 
-    Object createText(HostFiber fiber, Object container, String text);
+    N createText(HostFiber<N, E, C> fiber, N container, String text);
 
-    boolean textMatches(Object instance, String text);
+    boolean textMatches(N instance, String text);
 
-    void setText(Object instance, String text);
+    void setText(N instance, String text);
 
-    default void setTextHidden(Object instance, String text, boolean hidden) {
+    default void setTextHidden(N instance, String text, boolean hidden) {
         setText(instance, hidden ? "" : text);
     }
 
-    void insert(Object parent, Object instance, @Nullable Object anchor);
+    void insert(N parent, N instance, @Nullable N anchor);
 
-    void remove(Object parent, Object instance);
+    void remove(N parent, N instance);
 
-    void resetContent(Object instance);
+    void resetContent(E instance);
 
-    void setHidden(Object instance, ReactElement element, boolean hidden);
+    void setHidden(E instance, ReactElement element, boolean hidden);
 
-    default Object mountParent(Object container) {
+    default N mountParent(N container) {
         return container;
     }
 
-    default Object createPortalState(Object container) {
+    default Object createPortalState(N container) {
         return container;
     }
 
-    default @Nullable Object containerAnchor(Object container) {
+    default @Nullable N containerAnchor(N container) {
         return null;
     }
 
-    default void onPortalPlacement(Object boundary, Object parent) {}
+    default void onPortalPlacement(N boundary, N parent) {}
 
-    default void attachElement(
-            @Nullable Object state, Object container, Object rootContainer, @Nullable Object parentState) {}
+    default void attachElement(S state, N container, N rootContainer, @Nullable S parentState) {}
 
-    default void clearElement(Object instance) {}
+    default void clearElement(E instance) {}
 
-    default void commitMount(Object instance) {}
+    default void commitMount(E instance) {}
 
-    default void initializeRoot(Object container, boolean concurrent) {}
+    default void initializeRoot(N container, boolean concurrent) {}
 
-    default @Nullable Object publicHostInstance(Object instance) {
+    default @Nullable Object publicHostInstance(E instance) {
         return instance;
     }
 
@@ -173,15 +188,15 @@ public interface ReconcilerHost {
      * {@link #resetAfterCommit} in a finally block before running layout effects. The DOM host uses
      * the pair to preserve focus and pause event delivery while it mutates the tree.
      */
-    default @Nullable Object prepareCommit(Object container) {
+    default @Nullable K prepareCommit(N container) {
         return null;
     }
 
-    default void resetAfterCommit(@Nullable Object state) {}
+    default void resetAfterCommit(@Nullable K state) {}
 
     default void onHostTreeCommitted(Reconciler.Root root) {}
 
     default void onCommitRoot(Reconciler.Root root) {}
 
-    default void onCommitUnmount(HostFiber fiber) {}
+    default void onCommitUnmount(HostFiber<?, ?, ?> fiber) {}
 }

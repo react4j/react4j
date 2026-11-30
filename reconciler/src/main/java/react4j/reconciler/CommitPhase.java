@@ -281,7 +281,8 @@ final class CommitPhase {
         }
     }
 
-    record HostUpdate(Fiber fiber, @Nullable Object update, boolean detach, boolean place) implements CommitEffect {
+    record HostUpdate(Fiber fiber, ReconcilerHost.@Nullable HostPlan<Object> update, boolean detach, boolean place)
+            implements CommitEffect {
         @Override
         public void apply() {
             final var instance = Objects.requireNonNull(fiber.hostInstance);

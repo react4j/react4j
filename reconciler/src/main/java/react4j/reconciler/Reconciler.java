@@ -473,7 +473,8 @@ public final class Reconciler {
     public static final class Root {
         final RootWorkLoop work;
 
-        public Root(Object container, boolean concurrent, ReconcilerHost host, ReconcilerScheduler scheduler) {
+        public <N> Root(
+                N container, boolean concurrent, ReconcilerHost<N, ?, ?, ?, ?, ?> host, ReconcilerScheduler scheduler) {
             work = new RootWorkLoop(this, container, concurrent, host, scheduler);
         }
 

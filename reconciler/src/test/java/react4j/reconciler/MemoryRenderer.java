@@ -1,9 +1,9 @@
 package react4j.reconciler;
 
-import static react4j.reconciler.FixtureValues.copyChildren;
 import static react4j.reconciler.FixtureValues.defineHiddenProperty;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import jsinterop.annotations.JsFunction;
 import jsinterop.annotations.JsIgnore;
@@ -140,7 +140,7 @@ public final class MemoryRenderer {
         }
 
         public @Nullable Object getPublicHost(Object instance) {
-            return _host.publicHostInstance(instance);
+            return _host._directText ? instance : _host.publicHostInstance(properties(instance));
         }
     }
 
@@ -206,7 +206,36 @@ public final class MemoryRenderer {
         }
     }
 
-    private static final class MemoryHost implements ReconcilerHost, ReconcilerHost.Persistence {
+    private record MemoryPlan(
+            boolean reconcileChildren,
+            boolean resetContent,
+            @Nullable String text,
+            @Nullable ReactElement update) implements ReconcilerHost.HostPlan<@Nullable Void> {
+        @Override
+        public @Nullable Void childContext() {
+            return null;
+        }
+
+        @Override
+        public boolean hasUpdate() {
+            return null != update;
+        }
+
+        @Override
+        public boolean needsMountEffect() {
+            return false;
+        }
+    }
+
+    private static final class MemoryHost
+            implements ReconcilerHost<
+                            JsPropertyMap<@Nullable Object>,
+                            JsPropertyMap<@Nullable Object>,
+                            @Nullable Void,
+                            @Nullable Void,
+                            MemoryPlan,
+                            @Nullable Void>,
+                    ReconcilerHost.Persistence<JsPropertyMap<@Nullable Object>, JsPropertyMap<@Nullable Object>> {
         private final boolean _directText;
         private final boolean _persistent;
         private final SchedulerCallbacks _callbacks;
@@ -226,18 +255,19 @@ public final class MemoryRenderer {
         }
 
         @Override
-        public @Nullable Persistence persistence() {
+        public @Nullable Persistence<JsPropertyMap<@Nullable Object>, JsPropertyMap<@Nullable Object>> persistence() {
             return _persistent ? this : null;
         }
 
         @Override
-        public boolean childrenMatch(Object parent, Object[] candidates) {
+        public boolean childrenMatch(
+                JsPropertyMap<@Nullable Object> parent, List<JsPropertyMap<@Nullable Object>> candidates) {
             final var previous = children(parent);
-            if (previous.length != candidates.length) {
+            if (previous.length != candidates.size()) {
                 return false;
             }
             for (int i = 0; i < previous.length; i++) {
-                if (previous[i] != candidates[i]) {
+                if (previous[i] != candidates.get(i)) {
                     return false;
                 }
             }
@@ -245,11 +275,15 @@ public final class MemoryRenderer {
         }
 
         @Override
-        public Object cloneElement(Object instance, ReactElement element, Object[] children, boolean keepChildren) {
+        public JsPropertyMap<@Nullable Object> cloneElement(
+                JsPropertyMap<@Nullable Object> instance,
+                ReactElement element,
+                List<JsPropertyMap<@Nullable Object>> children,
+                boolean keepChildren) {
             final var node = RuntimeValues.properties();
-            defineHiddenProperty(node, "id", properties(instance).get("id"));
+            defineHiddenProperty(node, "id", instance.get("id"));
             node.set("type", element.type());
-            node.set("children", keepChildren ? children(instance) : copyChildren(children));
+            node.set("children", keepChildren ? children(instance) : children.toArray());
             defineHiddenProperty(node, "props", null);
             final var content = RuntimeValues.nodeValue(element.inputs().get("children"));
             defineHiddenProperty(node, "text", isDirectText(content) ? RuntimeValues.text(content) : null);
@@ -259,13 +293,14 @@ public final class MemoryRenderer {
         }
 
         @Override
-        public Object cloneHidden(Object instance, @Nullable ReactElement element) {
+        public JsPropertyMap<@Nullable Object> cloneHidden(
+                JsPropertyMap<@Nullable Object> instance, @Nullable ReactElement element) {
             final JsPropertyMap<@Nullable Object> clone;
             if (null == element) {
-                clone = FixtureValues.of("text", properties(instance).get("text"));
-                defineHiddenProperty(clone, "id", properties(instance).get("id"));
+                clone = FixtureValues.of("text", instance.get("text"));
+                defineHiddenProperty(clone, "id", instance.get("id"));
             } else {
-                clone = properties(cloneElement(instance, element, new Object[0], true));
+                clone = cloneElement(instance, element, List.of(), true);
             }
             defineHiddenProperty(clone, "suspended", true);
             clone.set("hidden", true);
@@ -273,8 +308,9 @@ public final class MemoryRenderer {
         }
 
         @Override
-        public void replaceChildren(Object container, Object[] children) {
-            properties(container).set("children", copyChildren(children));
+        public void replaceChildren(
+                JsPropertyMap<@Nullable Object> container, List<JsPropertyMap<@Nullable Object>> children) {
+            container.set("children", children.toArray());
         }
 
         private @Nullable Object findInstance(Object value) {
@@ -283,7 +319,7 @@ public final class MemoryRenderer {
         }
 
         @Override
-        public void onCommitUnmount(HostFiber info) {
+        public void onCommitUnmount(HostFiber<?, ?, ?> info) {
             final var fiber = (Fiber) info;
             if (null != _devTools) {
                 _devTools.onCommitUnmount(fiber);
@@ -314,16 +350,15 @@ public final class MemoryRenderer {
         }
 
         @Override
-        public @Nullable Object publicHostInstance(Object instance) {
+        public @Nullable Object publicHostInstance(JsPropertyMap<@Nullable Object> instance) {
             if (_directText) {
                 return instance;
             }
-            final var node = properties(instance);
-            final var mock = node.get("createNodeMock");
+            final var mock = instance.get("createNodeMock");
             return null == mock
                     ? null
                     : Js.<NodeMock>uncheckedCast(mock)
-                            .create(FixtureValues.of("type", node.get("type"), "props", node.get("props")));
+                            .create(FixtureValues.of("type", instance.get("type"), "props", instance.get("props")));
         }
 
         @Override
@@ -398,8 +433,11 @@ public final class MemoryRenderer {
         }
 
         @Override
-        public HostPlan planHost(
-                HostFiber fiber, ReactElement element, @Nullable ReactElement previous, boolean mounting) {
+        public MemoryPlan planHost(
+                HostFiber<JsPropertyMap<@Nullable Object>, JsPropertyMap<@Nullable Object>, @Nullable Void> fiber,
+                ReactElement element,
+                @Nullable ReactElement previous,
+                boolean mounting) {
             if ("errorInBeginPhase".equals(element.type())) {
                 throw new IllegalStateException("Error in host config.");
             }
@@ -416,45 +454,50 @@ public final class MemoryRenderer {
             } else {
                 update = null;
             }
-            return new TestHostPlan(
-                    !directText, reset, null, directText ? RuntimeValues.text(content) : null, update, false);
+            return new MemoryPlan(!directText, reset, directText ? RuntimeValues.text(content) : null, update);
         }
 
         @Override
-        public Object createElement(HostFiber fiber, Object container, ReactElement element, HostPlan plan) {
+        public JsPropertyMap<@Nullable Object> createElement(
+                HostFiber<JsPropertyMap<@Nullable Object>, JsPropertyMap<@Nullable Object>, @Nullable Void> fiber,
+                JsPropertyMap<@Nullable Object> container,
+                ReactElement element,
+                MemoryPlan plan) {
             verifyCompletePhase(element);
             final var instance = createRecord();
             instance.set("type", element.type());
             instance.set("children", new Object[0]);
             defineHiddenProperty(instance, "props", null);
             if (!_directText) {
-                defineHiddenProperty(
-                        instance, "createNodeMock", properties(container).get("createNodeMock"));
+                defineHiddenProperty(instance, "createNodeMock", container.get("createNodeMock"));
             }
-            defineHiddenProperty(instance, "text", ((TestHostPlan) plan).initialValue());
+            defineHiddenProperty(instance, "text", plan.text());
             writeProps(instance, element);
             return instance;
         }
 
         @Override
-        public @Nullable Object initializeElement(Object instance, ReactElement element, HostPlan plan) {
+        public @Nullable Void initializeElement(
+                JsPropertyMap<@Nullable Object> instance, ReactElement element, MemoryPlan plan) {
             return null;
         }
 
         @Override
-        public void updateElement(Object instance, @Nullable Object state, Object update) {
-            final var element = Js.<ReactElement>uncheckedCast(update);
-            final var node = properties(instance);
-            writeProps(node, element);
+        public void updateElement(JsPropertyMap<@Nullable Object> instance, @Nullable Void state, MemoryPlan plan) {
+            final var element = Objects.requireNonNull(plan.update());
+            writeProps(instance, element);
             final var content = RuntimeValues.nodeValue(element.inputs().get("children"));
             if (isDirectText(content)) {
-                node.set("text", RuntimeValues.text(content));
+                instance.set("text", RuntimeValues.text(content));
             }
             _updates++;
         }
 
         @Override
-        public Object createText(HostFiber fiber, Object container, String text) {
+        public JsPropertyMap<@Nullable Object> createText(
+                HostFiber<JsPropertyMap<@Nullable Object>, JsPropertyMap<@Nullable Object>, @Nullable Void> fiber,
+                JsPropertyMap<@Nullable Object> container,
+                String text) {
             final var instance = createRecord();
             instance.set("text", text);
             instance.set("hidden", false);
@@ -462,18 +505,21 @@ public final class MemoryRenderer {
         }
 
         @Override
-        public boolean textMatches(Object instance, String text) {
-            return text.equals(properties(instance).get("text"));
+        public boolean textMatches(JsPropertyMap<@Nullable Object> instance, String text) {
+            return text.equals(instance.get("text"));
         }
 
         @Override
-        public void setText(Object instance, String text) {
-            properties(instance).set("text", text);
+        public void setText(JsPropertyMap<@Nullable Object> instance, String text) {
+            instance.set("text", text);
             _updates++;
         }
 
         @Override
-        public void insert(Object parent, Object instance, @Nullable Object anchor) {
+        public void insert(
+                JsPropertyMap<@Nullable Object> parent,
+                JsPropertyMap<@Nullable Object> instance,
+                @Nullable JsPropertyMap<@Nullable Object> anchor) {
             if (!_directText && !RuntimeValues.isArray(RuntimeValues.get(parent, "children"))) {
                 final String message = "An invalid container has been provided.";
                 if (DEVELOPMENT) {
@@ -489,7 +535,7 @@ public final class MemoryRenderer {
                 }
                 throw new IllegalStateException(message);
             }
-            if (parent == properties(instance).get("parent") && instance == anchor) {
+            if (parent == instance.get("parent") && instance == anchor) {
                 return;
             }
             if (null != anchor && -1 == indexOf(children(parent), anchor)) {
@@ -498,17 +544,16 @@ public final class MemoryRenderer {
             removeFromCurrentParent(instance);
             final var siblings = children(parent);
             splice(parent, siblings, null == anchor ? siblings.length : indexOf(siblings, anchor), 0, instance);
-            properties(instance).set("parent", parent);
+            instance.set("parent", parent);
         }
 
         @Override
-        public void remove(Object parent, Object instance) {
+        public void remove(JsPropertyMap<@Nullable Object> parent, JsPropertyMap<@Nullable Object> instance) {
             removeFromCurrentParent(instance);
         }
 
-        private void removeFromCurrentParent(Object instance) {
-            final var node = properties(instance);
-            final var parent = node.get("parent");
+        private void removeFromCurrentParent(JsPropertyMap<@Nullable Object> instance) {
+            final var parent = instance.get("parent");
             if (null != parent) {
                 final var siblings = children(parent);
                 final var index = indexOf(siblings, instance);
@@ -516,27 +561,26 @@ public final class MemoryRenderer {
                     throw new IllegalStateException("Host child is missing from its parent");
                 }
                 splice(parent, siblings, index, 1);
-                node.set("parent", null);
+                instance.set("parent", null);
             }
         }
 
         @Override
-        public void resetContent(Object instance) {
-            properties(instance).set("text", null);
+        public void resetContent(JsPropertyMap<@Nullable Object> instance) {
+            instance.set("text", null);
         }
 
         @Override
-        public void setHidden(Object instance, ReactElement element, boolean hidden) {
-            final var node = properties(instance);
-            node.set("suspended", hidden);
-            node.set("hidden", hidden || Boolean.TRUE.equals(element.inputs().get("hidden")));
+        public void setHidden(JsPropertyMap<@Nullable Object> instance, ReactElement element, boolean hidden) {
+            instance.set("suspended", hidden);
+            instance.set(
+                    "hidden", hidden || Boolean.TRUE.equals(element.inputs().get("hidden")));
         }
 
         @Override
-        public void setTextHidden(Object instance, String text, boolean hidden) {
-            final var node = properties(instance);
-            node.set("suspended", hidden);
-            node.set("hidden", hidden);
+        public void setTextHidden(JsPropertyMap<@Nullable Object> instance, String text, boolean hidden) {
+            instance.set("suspended", hidden);
+            instance.set("hidden", hidden);
         }
 
         private boolean isDirectText(@Nullable Object content) {
