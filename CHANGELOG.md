@@ -7,6 +7,7 @@
 * Avoid copying utility source maps and metadata when retaining a complete generated fragment.
 * Avoid rendering and parsing unused validation CSS when checking external property declarations on native utility libraries.
 * Reuse verified CSS link configurations in workers while checking current inputs and JavaScript evidence on every request.
+* Hash linked JavaScript through a fixed-size buffer instead of allocating a byte array for the complete file.
 * Reduce utility CSS rebuild and web finalization costs by sharing source content between candidate fragments, loading prepared utility rules, reusing unchanged catalogues in workers, and avoiding repeated stylesheet parsing and JavaScript input searches. Rebuild precompiled style libraries and native CSS input archives with the matching processor and linker; older fragment formats are rejected.
 * Accept direct declarations inside supported nested CSS groups in shared stylesheets, `@GlobalCss` and `@Css`. Preserve declaration order and the enclosing selector's specificity and pseudo-element matching.
 * Reduce native utility compilation work by preparing each provider once per compiler invocation and binding only requested fragments. Reuse read-only provider syntax and name analysis, decoded source maps, indexed line starts, parsed CSS tokens and invariant hashes. Preserve generated Java/CSS, metadata, source maps, diagnostics and traces.

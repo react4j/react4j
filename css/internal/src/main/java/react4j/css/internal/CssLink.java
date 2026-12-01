@@ -239,7 +239,14 @@ public record CssLink(
     }
 
     public static String digest(Path javascript) throws IOException {
-        return digest(Files.readAllBytes(javascript));
+        var digest = CssCatalogue.sha256();
+        try (var input = Files.newInputStream(javascript)) {
+            var buffer = new byte[64 * 1024];
+            for (int count; -1 != (count = input.read(buffer)); ) {
+                digest.update(buffer, 0, count);
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     public static String digest(byte[] bytes) {
