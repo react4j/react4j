@@ -30,6 +30,11 @@ public final class CssAssetValuesTest {
                         assertEquals(suffix, "?x=1#mask");
                         return "../assets/hash.svg" + suffix;
                     }));
+            var syntax = new CssSyntax(css, 0);
+            var parsed = syntax.parse(CssSyntax.Mode.UTILITY);
+            for (int repeat = 0; repeat < 2; repeat++) {
+                assertEquals(CssUrls.edits(syntax, parsed, value -> "../assets/hash.svg?x=1#mask"), edits);
+            }
             assertFalse(edits.isEmpty(), expression);
             var result = new MappedText(
                             css, JsonParser.parseString(writer.map("app.css")).getAsJsonObject())

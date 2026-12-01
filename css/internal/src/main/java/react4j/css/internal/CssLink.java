@@ -262,26 +262,29 @@ public record CssLink(
     }
 
     public static void main(String[] args) throws IOException {
-        if (1 == args.length && args[0].startsWith("@")) {
-            args = Files.readAllLines(Path.of(args[0].substring(1))).toArray(String[]::new);
-        }
+        CssWorker.run(args, CssLink::configure);
+    }
+
+    private static void configure(List<String> args) throws IOException {
         var trees = new ArrayList<Path>();
         var options = new TreeMap<String, String>();
         var defines = new ArrayList<String>();
         var manifests = new ArrayList<Path>();
-        for (int i = 0; i < args.length; i += 2) {
-            if (i + 1 == args.length) {
+        for (int i = 0; i < args.size(); i += 2) {
+            if (i + 1 == args.size()) {
                 throw new IllegalArgumentException("Missing CSS catalogue option value");
             }
-            if ("--define".equals(args[i])) {
-                defines.add(args[i + 1]);
-            } else if ("--asset-catalogue".equals(args[i])) {
-                manifests.add(Path.of(args[i + 1]));
-            } else if ("--input".equals(args[i])) {
-                trees.add(Path.of(args[i + 1]));
-            } else if (!Set.of("--link", "--mode", "--output").contains(args[i])
-                    || null != options.putIfAbsent(args[i], args[i + 1])) {
-                throw new IllegalArgumentException("Unknown or repeated CSS catalogue option: " + args[i]);
+            String option = args.get(i);
+            String value = args.get(i + 1);
+            if ("--define".equals(option)) {
+                defines.add(value);
+            } else if ("--asset-catalogue".equals(option)) {
+                manifests.add(Path.of(value));
+            } else if ("--input".equals(option)) {
+                trees.add(Path.of(value));
+            } else if (!Set.of("--link", "--mode", "--output").contains(option)
+                    || null != options.putIfAbsent(option, value)) {
+                throw new IllegalArgumentException("Unknown or repeated CSS catalogue option: " + option);
             }
         }
         if (3 != options.size() || !Set.of("optimized", "retain").contains(options.get("--mode"))) {

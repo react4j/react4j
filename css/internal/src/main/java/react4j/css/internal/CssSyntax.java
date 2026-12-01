@@ -19,10 +19,15 @@ import com.helger.css.parser.TokenMgrException;
 import com.helger.css.reader.errorhandler.ICSSInterpretErrorHandler;
 import com.helger.css.reader.errorhandler.ThrowingCSSParseErrorHandler;
 import java.io.StringReader;
+import java.util.Arrays;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 public final class CssSyntax {
+    private static final ECSSNodeType[] RULE_TYPES = Arrays.stream(ECSSNodeType.values())
+            .filter(type -> type.name().endsWith("RULE") || ECSSNodeType.CHARSET == type)
+            .toArray(ECSSNodeType[]::new);
+
     public enum Mode {
         COMPONENT,
         GLOBAL,
@@ -244,9 +249,8 @@ public final class CssSyntax {
                             : "Font faces must be declared at the outer level",
                     node.getSourceLocation());
         }
-        for (var type : ECSSNodeType.values()) {
+        for (var type : RULE_TYPES) {
             if (type.isNode(node)
-                    && (type.name().endsWith("RULE") || ECSSNodeType.CHARSET == type)
                     && ECSSNodeType.STYLERULE != type
                     && ECSSNodeType.MEDIARULE != type
                     && ECSSNodeType.SUPPORTSRULE != type

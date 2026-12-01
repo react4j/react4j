@@ -695,7 +695,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
                             expansion.candidate(),
                             expansion.orderKey(),
                             expansion.css(),
-                            expansion.sourceMap(),
+                            JsonParser.parseString(expansion.sourceMap()).getAsJsonObject(),
                             expansion.metadata()))
                     .toList();
             try {

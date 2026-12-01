@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -384,7 +385,6 @@ public final class UtilityLanguage {
         var rules = prepared.rules;
         var output = bindingOutput(prepared);
         try {
-            RuleAnchors.check(output.css(), bindings.context().externalAnchors());
             int boundary = supportCss(prepared).length();
             var provider = CssUtilityBinding.prepare(
                     output,
@@ -392,7 +392,9 @@ public final class UtilityLanguage {
                     bindings.exportedIds(),
                     bindings.exportedAnimations(),
                     probeContext(prepared, bindings.context()),
-                    boundary);
+                    boundary,
+                    (syntax, sheet) ->
+                            RuleAnchors.check(syntax, sheet, bindings.context().externalAnchors()));
             var resolved = stability(provider.bound(), bindings.stability());
             for (var group : rules.tokens.values()) {
                 for (var token : group.values().entrySet()) {
@@ -408,14 +410,14 @@ public final class UtilityLanguage {
                 }
             }
             var checked = new Checked(prepared, owner, bindings, provider, resolved.project(0, resolved.boundary()));
+            var selectors = new LinkedHashSet<String>();
             for (var rule : rules.utilities) {
-                templateHooks(checked, substitute(rule.body(), rule.parameter(), RuleLibrary.sample(rule.type())));
-                hooks(checked, probe(rules, rule, false), "probe");
+                templateHooks(selectors, rule.body(), rule.parameter(), RuleLibrary.sample(rule.type()));
             }
             for (var rule : rules.variants) {
-                templateHooks(checked, substitute(rule.body(), rule.parameter(), RuleLibrary.sample(rule.type())));
-                hooks(checked, probe(rules, rule, true), "probe");
+                templateHooks(selectors, rule.body(), rule.parameter(), RuleLibrary.sample(rule.type()));
             }
+            hooks(checked, String.join("\n", selectors));
             return checked;
         } catch (RuleSyntax.Syntax e) {
             throw failure(rules.locations, e.code, String.valueOf(e.getMessage()), e.offset);
@@ -579,6 +581,9 @@ public final class UtilityLanguage {
 
     private static List<RuleSyntax.Node> browserHoles(
             Prepared prepared, RuleLibrary.Rule rule, List<RuleSyntax.Node> nodes) {
+        if (!rule.family()) {
+            return nodes;
+        }
         var result = new ArrayList<RuleSyntax.Node>();
         for (var node : nodes) {
             String value = "an+b".equals(rule.type()) ? "1" : "var(--" + prepared.probeProperty + ")";
@@ -634,7 +639,7 @@ public final class UtilityLanguage {
                 String selector = RuleSyntax.decode(piece.substring(1, piece.length() - 1));
                 try {
                     RuleLibrary.selector(selector, pieces.get(i).offset());
-                    hooks(checked, RuleSyntax.guard(selector, ":root") + " {x:0;}", "");
+                    hooks(checked, RuleSyntax.guard(selector, ":root") + " {x:0;}");
                 } catch (RuleSyntax.Syntax e) {
                     throw candidateFailure(checked, candidate, pieces.get(i), e, null, true);
                 }
@@ -651,12 +656,15 @@ public final class UtilityLanguage {
         String className = CssIdentity.root(checked.owner) + "--class-" + CssIdentity.encode(candidate);
         var writer = new SourceMap.Writer();
         render(rules, body, "." + className, writer);
-        hooks(checked, writer.css(), className);
+        // Static hooks were checked at bind; arbitrary selector hooks were checked before composition.
         CssUtilityBinding.Bound fragment;
         try {
-            RuleAnchors.check(writer.css(), checked.anchors);
             var resolved = stability(
-                    checked.provider.bind(writer, Map.of(candidate, className)), checked.bindings.stability());
+                    checked.provider.bind(
+                            writer,
+                            Map.of(candidate, className),
+                            (syntax, sheet) -> RuleAnchors.check(syntax, sheet, checked.anchors)),
+                    checked.bindings.stability());
             fragment = resolved.project(0, resolved.css().length());
         } catch (IllegalArgumentException e) {
             var failure = bindingFailure(rules.locations, e);
@@ -885,6 +893,9 @@ public final class UtilityLanguage {
     }
 
     private static List<RuleSyntax.Node> substitute(List<RuleSyntax.Node> nodes, String parameter, String value) {
+        if (parameter.isEmpty()) {
+            return nodes;
+        }
         return nodes.stream()
                 .map(node -> new RuleSyntax.Node(
                         RuleSyntax.substitute(node.head(), parameter, value),
@@ -951,30 +962,22 @@ public final class UtilityLanguage {
         }
     }
 
-    private static String probe(RuleLibrary rules, RuleLibrary.Rule rule, boolean variant) {
-        var body = substitute(rule.body(), rule.parameter(), RuleLibrary.sample(rule.type()));
-        if (variant) {
-            body = slot(body, List.of(new RuleSyntax.Node("x: 0", List.of(), rule.offset(), false)));
-        }
-        var writer = new SourceMap.Writer();
-        render(rules, body, ".probe", writer);
-        return writer.css();
-    }
-
-    private static void templateHooks(Checked checked, List<RuleSyntax.Node> nodes) {
+    private static void templateHooks(
+            Set<String> selectors, List<RuleSyntax.Node> nodes, String parameter, String value) {
         for (var node : nodes) {
             if (node.block() && !node.head().startsWith("@")) {
-                hooks(checked, RuleSyntax.guard(node.head(), ":root") + " {x:0;}", "");
+                selectors.add(
+                        RuleSyntax.guard(RuleSyntax.substitute(node.head(), parameter, value), ":root") + " {x:0;}");
             }
-            templateHooks(checked, node.children());
+            templateHooks(selectors, node.children(), parameter, value);
         }
     }
 
-    private static void hooks(Checked checked, String css, String guard) {
+    private static void hooks(Checked checked, String css) {
         for (var token : CssTokens.read(css)) {
             if (CssResource.SymbolKind.CLASS == token.kind()) {
                 String name = token.name();
-                if (!guard.equals(name) && !checked.bindings.externalClasses().contains(name)) {
+                if (!checked.bindings.externalClasses().contains(name)) {
                     throw RuleLibrary.error("U_EXTERNAL_CLASS", "Declare externalClasses hook " + name, 0);
                 }
             }

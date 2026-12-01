@@ -29,21 +29,25 @@ public final class CssInputJar {
             try {
                 if (UtilityLanguage.nativeSource(css)) {
                     String normalized = CssInput.normalize(css);
-                    var writer = new SourceMap.Writer();
-                    int line = 0;
-                    int column = 0;
-                    for (int at = 0; at < normalized.length(); at++) {
-                        writer.append(
-                                normalized.substring(at, at + 1), new SourceMap.Location(args[i], css, line, column));
-                        if ('\n' == normalized.charAt(at)) {
-                            line++;
-                            column = 0;
-                        } else {
-                            column++;
+                    String map = "";
+                    if (!normalized.equals(css)) {
+                        var writer = new SourceMap.Writer();
+                        int line = 0;
+                        int column = 0;
+                        for (int at = 0; at < normalized.length(); at++) {
+                            writer.append(
+                                    normalized.substring(at, at + 1),
+                                    new SourceMap.Location(args[i], css, line, column));
+                            if ('\n' == normalized.charAt(at)) {
+                                line++;
+                                column = 0;
+                            } else {
+                                column++;
+                            }
                         }
+                        map = writer.map("rules.css");
                     }
-                    var prepared = UtilityLanguage.prepare(
-                            new UtilityLanguage.Source(args[i], normalized, writer.map("rules.css")));
+                    var prepared = UtilityLanguage.prepare(new UtilityLanguage.Source(args[i], normalized, map));
                     entries.put(path + ".rules.json", prepared.json());
                 } else {
                     entries.put(path + ".classes.json", CssInput.catalogue(args[i], css));

@@ -14,6 +14,7 @@ java_testng(
         "CssResourceTest.java",
         "CssSyntaxTest.java",
         "CssTokensTest.java",
+        "CssWorkerTest.java",
         "MappedTextTest.java",
         "SourceMapTest.java",
         "UnicodeCaseFoldTest.java",
@@ -32,6 +33,7 @@ java_testng(
         "react4j.css.internal.UnicodeCaseFoldTest",
         "react4j.css.internal.CssSyntaxTest",
         "react4j.css.internal.CssTokensTest",
+        "react4j.css.internal.CssWorkerTest",
         "react4j.css.internal.MappedTextTest",
     ],
     visibility = [

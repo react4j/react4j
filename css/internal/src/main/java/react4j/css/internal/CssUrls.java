@@ -28,13 +28,18 @@ public final class CssUrls {
     public record Reference(String value, ICSSSourceLocationAware node, UnaryOperator<String> replace) {}
 
     public static void visit(CascadingStyleSheet sheet, Consumer<Reference> visitor) {
+        visit(sheet, visitor, false);
+    }
+
+    private static void visit(CascadingStyleSheet sheet, Consumer<Reference> visitor, boolean copy) {
         CSSVisitor.visitCSS(sheet, new DefaultCSSVisitor() {
             private void expression(CSSExpression expression) {
                 for (var member : expression.getAllMembers()) {
                     if (member instanceof CSSExpressionMemberTermURI uri) {
                         visitor.accept(new Reference(uri.getURIString(), uri, value -> {
-                            uri.setURIString(value);
-                            return uri.getAsCSSString(new CSSWriterSettings(true), 0);
+                            var target = copy ? new CSSExpressionMemberTermURI(uri.getURIString()) : uri;
+                            target.setURIString(value);
+                            return target.getAsCSSString(new CSSWriterSettings(true), 0);
                         }));
                     } else if (member instanceof CSSExpressionMemberFunction function) {
                         String name = CSSParseHelper.unescapeURL(function.getFunctionName());
@@ -46,16 +51,22 @@ public final class CssUrls {
                                 throw new IllegalArgumentException("CSS url() requires a static URL");
                             }
                             visitor.accept(new Reference(text(term), function, value -> {
-                                term.setValue(CSSExpression.getQuotedStringValue(value));
-                                return function.getAsCSSString(new CSSWriterSettings(true), 0);
+                                var target = copy ? term.getClone() : term;
+                                target.setValue(CSSExpression.getQuotedStringValue(value));
+                                var output = copy
+                                        ? new CSSExpressionMemberFunction(
+                                                function.getFunctionName(), new CSSExpression().addMember(target))
+                                        : function;
+                                return output.getAsCSSString(new CSSWriterSettings(true), 0);
                             }));
                         } else if (null != nested) {
                             if ("image-set".equalsIgnoreCase(name) || "-webkit-image-set".equalsIgnoreCase(name)) {
                                 for (var item : nested.getAllMembers()) {
                                     if (item instanceof CSSExpressionMemberTermSimple term && term.isStringLiteral()) {
                                         visitor.accept(new Reference(text(term), term, value -> {
-                                            term.setValue(CSSExpression.getQuotedStringValue(value));
-                                            return term.getValue();
+                                            var target = copy ? term.getClone() : term;
+                                            target.setValue(CSSExpression.getQuotedStringValue(value));
+                                            return target.getValue();
                                         }));
                                     }
                                 }
@@ -93,24 +104,35 @@ public final class CssUrls {
 
     public static List<SourceMap.Edit> edits(String css, UnaryOperator<String> resolve) {
         var syntax = new CssSyntax(css, 0);
-        var sheet = syntax.parse(CssSyntax.Mode.PROCESSED);
+        return edits(syntax, syntax.parse(CssSyntax.Mode.PROCESSED), resolve);
+    }
+
+    static List<SourceMap.Edit> edits(CssSyntax syntax, CascadingStyleSheet sheet, UnaryOperator<String> resolve) {
         var edits = new ArrayList<SourceMap.Edit>();
-        visit(sheet, reference -> {
-            String value;
-            try {
-                value = resolve.apply(reference.value());
-            } catch (IllegalArgumentException e) {
-                throw syntax.invalid(String.valueOf(e.getMessage()), reference.node());
-            }
-            if (!value.equals(reference.value())) {
-                var location = Objects.requireNonNull(reference.node().getSourceLocation());
-                edits.add(new SourceMap.Edit(
-                        syntax.offset(
-                                location.getFirstTokenBeginLineNumber(), location.getFirstTokenBeginColumnNumber()),
-                        syntax.offset(location.getLastTokenEndLineNumber(), location.getLastTokenEndColumnNumber()) + 1,
-                        reference.replace().apply(value)));
-            }
-        });
+        // Provider name analysis retains this sheet; render edits from copied URL nodes.
+        visit(
+                sheet,
+                reference -> {
+                    String value;
+                    try {
+                        value = resolve.apply(reference.value());
+                    } catch (IllegalArgumentException e) {
+                        throw syntax.invalid(String.valueOf(e.getMessage()), reference.node());
+                    }
+                    if (!value.equals(reference.value())) {
+                        var location = Objects.requireNonNull(reference.node().getSourceLocation());
+                        edits.add(new SourceMap.Edit(
+                                syntax.offset(
+                                        location.getFirstTokenBeginLineNumber(),
+                                        location.getFirstTokenBeginColumnNumber()),
+                                syntax.offset(
+                                                location.getLastTokenEndLineNumber(),
+                                                location.getLastTokenEndColumnNumber())
+                                        + 1,
+                                reference.replace().apply(value)));
+                    }
+                },
+                true);
         return edits.stream()
                 .sorted(Comparator.comparingInt(SourceMap.Edit::start))
                 .toList();
