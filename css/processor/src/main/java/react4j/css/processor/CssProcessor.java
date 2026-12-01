@@ -1025,11 +1025,14 @@ public final class CssProcessor extends AbstractStandardProcessor {
         if (declared.isEmpty()) {
             return Set.of();
         }
-        var candidates = CssTokens.read(sourceValue(owner, Kind.UTILITY)).stream()
-                .filter(token -> CssResource.SymbolKind.PROPERTY == token.kind()
-                        && token.name().startsWith("--"))
-                .map(token -> token.name().substring(2))
-                .collect(Collectors.toSet());
+        // Native libraries can declare external properties that no template uses.
+        var candidates = null != nativePrepared(owner)
+                ? null
+                : CssTokens.read(sourceValue(owner, Kind.UTILITY)).stream()
+                        .filter(token -> CssResource.SymbolKind.PROPERTY == token.kind()
+                                && token.name().startsWith("--"))
+                        .map(token -> token.name().substring(2))
+                        .collect(Collectors.toSet());
         var external = new LinkedHashSet<String>();
         for (var item : declared) {
             var name = (String) ((AnnotationValue) item).getValue();
@@ -1037,7 +1040,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
             if (!external.add(name)) {
                 throw new IllegalArgumentException("Duplicate external custom property: " + name);
             }
-            if (null == nativePrepared(owner) && !candidates.contains(name)) {
+            if (null != candidates && !candidates.contains(name)) {
                 throw new IllegalArgumentException("Unknown external custom property: " + name);
             }
         }
