@@ -343,6 +343,13 @@ public final class CssUtilityBinding {
                 ? input
                 : SourceMap.replace(
                         css, JsonParser.parseString(input.map("utility.css")).getAsJsonObject(), edits);
+        var parsedTokens = nativeRules ? tokens : null;
+        if (nativeRules && !edits.isEmpty()) {
+            // Capturing an external transition variable can introduce new property occurrences.
+            boolean capturesExternal = properties.values().stream()
+                    .anyMatch(value -> context.externalProperties().contains(value.substring(2)));
+            parsedTokens = capturesExternal ? null : editedTokens(tokens, edits);
+        }
         return new Compilation(
                 new Result(
                         output,
@@ -355,7 +362,7 @@ public final class CssUtilityBinding {
                         containers,
                         anchors,
                         List.copyOf(nameTokens),
-                        nativeRules && edits.isEmpty() ? tokens : null,
+                        parsedTokens,
                         names.dynamicFonts(),
                         boundary + delta(edits, boundary)),
                 preparedNames,
@@ -394,6 +401,42 @@ public final class CssUtilityBinding {
                     }
                     return "asset:" + asset + suffix;
                 }));
+    }
+
+    /** Reuses occurrences through identifier and checked asset URL rewrites. */
+    private static @Nullable List<CssTokens.Token> editedTokens(
+            List<CssTokens.Token> tokens, List<SourceMap.Edit> edits) {
+        var result = new ArrayList<CssTokens.Token>();
+        int cursor = 0;
+        int shift = 0;
+        int end = 0;
+        for (var token : tokens) {
+            // Name analysis supplies animation and font occurrences separately.
+            if (CssResource.SymbolKind.ANIMATION == token.kind() || CssResource.SymbolKind.FONT == token.kind()) {
+                continue;
+            }
+            if (token.start() < end) {
+                return null;
+            }
+            end = token.end();
+            while (cursor < edits.size() && edits.get(cursor).end() <= token.start()) {
+                var previous = edits.get(cursor++);
+                shift += previous.value().length() - (previous.end() - previous.start());
+            }
+            var edit = cursor < edits.size() ? edits.get(cursor) : null;
+            String value = token.value();
+            String name = token.name();
+            if (null != edit && edit.start() < token.end()) {
+                if (edit.start() != token.start() || edit.end() != token.end()) {
+                    return null;
+                }
+                value = edit.value();
+                name = CSSParseHelper.unescapeURL(value);
+            }
+            result.add(new CssTokens.Token(
+                    token.kind(), token.start() + shift, token.start() + shift + value.length(), value, name));
+        }
+        return List.copyOf(result);
     }
 
     private static int delta(List<SourceMap.Edit> edits, int offset) {
