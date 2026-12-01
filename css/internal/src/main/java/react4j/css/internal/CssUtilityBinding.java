@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParser;
 import com.helger.css.decl.CSSDeclaration;
 import com.helger.css.decl.CSSPropertyRule;
+import com.helger.css.decl.CascadingStyleSheet;
 import com.helger.css.decl.visit.CSSVisitor;
 import com.helger.css.decl.visit.DefaultCSSVisitor;
 import com.helger.css.parser.CSSParseHelper;
@@ -18,6 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.BiConsumer;
 import org.jspecify.annotations.Nullable;
 
 /** Annotation-free binding of utility CSS to a defining owner and explicit browser hooks. */
@@ -90,6 +92,7 @@ public final class CssUtilityBinding {
             Map<String, String> containers,
             Map<String, String> anchors,
             List<CssTokens.Token> names,
+            @Nullable List<CssTokens.Token> parsedTokens,
             List<Boolean> dynamicFonts,
             int boundary) {}
 
@@ -128,11 +131,23 @@ public final class CssUtilityBinding {
             return bound;
         }
 
-        public Bound bind(SourceMap.Writer input, Map<String, String> classes) {
+        public Bound bind(
+                SourceMap.Writer input,
+                Map<String, String> classes,
+                BiConsumer<CssSyntax, CascadingStyleSheet> validation) {
             var managed = new LinkedHashSet<>(classes.values());
             managed.add("probe");
             var compiled = compile(
-                            input, CssIdentity.root(owner), managed, exportedIds, Set.of(), context, true, 0, this)
+                            input,
+                            CssIdentity.root(owner),
+                            managed,
+                            exportedIds,
+                            Set.of(),
+                            context,
+                            true,
+                            0,
+                            this,
+                            validation)
                     .result();
             return resolve(owner, compiled, classes, context);
         }
@@ -144,7 +159,8 @@ public final class CssUtilityBinding {
             Set<String> exportedIds,
             Set<String> exportedAnimations,
             Context context,
-            int boundary) {
+            int boundary,
+            BiConsumer<CssSyntax, CascadingStyleSheet> validation) {
         var compiled = compile(
                 input,
                 CssIdentity.root(owner),
@@ -154,7 +170,8 @@ public final class CssUtilityBinding {
                 context,
                 true,
                 boundary,
-                null);
+                null,
+                validation);
         return new Provider(owner, context, exportedIds, compiled);
     }
 
@@ -167,7 +184,17 @@ public final class CssUtilityBinding {
             Context context,
             boolean nativeRules,
             int boundary) {
-        return compile(input, root, managed, exportedIds, exportedAnimations, context, nativeRules, boundary, null)
+        return compile(
+                        input,
+                        root,
+                        managed,
+                        exportedIds,
+                        exportedAnimations,
+                        context,
+                        nativeRules,
+                        boundary,
+                        null,
+                        null)
                 .result();
     }
 
@@ -180,10 +207,14 @@ public final class CssUtilityBinding {
             Context context,
             boolean nativeRules,
             int boundary,
-            @Nullable Provider provider) {
+            @Nullable Provider provider,
+            @Nullable BiConsumer<CssSyntax, CascadingStyleSheet> validation) {
         String css = input.css();
         var syntax = new CssSyntax(css, 0);
         var sheet = syntax.parse(CssSyntax.Mode.UTILITY);
+        if (null != validation) {
+            validation.accept(syntax, sheet);
+        }
         UtilitySelectors.check(sheet, syntax, managed);
         var containers = UtilityContainers.names(
                 css,
@@ -287,7 +318,8 @@ public final class CssUtilityBinding {
             }
         }
         edits.addAll(CssUrls.edits(
-                css,
+                syntax,
+                sheet,
                 value -> CssUrls.checked(value, (name, suffix) -> {
                     String asset = context.assets().get(name);
                     if (null == asset) {
@@ -323,6 +355,7 @@ public final class CssUtilityBinding {
                         containers,
                         anchors,
                         List.copyOf(nameTokens),
+                        nativeRules && edits.isEmpty() ? tokens : null,
                         names.dynamicFonts(),
                         boundary + delta(edits, boundary)),
                 preparedNames,
@@ -443,7 +476,8 @@ public final class CssUtilityBinding {
                                 new CssResource.SymbolId(owner, CssResource.SymbolKind.ANCHOR, name),
                                 value,
                                 List.of())));
-        var tokens = new ArrayList<>(CssTokens.read(result.output().css()));
+        var tokens = new ArrayList<>(
+                null == result.parsedTokens() ? CssTokens.read(result.output().css()) : result.parsedTokens());
         tokens.removeIf(token ->
                 CssResource.SymbolKind.ANIMATION == token.kind() || CssResource.SymbolKind.FONT == token.kind());
         tokens.addAll(result.names());

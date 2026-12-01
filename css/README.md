@@ -570,6 +570,12 @@ Generated names used in an optimized link must originate from checked accessors 
 
 Shared CSS files support style rules, `@media`, `@supports`, `@container`, `@layer` and `@starting-style`. Groups nested in a style rule can contain direct declarations. See the [CSS nesting contract](../docs/specs/css-nesting.md) for how they match and cascade. Shared files cannot define keyframes. Put processed CSS sources in `src/main/css` and assets copied unchanged in `src/main/assets`. When packaging compiled style libraries, retain their generated `.css`, `.css.map`, `.css.json` and `.assets.json` resources. Keep generated binding Java beside its J2CL companion maps, or embed it in their `sourcesContent`, so optimized JavaScript maps can include the complete generated source. [Source maps](../docs/specs/css-source-maps.md) preserve generated Java origins for JavaScript and authored Java origins for CSS.
 
+CSS catalogue, CSS bundling and web finalization support sequential Bazel workers. Each request reads current inputs and validates its link evidence. If local execution settings override worker selection, use `--strategy=CssCatalogue=worker --strategy=CssBundle=worker --strategy=WebBundle=worker` for warm development builds.
+
+Native utility contributions use a versioned format shared by the processor and linker. Rebuild precompiled style libraries when upgrading these tools; Bazel source dependencies rebuild through their processor inputs.
+
+Separately compiled providers and shared styles can remain cached when a dependent view changes. Consumers still prepare referenced native rules when they recompile. Moving a definition to another Java file in the same compilation target creates no additional cache boundary. Choose target boundaries for ownership and measured build cost; nested styles remain a supported authoring pattern.
+
 For direct javac use, put the core annotation jar, JSpecify and application dependencies on the compilation classpath, and the standalone processor jar on the processor path. Parser and formatter dependencies are bundled with the processor.
 
 Generated Java is formatted with Palantir by default. The JVM running javac needs the [formatter module exports](../docs/project_setup.md#configure-maven). Disable formatting with `-Areact4j.css.format_generated_source=false`.

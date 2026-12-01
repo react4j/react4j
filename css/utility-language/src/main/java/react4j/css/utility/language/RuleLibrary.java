@@ -139,13 +139,14 @@ final class RuleLibrary {
                 throw error("U_SYNTAX", "Unsupported native definition " + head, node.offset());
             }
         }
+        var selectors = new HashSet<String>();
         for (var node : nodes.subList(1, nodes.size())) {
             String head = RuleSyntax.clean(node.head());
             if (head.startsWith("@utility ") || head.startsWith("@variant ")) {
                 boolean variant = head.startsWith("@variant ");
                 var rules = variant ? variants : utilities;
                 var rule = rule(head.substring(9).trim(), node, rules.size());
-                int slots = template(rule.body(), rule, variant);
+                int slots = template(rule.body(), rule, variant, selectors);
                 if (variant && 1 != slots || !variant && 0 != slots) {
                     throw error(
                             "U_SLOT", "A variant requires exactly one @slot; a utility requires none", node.offset());
@@ -262,7 +263,7 @@ final class RuleLibrary {
         return rule;
     }
 
-    private int template(List<RuleSyntax.Node> nodes, Rule rule, boolean variant) {
+    private int template(List<RuleSyntax.Node> nodes, Rule rule, boolean variant, Set<String> selectors) {
         int slots = 0;
         for (var node : nodes) {
             String head = RuleSyntax.clean(node.head());
@@ -290,9 +291,11 @@ final class RuleLibrary {
                                 "Selector holes are allowed only in :nth-child for <an+b>",
                                 node.offset());
                     }
-                    selector(substituted, node.offset());
+                    if (selectors.add(substituted)) {
+                        selector(substituted, node.offset());
+                    }
                 }
-                slots += template(node.children(), rule, variant);
+                slots += template(node.children(), rule, variant, selectors);
             } else if ("@slot".equals(head)) {
                 slots++;
             } else if (variant) {
@@ -377,6 +380,7 @@ final class RuleLibrary {
     }
 
     private void collisions(List<Rule> rules) {
+        var families = rules.stream().filter(Rule::family).toList();
         var literals = new HashSet<String>();
         var prefixes = new HashSet<String>();
         for (var rule : rules) {
@@ -386,7 +390,7 @@ final class RuleLibrary {
         }
         for (var literal : rules) {
             if (!literal.family()) {
-                var family = longest(rules, literal.name());
+                var family = longest(families, literal.name());
                 if (null != family
                         && resolve(
                                         family,
@@ -405,7 +409,7 @@ final class RuleLibrary {
                                 .values()
                                 .keySet()) {
                             String candidate = literal.prefix() + key;
-                            if (longest(rules, candidate) != literal) {
+                            if (longest(families, candidate) != literal) {
                                 throw error(
                                         "U_AMBIGUOUS_RULE",
                                         "Token hidden by longer prefix: " + candidate,

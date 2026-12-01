@@ -32,18 +32,21 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
 
     public static CssCatalogue read(List<Path> trees) throws IOException {
         var files = new TreeMap<String, Path>();
+        var inputs = CssWorker.inputFiles();
+        var declared = null == inputs
+                ? null
+                : inputs.stream().filter(CssCatalogue::resource).map(Path::of).toList();
         for (var tree : trees.stream().distinct().toList()) {
-            try (var paths = Files.walk(tree)) {
-                for (var path : paths.filter(Files::isRegularFile).sorted().toList()) {
+            try (var paths = null == declared
+                    ? Files.walk(tree).filter(Files::isRegularFile)
+                    : declared.stream().filter(path -> path.startsWith(tree))) {
+                for (var path : paths.filter(
+                                path -> resource(tree.relativize(path).toString()))
+                        .sorted()
+                        .toList()) {
                     String name = tree.relativize(path).toString().replace('\\', '/');
-                    if (name.endsWith(".css")
-                            || name.endsWith(".css.map")
-                            || name.endsWith(".css.json")
-                            || name.endsWith(".assets.json")
-                            || name.endsWith(".css.fragments.json")) {
-                        if (null != files.putIfAbsent(name, path)) {
-                            throw new IllegalArgumentException("Duplicate CSS resource: " + name);
-                        }
+                    if (null != files.putIfAbsent(name, path)) {
+                        throw new IllegalArgumentException("Duplicate CSS resource: " + name);
                     }
                 }
             }
@@ -109,6 +112,14 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
         } catch (NoSuchAlgorithmException e) {
             throw new AssertionError(e);
         }
+    }
+
+    private static boolean resource(String name) {
+        return name.endsWith(".css")
+                || name.endsWith(".css.map")
+                || name.endsWith(".css.json")
+                || name.endsWith(".assets.json")
+                || name.endsWith(".css.fragments.json");
     }
 
     private static JsonObject readMap(Path path, String cssName) throws IOException {

@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -15,16 +14,14 @@ import java.util.TreeSet;
 import react4j.css.internal.AssetResource;
 import react4j.css.internal.CssCatalogue;
 import react4j.css.internal.CssLink;
+import react4j.css.internal.CssWorker;
 
 /** Finalizes linked asset URLs and writes a deterministic application asset inventory. */
 final class AssetBundle {
     private AssetBundle() {}
 
     public static void main(String[] args) throws IOException {
-        run(
-                1 == args.length && args[0].startsWith("@")
-                        ? Files.readAllLines(Path.of(args[0].substring(1)))
-                        : Arrays.asList(args));
+        CssWorker.run(args, AssetBundle::run);
     }
 
     static void run(List<String> args) throws IOException {

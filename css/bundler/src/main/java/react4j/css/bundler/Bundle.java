@@ -25,6 +25,7 @@ import react4j.css.internal.CssRenamer;
 import react4j.css.internal.CssResource;
 import react4j.css.internal.CssResource.Kind;
 import react4j.css.internal.CssSyntax;
+import react4j.css.internal.CssWorker;
 import react4j.css.internal.SourceMap;
 
 /** Assembles processor resources from declared J2CL output trees. */
@@ -33,10 +34,10 @@ final class Bundle {
 
     public static void main(String[] args) {
         try {
-            if (1 != args.length || !args[0].startsWith("@")) {
+            if (1 != args.length || !(args[0].startsWith("@") || "--persistent_worker".equals(args[0]))) {
                 throw new IllegalArgumentException("Usage: bundler @argument-file");
             }
-            run(Files.readAllLines(Path.of(args[0].substring(1))));
+            CssWorker.run(args, Bundle::run);
         } catch (IOException | IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.exit(1);

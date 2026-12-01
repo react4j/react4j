@@ -29,6 +29,7 @@ java_library(
         "CssTokens.java",
         "CssUrls.java",
         "CssUtilityBinding.java",
+        "CssWorker.java",
         "MappedText.java",
         "SourceMap.java",
         "UnicodeCaseFold.java",

@@ -2,6 +2,7 @@ package react4j.css.utility.language;
 
 import com.helger.css.decl.CSSDeclaration;
 import com.helger.css.decl.CSSUnknownRule;
+import com.helger.css.decl.CascadingStyleSheet;
 import com.helger.css.decl.visit.CSSVisitor;
 import com.helger.css.decl.visit.DefaultCSSVisitor;
 import com.helger.css.parser.CSSParseHelper;
@@ -159,7 +160,10 @@ final class RuleAnchors {
 
     static void check(String css, Set<String> external) {
         var syntax = new CssSyntax(css, 0);
-        var sheet = syntax.parse(CssSyntax.Mode.UTILITY);
+        check(syntax, syntax.parse(CssSyntax.Mode.UTILITY), external);
+    }
+
+    static void check(CssSyntax syntax, CascadingStyleSheet sheet, Set<String> external) {
         var names = new HashSet<>(external);
         CSSVisitor.visitCSS(sheet, new DefaultCSSVisitor() {
             @Override

@@ -94,6 +94,7 @@ def _configuration_impl(ctx):
         outputs = [ctx.outputs.json],
         arguments = [args],
         mnemonic = "CssCatalogue",
+        execution_requirements = {"requires-worker-protocol": "json", "supports-workers": "1"},
     )
     return [DefaultInfo(files = depset([ctx.outputs.json])), OutputGroupInfo(_validation = depset(transitive = [dep[_CssInfo].validations for dep in ctx.attr.deps]))]
 
@@ -175,6 +176,7 @@ def _bundle_impl(ctx):
         outputs = [ctx.outputs.css, ctx.outputs.source_map],
         arguments = [args],
         mnemonic = "CssBundle",
+        execution_requirements = {"requires-worker-protocol": "json", "supports-workers": "1"},
     )
     return [
         DefaultInfo(files = depset([ctx.outputs.css, ctx.outputs.source_map])),
@@ -238,6 +240,7 @@ def _web_bundle_impl(ctx):
         outputs = [directory, ctx.outputs.manifest, ctx.outputs.javascript, ctx.outputs.source_map] + styles.keys(),
         arguments = [args],
         mnemonic = "WebBundle",
+        execution_requirements = {"requires-worker-protocol": "json", "supports-workers": "1"},
     )
     return [DefaultInfo(files = depset([directory])), WebBundleInfo(directory = directory, manifest = ctx.outputs.manifest, javascript = ctx.outputs.javascript, source_map = ctx.outputs.source_map, styles = styles), OutputGroupInfo(manifest = depset([ctx.outputs.manifest]), javascript = depset([ctx.outputs.javascript]), source_map = depset([ctx.outputs.source_map]), _validation = resources.validations)]
 

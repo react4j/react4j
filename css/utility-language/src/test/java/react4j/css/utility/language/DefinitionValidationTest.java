@@ -8,6 +8,36 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 
 public final class DefinitionValidationTest {
+    @Test
+    public void batchedHooksKeepSyntheticGuardsLocalAndCheckUnusedRulesInOrder() {
+        String source = """
+            @utility-rules;
+            @utility first {color:red;}
+            @utility second {&.allowed {color:blue;}}
+            @utility third {&.probe {color:green;}}
+            @variant hover {&:hover {@slot;}}
+            @variant focus {&:hover {@slot;}}
+            """;
+        var prepared = UtilityLanguage.prepare(new UtilityLanguage.Source("rules.css", source));
+        var failure = expectThrows(
+                UtilityLanguage.Failure.class,
+                () -> UtilityLanguage.bind(prepared, "demo.Rules", new UtilityLanguage.Bindings(Set.of())));
+        assertEquals(failure.diagnostic().code(), "U_EXTERNAL_CLASS");
+        assertTrue(failure.diagnostic().message().contains("allowed"));
+        var guard = expectThrows(
+                UtilityLanguage.Failure.class,
+                () -> UtilityLanguage.bind(prepared, "demo.Rules", new UtilityLanguage.Bindings(Set.of("allowed"))));
+        assertEquals(guard.diagnostic().code(), "U_EXTERNAL_CLASS");
+        assertTrue(guard.diagnostic().message().contains("probe"));
+        var checked =
+                UtilityLanguage.bind(prepared, "demo.Rules", new UtilityLanguage.Bindings(Set.of("allowed", "probe")));
+        var first = UtilityLanguage.expand(checked, List.of("hover:second", "focus:third"));
+        assertEquals(first.diagnostics(), List.of());
+        assertTrue(first.expansions().stream().anyMatch(value -> value.css().contains(".allowed")));
+        assertTrue(first.expansions().stream().anyMatch(value -> value.css().contains(".probe")));
+        assertEquals(UtilityLanguage.expand(checked, List.of("focus:third", "hover:second")), first);
+    }
+
     @DataProvider
     public Object[][] invalidDefinitions() {
         return new Object[][] {
@@ -31,6 +61,7 @@ public final class DefinitionValidationTest {
             {"@utility 2bad {x:0;}", "U_SYNTAX"},
             {"@utility \"x:y\" {x:0;}", "U_SYNTAX"},
             {"@utility x (v:bare(<number>)) {x:0;}", "U_PARAMETER"},
+            {"@utility x {width:param(v);}", "U_PARAMETER"},
             {"@utility \"x{v}\" (v:bare(<number>)) {x:param(v);}", "U_PARAMETER"},
             {"@utility \"x-{v}\" (wrong:bare(<number>)) {x:param(v);}", "U_PARAMETER"},
             {"@utility \"x-{v}\" (v:unknown(<number>)) {x:param(v);}", "U_SOURCE_TYPE"},

@@ -5,11 +5,50 @@ import static org.testng.Assert.*;
 import com.google.debugging.sourcemap.SourceMapConsumerV3;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import org.jspecify.annotations.Nullable;
 import org.testng.annotations.Test;
 
 public final class SourceMapTest {
+    @Test
+    public void concurrentEncodingKeepsContentNamesAndPositionsIndependent() throws Exception {
+        String suffix = " quote\" slash\\\n\r\t <>& é😀\n" + "line\n".repeat(12);
+        var tasks = new ArrayList<Callable<@Nullable Void>>();
+        for (int i = 0; i < 12; i++) {
+            int index = i;
+            tasks.add(() -> {
+                String content = (0 == index % 2 ? "Aa" : "BB") + suffix;
+                String source = 0 == index % 3 ? "same.java" : "other.java";
+                for (int repeat = 0; repeat < 3; repeat++) {
+                    String result = new SourceMap.Writer()
+                            .append("x", new SourceMap.Location(source, content, index, 3))
+                            .map("result\".css");
+                    var json = JsonParser.parseString(result).getAsJsonObject();
+                    assertEquals(result, json + "\n");
+                    assertEquals(json.get("file").getAsString(), "result\".css");
+                    assertEquals(json.getAsJsonArray("sources").get(0).getAsString(), source);
+                    assertEquals(json.getAsJsonArray("sourcesContent").get(0).getAsString(), content);
+                    var consumer = new SourceMapConsumerV3();
+                    consumer.parse(result);
+                    var origin = Objects.requireNonNull(consumer.getMappingForLine(1, 1));
+                    assertEquals(origin.getOriginalFile(), source);
+                    assertEquals(origin.getLineNumber(), index + 1);
+                    assertEquals(origin.getColumnPosition(), 4);
+                }
+                return null;
+            });
+        }
+        try (var executor = Executors.newFixedThreadPool(4)) {
+            for (var result : executor.invokeAll(tasks)) {
+                result.get();
+            }
+        }
+    }
+
     @Test
     public void decodedLookupsUseTheLastAnchorAtAnOffset() {
         var map = JsonParser.parseString("""

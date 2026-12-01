@@ -1,11 +1,14 @@
 package react4j.css.internal;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -13,7 +16,7 @@ import java.util.TreeSet;
 
 /** Generic checked CSS contributions; collection and linking never interpret a rule language. */
 public record CssFragments(String requester, List<Fragment> fragments) {
-    public record Fragment(String candidate, String orderKey, String css, String sourceMap, CssResource metadata) {
+    public record Fragment(String candidate, String orderKey, String css, JsonObject sourceMap, CssResource metadata) {
         public Fragment {
             if (candidate.isEmpty()
                     || candidate.chars().anyMatch(c -> " \t\n\r\f".indexOf(c) >= 0)
@@ -29,20 +32,34 @@ public record CssFragments(String requester, List<Fragment> fragments) {
             if (1 != classes.size() || !candidate.equals(classes.get(0).name())) {
                 throw new IllegalArgumentException("Utility fragment requires its canonical candidate class");
             }
-            var map = JsonParser.parseString(sourceMap).getAsJsonObject();
-            if (!map.has("version") || !"3".equals(map.get("version").toString()) || !map.has("file")) {
+            sourceMap = sourceMap.deepCopy();
+            if (!sourceMap.has("version")
+                    || !"3".equals(sourceMap.get("version").toString())
+                    || !sourceMap.has("file")) {
                 throw new IllegalArgumentException("Invalid utility fragment source map");
             }
-            SourceMap.project(css, map, List.of(new SourceMap.Span(0, css.length())));
-            sourceMap = map.toString();
+            SourceMap.project(css, sourceMap, List.of(new SourceMap.Span(0, css.length())));
         }
 
-        private JsonObject json() {
+        @Override
+        public JsonObject sourceMap() {
+            return sourceMap.deepCopy();
+        }
+
+        private JsonObject json(Map<JsonElement, Integer> contents) {
             var json = new JsonObject();
             json.addProperty("candidate", candidate);
             json.addProperty("orderKey", orderKey);
             json.addProperty("css", css);
-            json.add("sourceMap", JsonParser.parseString(sourceMap));
+            var map = sourceMap.deepCopy();
+            var indexes = new JsonArray();
+            for (var content : map.getAsJsonArray("sourcesContent")) {
+                indexes.add(contents.computeIfAbsent(content, ignored -> contents.size()));
+            }
+            // Preserve property order when reconstructing the fragment's standard map.
+            map.add("sourcesContent", JsonNull.INSTANCE);
+            json.add("sourceMap", map);
+            json.add("sourceContents", indexes);
             json.add("metadata", JsonParser.parseString(metadata.json()));
             return json;
         }
@@ -63,14 +80,18 @@ public record CssFragments(String requester, List<Fragment> fragments) {
 
     public String json() {
         var json = new JsonObject();
-        json.addProperty("version", 1);
+        json.addProperty("version", 2);
         json.addProperty("requester", requester);
         var values = new JsonArray();
+        var contents = new LinkedHashMap<JsonElement, Integer>();
         fragments.stream()
                 .sorted(Comparator.comparing(
                                 (Fragment value) -> value.metadata().owner())
                         .thenComparing(Fragment::orderKey))
-                .forEach(value -> values.add(value.json()));
+                .forEach(value -> values.add(value.json(contents)));
+        var sources = new JsonArray();
+        contents.keySet().forEach(sources::add);
+        json.add("sourcesContent", sources);
         json.add("fragments", values);
         return json + "\n";
     }
@@ -78,19 +99,40 @@ public record CssFragments(String requester, List<Fragment> fragments) {
     public static CssFragments read(String source, String expectedRequester) {
         try {
             var json = JsonParser.parseString(source).getAsJsonObject();
-            if (!"1".equals(json.get("version").toString())
+            if (!"2".equals(json.get("version").toString())
                     || !expectedRequester.equals(json.get("requester").getAsString())) {
                 throw new IllegalArgumentException("Unsupported utility fragment version or requester");
+            }
+            var contents = json.getAsJsonArray("sourcesContent");
+            for (var content : contents) {
+                if (!content.isJsonNull()
+                        && (!content.isJsonPrimitive()
+                                || !content.getAsJsonPrimitive().isString())) {
+                    throw new IllegalArgumentException("Source content must be a string or null");
+                }
             }
             var fragments = new ArrayList<Fragment>();
             for (var value : json.getAsJsonArray("fragments")) {
                 var entry = value.getAsJsonObject();
                 var metadata = entry.getAsJsonObject("metadata");
+                var map = entry.getAsJsonObject("sourceMap");
+                var indexes = entry.getAsJsonArray("sourceContents");
+                if (indexes.size() != map.getAsJsonArray("sources").size()) {
+                    throw new IllegalArgumentException("Source-content references must match map sources");
+                }
+                var sources = new JsonArray();
+                for (var index : indexes) {
+                    if (!index.isJsonPrimitive() || !index.getAsJsonPrimitive().isNumber()) {
+                        throw new IllegalArgumentException("Source-content reference must be an integer");
+                    }
+                    sources.add(contents.get(index.getAsBigDecimal().intValueExact()));
+                }
+                map.add("sourcesContent", sources);
                 fragments.add(new Fragment(
                         entry.get("candidate").getAsString(),
                         entry.get("orderKey").getAsString(),
                         entry.get("css").getAsString(),
-                        entry.get("sourceMap").toString(),
+                        map,
                         CssResource.read(
                                 metadata.toString(), metadata.get("owner").getAsString())));
             }
@@ -125,7 +167,8 @@ public record CssFragments(String requester, List<Fragment> fragments) {
                     throw new IllegalArgumentException("Conflicting utility expansion " + owner + ":"
                             + fragment.candidate() + " between " + previous.origin() + " and " + located.origin());
                 }
-                if (prior.sourceMap().compareTo(fragment.sourceMap()) > 0) {
+                if (!prior.sourceMap.equals(fragment.sourceMap)
+                        && prior.sourceMap.toString().compareTo(fragment.sourceMap.toString()) > 0) {
                     candidates.put(fragment.candidate(), located);
                 }
             }
@@ -148,10 +191,7 @@ public record CssFragments(String requester, List<Fragment> fragments) {
                     .sorted(Comparator.comparing(Fragment::orderKey))
                     .toList()) {
                 int offset = writer.css().length();
-                writer.appendMapped(
-                        fragment.css(),
-                        JsonParser.parseString(fragment.sourceMap()).getAsJsonObject(),
-                        provider.map());
+                writer.appendMapped(fragment.css(), fragment.sourceMap, provider.map());
                 dependencies.addAll(fragment.metadata().dependencies());
                 if (!metadata.includes().equals(fragment.metadata().includes())) {
                     throw new IllegalArgumentException(
