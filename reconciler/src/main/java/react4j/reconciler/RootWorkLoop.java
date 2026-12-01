@@ -651,8 +651,8 @@ final class RootWorkLoop {
         return effects.mutations.size();
     }
 
-    void queueDeletion(Fiber child, int position) {
-        effects.mutations.add(position, new Deletion(child));
+    void queueDeletion(Fiber child) {
+        effects.mutations.add(new Deletion(child));
     }
 
     void saveResult(@Nullable RenderFailure failure) {

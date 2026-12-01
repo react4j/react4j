@@ -357,6 +357,23 @@ public final class IsolatedSideEffectsTest {
                 trace);
     }
 
+    static void adjacentDeletionOrder() {
+        final var f = new Fixture();
+        final var trace = new ArrayList<String>();
+        captureWarnings(() -> f.render(() -> div(
+                keyed("keep", div(f.probe(trace, "Nested", IsolatedSideEffectsTest::emptySpan))),
+                keyed("a", f.probe(trace, "A1", IsolatedSideEffectsTest::emptySpan)),
+                keyed("a", f.probe(trace, "A2", IsolatedSideEffectsTest::emptySpan)),
+                keyed("b", f.probe(trace, "B1", IsolatedSideEffectsTest::emptySpan)),
+                keyed("b", f.probe(trace, "B2", IsolatedSideEffectsTest::emptySpan)),
+                keyed("tail", f.probe(trace, "Tail", IsolatedSideEffectsTest::emptySpan)))));
+        trace.clear();
+        f.render(() ->
+                div(keyed("keep", div()), keyed("new", f.probe(trace, "New", IsolatedSideEffectsTest::emptySpan))));
+        equal(List.of("A1", "B1", "A2", "B2", "Tail", "Nested", "mount:New"), trace);
+        f.expect("div(div(),span())");
+    }
+
     private static ReactNode lifecycleTree(Fixture f, List<String> trace, boolean show) {
         return div(
                 show

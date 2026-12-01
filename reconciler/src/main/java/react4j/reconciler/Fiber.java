@@ -25,7 +25,6 @@ import react4j.internal.OnComponentWillUnmount;
 import react4j.internal.OnGetSnapshotBeforeUpdate;
 import react4j.internal.OnShouldComponentUpdate;
 import react4j.internal.RuntimeValues;
-import react4j.reconciler.CommitPhase.Deletion;
 import react4j.reconciler.CommitPhase.Effect;
 import react4j.reconciler.CommitPhase.HostAttach;
 import react4j.reconciler.CommitPhase.HostUpdate;
@@ -2062,9 +2061,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
     }
 
     private void queueDeletions(Fiber[] removed, int position) {
-        for (final var child : removed) {
-            root.effects.mutations.add(position++, new Deletion(child));
-        }
+        root.effects.queueDeletions(position, removed, 0);
     }
 
     private static void setHidden(Fiber[] branch, boolean hidden) {

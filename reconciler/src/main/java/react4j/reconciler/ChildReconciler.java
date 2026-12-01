@@ -176,7 +176,7 @@ final class ChildReconciler {
         }
         for (final var child : previous) {
             if (child != candidate) {
-                parent.root.queueDeletion(child, parent.root.mutationCount());
+                parent.root.queueDeletion(child);
             }
         }
         return null != candidate ? candidate : new Fiber(parent.root, parent, kind, type, key);
@@ -410,26 +410,18 @@ final class ChildReconciler {
                 }
                 completed(_parent.root.resultFailure());
             }
+            // Finish matching before recording removals ahead of this list's child effects.
             final var unmatched = _unmatched;
             if (null != unmatched) {
-                for (final var child : unmatched.values()) {
-                    queueDeletion(child);
-                }
+                _parent.root.effects.queueDeletions(_deletionPosition, unmatched.values());
             } else {
-                for (; _cursor < _previous.length; _cursor++) {
-                    queueDeletion(_previous[_cursor]);
-                }
+                _parent.root.effects.queueDeletions(_deletionPosition, _previous, _cursor);
             }
             final var next = _next;
             if (null != next || _position != _previous.length) {
                 _parent.children = Fiber.sliceChildren(null == next ? _previous : next, 0, _position);
             }
             _complete.finish(_failure);
-        }
-
-        private void queueDeletion(Fiber child) {
-            // Complete matching before removing old children, but commit removals before this list's child effects.
-            _parent.root.queueDeletion(child, _deletionPosition++);
         }
 
         private void completed(@Nullable RenderFailure failure) {
@@ -462,12 +454,20 @@ final class ChildReconciler {
                     return child;
                 }
                 final var unmatched = new LinkedHashMap<Object, Fiber>();
+                ArrayList<Fiber> duplicates = null;
                 for (; _cursor < _previous.length; _cursor++) {
                     final var leftover = _previous[_cursor];
                     final var duplicate = unmatched.put(reconciliationKey(leftover), leftover);
                     if (null != duplicate) {
-                        queueDeletion(duplicate);
+                        if (null == duplicates) {
+                            duplicates = new ArrayList<>();
+                        }
+                        duplicates.add(duplicate);
                     }
+                }
+                if (null != duplicates) {
+                    _parent.root.effects.queueDeletions(_deletionPosition, duplicates);
+                    _deletionPosition += duplicates.size();
                 }
                 _unmatched = unmatched;
             }

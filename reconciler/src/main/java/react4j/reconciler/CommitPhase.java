@@ -1,6 +1,7 @@
 package react4j.reconciler;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -19,6 +20,34 @@ final class CommitPhase {
 
     CommitPhase(RootWorkLoop root) {
         this.root = root;
+    }
+
+    void queueDeletions(int position, Fiber[] children, int start) {
+        if (start == children.length) {
+            return;
+        }
+        final List<CommitEffect> deletions =
+                position == mutations.size() ? mutations : new ArrayList<>(children.length - start);
+        for (int i = start; i < children.length; i++) {
+            deletions.add(new Deletion(children[i]));
+        }
+        if (mutations != deletions) {
+            mutations.addAll(position, deletions);
+        }
+    }
+
+    void queueDeletions(int position, Collection<Fiber> children) {
+        if (children.isEmpty()) {
+            return;
+        }
+        final List<CommitEffect> deletions =
+                position == mutations.size() ? mutations : new ArrayList<>(children.size());
+        for (final var child : children) {
+            deletions.add(new Deletion(child));
+        }
+        if (mutations != deletions) {
+            mutations.addAll(position, deletions);
+        }
     }
 
     void clear() {

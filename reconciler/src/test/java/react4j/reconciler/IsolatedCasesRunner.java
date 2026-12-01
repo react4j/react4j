@@ -237,6 +237,9 @@ public final class IsolatedCasesRunner {
         runner.accept(
                 "ReactElement captures its creating component instance", () -> IsolatedSideEffectsTest.elementOwner());
         runner.accept(
+                "Child reconciliation preserves adjacent deletion order",
+                IsolatedSideEffectsTest::adjacentDeletionOrder);
+        runner.accept(
                 "ReactCreateRef rejects invalid ref objects in development",
                 () -> IsolatedSideEffectsTest.invalidRefObjects(development));
         runner.accept("ReactTestRenderer basic host output", () -> IsolatedTestRendererTest.basicOutput());
