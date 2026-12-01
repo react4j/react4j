@@ -14,10 +14,17 @@ import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
+import org.jspecify.annotations.Nullable;
 
 /** The deterministic collection shared by one JavaScript link and its CSS variants. */
 public record CssCatalogue(Map<String, Resource> resources, String digest, Map<String, AssetResource> assets) {
+    private record Snapshot(Map<String, Path> files, CssCatalogue catalogue) {}
+
+    // Sequential workers retain one catalogue, checking current paths and contents on every request.
+    private static @Nullable Snapshot last;
+
     public record Resource(CssResource metadata, String css, JsonObject map) {}
 
     public CssCatalogue {
@@ -51,15 +58,29 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
                 }
             }
         }
-        var definitions = new TreeMap<String, Resource>();
-        var assets = new TreeMap<String, AssetResource>();
-        var fragments = new ArrayList<CssFragments.Located>();
+        var contents = new TreeMap<String, String>();
         var hash = sha256();
         for (var entry : files.entrySet()) {
             String name = entry.getKey();
             String content = Files.readString(entry.getValue());
+            contents.put(name, content);
             hash.update(
                     (name.length() + ":" + name + content.length() + ":" + content).getBytes(StandardCharsets.UTF_8));
+        }
+        String digest = HexFormat.of().formatHex(hash.digest());
+        var previous = last;
+        if (null != inputs
+                && null != previous
+                && previous.files().equals(files)
+                && previous.catalogue().digest().equals(digest)) {
+            return previous.catalogue();
+        }
+        var definitions = new TreeMap<String, Resource>();
+        var assets = new TreeMap<String, AssetResource>();
+        var fragments = new ArrayList<CssFragments.Located>();
+        for (var entry : files.entrySet()) {
+            String name = entry.getKey();
+            String content = Objects.requireNonNull(contents.get(name));
             if (name.endsWith(".css.fragments.json")) {
                 String requester = name.substring(0, name.length() - ".css.fragments.json".length())
                         .replace('/', '.');
@@ -98,12 +119,15 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
             definitions.put(
                     owner,
                     new Resource(
-                            CssResource.read(Files.readString(metadataPath), owner),
+                            CssResource.read(Objects.requireNonNull(contents.get(name + ".json")), owner),
                             content.substring(0, content.length() - reference.length()),
-                            readMap(mapPath, file)));
+                            readMap(Objects.requireNonNull(contents.get(name + ".map")), mapPath, file)));
         }
-        return new CssCatalogue(
-                CssFragments.merge(definitions, fragments), HexFormat.of().formatHex(hash.digest()), assets);
+        var catalogue = new CssCatalogue(CssFragments.merge(definitions, fragments), digest, assets);
+        if (null != inputs) {
+            last = new Snapshot(Map.copyOf(files), catalogue);
+        }
+        return catalogue;
     }
 
     static MessageDigest sha256() {
@@ -122,9 +146,9 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
                 || name.endsWith(".css.fragments.json");
     }
 
-    private static JsonObject readMap(Path path, String cssName) throws IOException {
+    private static JsonObject readMap(String source, Path path, String cssName) {
         try {
-            var map = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            var map = JsonParser.parseString(source).getAsJsonObject();
             if (!map.has("version")
                     || !"3".equals(map.get("version").toString())
                     || !map.has("file")

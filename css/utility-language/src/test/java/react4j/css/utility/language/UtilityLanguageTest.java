@@ -104,9 +104,12 @@ public final class UtilityLanguageTest {
                         .get(0)
                         .css());
         assertNotEquals(changed.fingerprint(), library.fingerprint());
-        assertEquals(
-                UtilityLanguage.readPrepared(library.prepared().json()).json(),
-                library.prepared().json());
+        var prepared = UtilityLanguage.readPrepared(library.prepared().json());
+        assertEquals(prepared.json(), library.prepared().json());
+        var restored = UtilityLanguage.bind(prepared, library.owner(), library.bindings());
+        assertEquals(restored.json(), library.json());
+        var candidates = List.of("flex", "p-panel", "th:hover:bg-link", "missing", "p-[red]");
+        assertEquals(UtilityLanguage.expand(restored, candidates), UtilityLanguage.expand(library, candidates));
         var first = UtilityLanguage.expand(library, List.of("p-4", "p-2"));
         assertEquals(first, UtilityLanguage.expand(library, List.of("p-2", "p-4")));
         assertEquals(
@@ -114,7 +117,7 @@ public final class UtilityLanguageTest {
         expectThrows(
                 IllegalArgumentException.class,
                 () -> UtilityLanguage.readPrepared(
-                        library.prepared().json().replace("\"version\":1", "\"version\":0")));
+                        library.prepared().json().replace("\"version\":2", "\"version\":0")));
     }
 
     @Test

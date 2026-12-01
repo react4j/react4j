@@ -194,11 +194,29 @@ public final class AuthoringFeedbackTest {
         expectThrows(IllegalArgumentException.class, () -> UtilityLanguage.readChecked(wrongKind.toString()));
         var badSource = JsonParser.parseString(library.prepared().json()).getAsJsonObject();
         badSource.addProperty("text", "@utility-rules; @utility x;");
-        assertEquals(
-                expectThrows(UtilityLanguage.Failure.class, () -> UtilityLanguage.readPrepared(badSource.toString()))
-                        .diagnostic()
-                        .code(),
-                "U_SYNTAX");
+        assertTrue(String.valueOf(expectThrows(
+                                IllegalArgumentException.class,
+                                () -> UtilityLanguage.readPrepared(badSource.toString()))
+                        .getMessage())
+                .contains("model differs from its source"));
+        for (String field : List.of("model", "sourceDigest")) {
+            var value = JsonParser.parseString(library.prepared().json()).getAsJsonObject();
+            value.remove(field);
+            assertTrue(String.valueOf(expectThrows(
+                                    IllegalArgumentException.class,
+                                    () -> UtilityLanguage.readPrepared(value.toString()))
+                            .getMessage())
+                    .contains("descriptor"));
+        }
+        for (String field : List.of("scales", "tokens", "utilities", "variants", "support")) {
+            var value = JsonParser.parseString(library.prepared().json()).getAsJsonObject();
+            value.getAsJsonObject("model").remove(field);
+            assertTrue(String.valueOf(expectThrows(
+                                    IllegalArgumentException.class,
+                                    () -> UtilityLanguage.readPrepared(value.toString()))
+                            .getMessage())
+                    .contains("descriptor"));
+        }
         var badChecked = JsonParser.parseString(library.json()).getAsJsonObject();
         badChecked.addProperty("text", "@utility-rules; @utility x;");
         expectThrows(UtilityLanguage.Failure.class, () -> UtilityLanguage.readChecked(badChecked.toString()));
@@ -362,6 +380,21 @@ public final class AuthoringFeedbackTest {
                         new UtilityLanguage.Origin("Rules.java", offset, offset + 1, source + 7, 14));
             }
         }
+    }
+
+    @Test
+    public void preparedModelsPreserveCompleteAuthoredSources() {
+        String original = "// 😀 source\nclass Rules {\n" + RULES + "\n}";
+        var prepared = UtilityLanguage.prepare(mappedSource(RULES, original));
+        var restored = UtilityLanguage.readPrepared(prepared.json());
+        var bindings = new UtilityLanguage.Bindings(Set.of());
+        var candidates = List.of("pad-4", "hover:flex", "missing");
+        var expected = UtilityLanguage.expand(UtilityLanguage.bind(prepared, "demo.Rules", bindings), candidates);
+        var actual = UtilityLanguage.expand(UtilityLanguage.bind(restored, "demo.Rules", bindings), candidates);
+        assertEquals(actual, expected);
+        var map = JsonParser.parseString(actual.expansions().get(0).sourceMap()).getAsJsonObject();
+        assertEquals(map.getAsJsonArray("sources").get(0).getAsString(), "Rules.java");
+        assertEquals(map.getAsJsonArray("sourcesContent").get(0).getAsString(), original);
     }
 
     @Test

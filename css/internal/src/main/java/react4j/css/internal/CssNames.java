@@ -186,6 +186,18 @@ public record CssNames(Policy policy, List<Entry> entries) {
                 }
             }
         }
+        if (!policy.compressed()) {
+            return new CssNames(
+                    policy,
+                    symbols.entrySet().stream()
+                            .map(item -> new Entry(
+                                    item.getKey(),
+                                    item.getValue().value(),
+                                    item.getValue().value(),
+                                    item.getValue().stable(),
+                                    getters.getOrDefault(item.getKey(), List.of())))
+                            .toList());
+        }
         var reserved = new HashSet<>(RESERVED);
         reserved.addAll(CssFontValues.RESERVED);
         var insensitive = new HashSet<String>();
@@ -217,7 +229,7 @@ public record CssNames(Policy policy, List<Entry> entries) {
             var id = item.getKey();
             var symbol = item.getValue();
             String compiled = symbol.value();
-            if (policy.compressed() && !symbol.stable()) {
+            if (!symbol.stable()) {
                 do {
                     compiled = (SymbolKind.PROPERTY == symbol.kind() || SymbolKind.ANCHOR == symbol.kind() ? "--" : "")
                             + policy.prefix()

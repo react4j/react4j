@@ -31,7 +31,9 @@ import react4j.css.internal.SourceMap;
 
 /** Pure JVM rule preparation, checking and stateless expansion. No operation performs I/O. */
 public final class UtilityLanguage {
-    private static final int VERSION = 1;
+    private static int version(String kind) {
+        return "prepared".equals(kind) ? 2 : 1;
+    }
 
     static final class Locations {
         private final Source source;
@@ -212,11 +214,13 @@ public final class UtilityLanguage {
 
     public static final class Prepared {
         private final RuleLibrary rules;
+        private final String sourceDigest;
         private final String probeProperty;
 
         private Prepared(RuleLibrary rules) {
             this.rules = rules;
-            probeProperty = "react4j-utility-" + digest(rules.source.text());
+            sourceDigest = digest(rules.source.text());
+            probeProperty = "react4j-utility-" + sourceDigest;
         }
 
         public Source source() {
@@ -224,7 +228,10 @@ public final class UtilityLanguage {
         }
 
         public String json() {
-            return envelope("prepared", rules.source).toString();
+            var json = envelope("prepared", rules.source);
+            json.addProperty("sourceDigest", sourceDigest);
+            json.add("model", rules.json());
+            return json.toString();
         }
 
         public Map<String, String> scales() {
@@ -370,7 +377,15 @@ public final class UtilityLanguage {
 
     public static Prepared readPrepared(String json) {
         try {
-            return prepare(readSource(descriptor(json, "prepared")));
+            var value = descriptor(json, "prepared");
+            var source = readSource(value);
+            var prepared = new Prepared(RuleLibrary.read(
+                    source, new Locations(source), Objects.requireNonNull(value.getAsJsonObject("model"))));
+            stringField(value, "sourceDigest");
+            if (!prepared.sourceDigest.equals(value.get("sourceDigest").getAsString())) {
+                throw new IllegalArgumentException("Prepared rule model differs from its source");
+            }
+            return prepared;
         } catch (Failure e) {
             throw e;
         } catch (RuntimeException e) {
@@ -1000,7 +1015,7 @@ public final class UtilityLanguage {
 
     private static JsonObject envelope(String kind, Source source) {
         var json = new JsonObject();
-        json.addProperty("version", VERSION);
+        json.addProperty("version", version(kind));
         json.addProperty("kind", kind);
         json.addProperty("source", source.name());
         json.addProperty("text", source.text());
@@ -1069,7 +1084,7 @@ public final class UtilityLanguage {
         if (null == version
                 || !version.isJsonPrimitive()
                 || !version.getAsJsonPrimitive().isNumber()
-                || 0 != version.getAsBigDecimal().compareTo(BigDecimal.valueOf(VERSION))) {
+                || 0 != version.getAsBigDecimal().compareTo(BigDecimal.valueOf(version(kind)))) {
             throw new IllegalArgumentException("Unsupported utility language descriptor version");
         }
         for (String field : List.of("kind", "source", "text", "sourceMap")) {

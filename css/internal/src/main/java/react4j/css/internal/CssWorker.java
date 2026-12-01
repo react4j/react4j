@@ -15,7 +15,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** Sequential Bazel worker transport; each action reads its current inputs without retained build state. */
+/** Sequential Bazel worker transport with request-local input inventories. */
 public final class CssWorker {
     private static final ThreadLocal<List<String>> INPUT_FILES = new ThreadLocal<>();
 

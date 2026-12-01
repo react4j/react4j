@@ -465,6 +465,38 @@ public final class AssetBundleTest {
     }
 
     @Test
+    public void developmentMapsRequireGeneratedModuleDeclarations() throws Exception {
+        var directory = Files.createTempDirectory("asset-development-module");
+        try {
+            var tree = input(false, "tree");
+            try (var paths = Files.walk(tree)) {
+                for (var path : paths.toList()) {
+                    var target = directory.resolve(tree.relativize(path));
+                    if (Files.isDirectory(path)) {
+                        Files.createDirectories(target);
+                    } else {
+                        Files.copy(path, target);
+                    }
+                }
+            }
+            var link = CssLink.read(Files.readString(input(false, "config")));
+            var binding = directory.resolve(link.assets().get(0).source());
+            String original = Files.readString(binding);
+            Files.delete(binding);
+            Files.writeString(binding, original.replace("goog.module(", "wrong.module("));
+            var empty = directory.resolve("empty.map");
+            Files.writeString(empty, "");
+            var error = expectThrows(
+                    IllegalArgumentException.class,
+                    () -> AssetJavaScript.mapping(
+                            Files.readString(input(false, "javascript")), empty, link, List.of(directory)));
+            assertTrue(String.valueOf(error.getMessage()).contains("no module declaration"), error.getMessage());
+        } finally {
+            delete(directory);
+        }
+    }
+
+    @Test
     public void developmentFinalizationChecksTokensAndSupportsSuppliedAndEmptyMaps() throws Exception {
         var directory = Files.createTempDirectory("asset-development-finalize");
         try {

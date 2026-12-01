@@ -1,5 +1,7 @@
 package react4j.css.utility.language;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -9,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import react4j.css.internal.CssLexical;
@@ -23,7 +26,7 @@ final class RuleLibrary {
     record Tokens(String type, Map<String, String> values, Map<String, Integer> offsets, int offset) {
         Tokens {
             values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
-            offsets = Map.copyOf(offsets);
+            offsets = Collections.unmodifiableMap(new TreeMap<>(offsets));
         }
     }
 
@@ -50,6 +53,33 @@ final class RuleLibrary {
     }
 
     record Match(Rule rule, String value, String source) {}
+
+    private record Model(
+            Map<String, String> scales,
+            Map<String, Tokens> tokens,
+            List<Rule> utilities,
+            List<Rule> variants,
+            List<RuleSyntax.Node> support) {}
+
+    JsonObject json() {
+        return new Gson()
+                .toJsonTree(new Model(scales, tokens, utilities, variants, support))
+                .getAsJsonObject();
+    }
+
+    static RuleLibrary read(UtilityLanguage.Source source, UtilityLanguage.Locations locations, JsonObject json) {
+        return new RuleLibrary(source, locations, Objects.requireNonNull(new Gson().fromJson(json, Model.class)));
+    }
+
+    private RuleLibrary(UtilityLanguage.Source source, UtilityLanguage.Locations locations, Model model) {
+        this.source = source;
+        this.locations = locations;
+        scales.putAll(model.scales());
+        tokens.putAll(model.tokens());
+        utilities.addAll(model.utilities());
+        variants.addAll(model.variants());
+        support.addAll(model.support());
+    }
 
     final UtilityLanguage.Source source;
     final UtilityLanguage.Locations locations;
