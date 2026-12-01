@@ -17,10 +17,10 @@ final class WorkScheduler {
     private static boolean _unbatched;
     private static @Nullable RootWorkLoop _lastCommittedRoot;
     private static int _nestedUpdateCount;
-    static final ArrayDeque<RootWorkLoop> PENDING = new ArrayDeque<>();
-    static final LinkedHashSet<RootWorkLoop> INTERACTIVE = new LinkedHashSet<>();
-    static final LinkedHashSet<RootWorkLoop> SYNCHRONOUS = new LinkedHashSet<>();
-    static final LinkedHashSet<RootWorkLoop> SCHEDULED = new LinkedHashSet<>();
+    private static final ArrayDeque<RootWorkLoop> PENDING = new ArrayDeque<>();
+    private static final LinkedHashSet<RootWorkLoop> INTERACTIVE = new LinkedHashSet<>();
+    private static final LinkedHashSet<RootWorkLoop> SYNCHRONOUS = new LinkedHashSet<>();
+    private static final LinkedHashSet<RootWorkLoop> SCHEDULED = new LinkedHashSet<>();
     private static final WeakKeys<ReconcilerScheduler, Double> EVENT_TIMES = new WeakKeys<>();
 
     private WorkScheduler() {}
@@ -145,7 +145,7 @@ final class WorkScheduler {
         for (var root = selectRoot(scheduler, scheduler.now());
                 null != root;
                 root = selectRoot(scheduler, scheduler.now())) {
-            root.cancelSlice();
+            cancelSlice(root);
             root.endWait(true);
             root.runSlice(true, false, true);
         }
@@ -162,15 +162,86 @@ final class WorkScheduler {
         return now;
     }
 
-    static @Nullable RootWorkLoop selectRoot(ReconcilerScheduler scheduler, double latest) {
+    static boolean isRenderingAt(ReconcilerScheduler scheduler, double expiration) {
+        for (final var root : SCHEDULED) {
+            if (root.scheduler == scheduler && root.isRenderingAt(expiration)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void enqueueLegacy(RootWorkLoop root) {
+        if (!root._queued) {
+            PENDING.addLast(root);
+            root._queued = true;
+        }
+        checkNestedUpdates();
+        flush();
+    }
+
+    static void removeLegacy(RootWorkLoop root) {
+        if (root._queued) {
+            PENDING.remove(root);
+            root._queued = false;
+        }
+    }
+
+    static void enqueueSynchronous(RootWorkLoop root) {
+        SYNCHRONOUS.add(root);
+        flush();
+    }
+
+    static void markInteractive(RootWorkLoop root) {
+        INTERACTIVE.add(root);
+    }
+
+    static void finishConcurrentWork(RootWorkLoop root, double pendingExpiration, boolean interactiveRemaining) {
+        if (0 < pendingExpiration) {
+            SYNCHRONOUS.remove(root);
+        }
+        if (!interactiveRemaining) {
+            INTERACTIVE.remove(root);
+        }
+    }
+
+    static void markScheduled(RootWorkLoop root) {
+        SCHEDULED.add(root);
+    }
+
+    static void removeScheduled(RootWorkLoop root) {
+        SCHEDULED.remove(root);
+    }
+
+    static void runScheduled(RootWorkLoop callbackRoot) {
+        final var scheduler = callbackRoot.scheduler;
+        startEvent(scheduler);
+        var root = selectRoot(scheduler, Double.POSITIVE_INFINITY);
+        if (null == root) {
+            root = callbackRoot;
+        } else if (root != callbackRoot) {
+            root.cancelCallback();
+            callbackRoot.scheduleSlice();
+        }
+        final var expired = root.expiration() <= root.now();
+        root.endWait(expired);
+        root.runSlice(expired, false, expired);
+    }
+
+    private static void cancelSlice(RootWorkLoop root) {
+        root.cancelCallback();
+        removeScheduled(root);
+    }
+
+    private static @Nullable RootWorkLoop selectRoot(ReconcilerScheduler scheduler, double latest) {
         RootWorkLoop selected = null;
+        var selectedExpiration = Double.POSITIVE_INFINITY;
         for (final var root : SCHEDULED) {
             if (root.scheduler == scheduler) {
                 final var expiration = root.expiration();
-                if (expiration < Double.POSITIVE_INFINITY
-                        && expiration <= latest
-                        && (null == selected || expiration < selected.expiration())) {
+                if (expiration <= latest && expiration < selectedExpiration) {
                     selected = root;
+                    selectedExpiration = expiration;
                 }
             }
         }
@@ -203,7 +274,7 @@ final class WorkScheduler {
         while (!roots.isEmpty()) {
             final var root = roots.iterator().next();
             roots.remove(root);
-            root.cancelSlice();
+            cancelSlice(root);
             root.runSlice(true);
         }
     }

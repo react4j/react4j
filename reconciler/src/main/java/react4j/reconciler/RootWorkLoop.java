@@ -50,7 +50,7 @@ final class RootWorkLoop {
     private boolean _initialized;
     private int _scheduled;
     double _activeExpiration = Double.POSITIVE_INFINITY;
-    // Membership in the legacy FIFO is independent of concurrent slice and priority scheduling.
+    // WorkScheduler tracks legacy FIFO membership independently of concurrent slices.
     boolean _queued;
     private boolean _preparedCommit;
     private boolean _interrupted;
@@ -199,12 +199,7 @@ final class RootWorkLoop {
         if (null != callback) {
             _callbacks.add(callback);
         }
-        if (!_queued) {
-            WorkScheduler.PENDING.addLast(this);
-            _queued = true;
-        }
-        WorkScheduler.checkNestedUpdates();
-        WorkScheduler.flush();
+        WorkScheduler.enqueueLegacy(this);
     }
 
     private void recordLegacyProfilerInteractions() {
@@ -227,23 +222,21 @@ final class RootWorkLoop {
         final var window = urgent ? INTERACTIVE_EXPIRATION_MS : NORMAL_EXPIRATION_MS;
         final var bucket = urgent ? 100 : 250;
         final var expiration = (Math.floor((WorkScheduler.eventTime(scheduler) + window) / bucket) + 1) * bucket;
-        for (final var root : WorkScheduler.SCHEDULED) {
-            if (root.scheduler == scheduler && root._activeExpiration == expiration && 0 == root._fallbackTimer) {
-                // Keep this update out of the batch already rendering at that deadline.
-                return expiration + 10;
-            }
-        }
-        return expiration;
+        // Keep this update out of the batch already rendering at that deadline.
+        return WorkScheduler.isRenderingAt(scheduler, expiration) ? expiration + 10 : expiration;
+    }
+
+    boolean isRenderingAt(double expiration) {
+        return _activeExpiration == expiration && 0 == _fallbackTimer;
     }
 
     private void enqueueWork(PendingWork work) {
         _work.add(work);
         if (0 == work.expiration) {
-            WorkScheduler.SYNCHRONOUS.add(this);
-            WorkScheduler.flush();
+            WorkScheduler.enqueueSynchronous(this);
         } else if (this != _renderingRoot || _committing) {
             if (work.urgent) {
-                WorkScheduler.INTERACTIVE.add(this);
+                WorkScheduler.markInteractive(this);
             }
             scheduleSlice();
         }
@@ -262,9 +255,9 @@ final class RootWorkLoop {
         return Math.min(_activeExpiration, pendingExpiration());
     }
 
-    private void scheduleSlice() {
+    void scheduleSlice() {
         if (0 == _scheduled) {
-            WorkScheduler.SCHEDULED.add(this);
+            WorkScheduler.markScheduled(this);
             if (null != timing) {
                 timing.startWaiting((long) Math.max(0, expiration() - now()));
             }
@@ -272,12 +265,7 @@ final class RootWorkLoop {
         }
     }
 
-    void cancelSlice() {
-        cancelCallback();
-        WorkScheduler.SCHEDULED.remove(this);
-    }
-
-    private void cancelCallback() {
+    void cancelCallback() {
         if (0 != _scheduled) {
             scheduler.cancel(_scheduled);
             _scheduled = 0;
@@ -286,19 +274,7 @@ final class RootWorkLoop {
 
     private void runScheduled() {
         _scheduled = 0;
-        WorkScheduler.startEvent(scheduler);
-        final var selected = WorkScheduler.selectRoot(scheduler, Double.POSITIVE_INFINITY);
-        if (null != selected && selected != this) {
-            selected.cancelCallback();
-            scheduleSlice();
-            final var expired = selected.expiration() <= selected.now();
-            selected.endWait(expired);
-            selected.runSlice(expired, false, expired);
-        } else {
-            final var expired = expiration() <= now();
-            endWait(expired);
-            runSlice(expired, false, expired);
-        }
+        WorkScheduler.runScheduled(this);
     }
 
     void endWait(boolean expired) {
@@ -328,7 +304,7 @@ final class RootWorkLoop {
 
     void runSlice(boolean synchronous, boolean fallbackReady, boolean includeExpired) {
         if (null == _renderUndo && _work.isEmpty()) {
-            WorkScheduler.SCHEDULED.remove(this);
+            WorkScheduler.removeScheduled(this);
             return;
         }
         if (fallbackReady) {
@@ -416,7 +392,7 @@ final class RootWorkLoop {
             if (!_work.isEmpty() && 0 < pendingExpiration()) {
                 scheduleSlice();
             } else if (0 == _scheduled) {
-                WorkScheduler.SCHEDULED.remove(this);
+                WorkScheduler.removeScheduled(this);
                 if (null == _renderUndo && _work.isEmpty()) {
                     endWait(false);
                 }
@@ -485,12 +461,8 @@ final class RootWorkLoop {
     }
 
     private void completeConcurrentRender(boolean synchronous) {
-        if (0 < pendingExpiration()) {
-            WorkScheduler.SYNCHRONOUS.remove(this);
-        }
-        if (_work.stream().noneMatch(work -> work.urgent && 0 < work.expiration)) {
-            WorkScheduler.INTERACTIVE.remove(this);
-        }
+        WorkScheduler.finishConcurrentWork(
+                this, pendingExpiration(), _work.stream().anyMatch(work -> work.urgent && 0 < work.expiration));
         final var delay = _fallbackDeadline - now();
         if (!synchronous && null == _renderFailure && 0 < delay) {
             _fallbackTimer = scheduler.schedule(() -> runSlice(false, true, false), (int) Math.ceil(delay));
@@ -568,10 +540,7 @@ final class RootWorkLoop {
         if (WorkScheduler.isWorking()) {
             enqueue(unregister);
         } else {
-            if (_queued) {
-                WorkScheduler.PENDING.remove(this);
-                _queued = false;
-            }
+            WorkScheduler.removeLegacy(this);
             _callbacks.add(unregister);
             runLegacy();
         }
