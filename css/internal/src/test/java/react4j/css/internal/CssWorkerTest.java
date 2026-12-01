@@ -18,9 +18,206 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.testng.annotations.Test;
 
 public final class CssWorkerTest {
+    @Test
+    public void resourceProjectionPreservesBytesAndRemovesOldInputs() throws Exception {
+        var directory = Files.createTempDirectory("css-resources");
+        try {
+            var tree = Files.createDirectory(directory.resolve("input"));
+            var input = Files.createDirectory(tree.resolve("demo"));
+            var output = directory.resolve("output");
+            String source = "class Button { /* complete Java source */ }";
+            write(tree, "demo/Button", ".root{color:red;}", source);
+            Files.writeString(
+                    input.resolve("Button.css.fragments.json"), new CssFragments("demo.Button", List.of()).json());
+            Files.writeString(
+                    input.resolve("Media.assets.json"),
+                    new AssetResource(
+                                    "demo.Media",
+                                    "demo.Assets_Media",
+                                    List.of(new AssetResource.Binding("icon", "demo/icon.svg")))
+                            .json());
+            Files.writeString(input.resolve("View.js"), "JavaScript is not a CSS input");
+            Files.writeString(input.resolve("View.js.map"), "JavaScript map");
+            CssLink.main(new String[] {"--project-resources", tree.toString(), output.toString()});
+            try (var paths = Files.walk(output)) {
+                assertEquals(
+                        paths.filter(Files::isRegularFile)
+                                .map(output::relativize)
+                                .collect(Collectors.toSet()),
+                        Set.of(
+                                Path.of("demo", "Button.css"),
+                                Path.of("demo", "Button.css.map"),
+                                Path.of("demo", "Button.css.json"),
+                                Path.of("demo", "Button.css.fragments.json"),
+                                Path.of("demo", "Media.assets.json")));
+            }
+            for (String name : List.of(
+                    "Button.css",
+                    "Button.css.map",
+                    "Button.css.json",
+                    "Button.css.fragments.json",
+                    "Media.assets.json")) {
+                assertEquals(
+                        Files.readAllBytes(output.resolve("demo/" + name)), Files.readAllBytes(input.resolve(name)));
+            }
+            var catalogue = CssCatalogue.read(List.of(output));
+            assertEquals(catalogue.resources().keySet(), Set.of("demo.Button"));
+            assertEquals(catalogue.assets().keySet(), Set.of("demo.Media"));
+            assertTrue(String.valueOf(
+                            expectThrows(IllegalArgumentException.class, () -> CssCatalogue.read(List.of(tree, output)))
+                                    .getMessage())
+                    .contains("Duplicate CSS resource"));
+            var outside = directory.resolve("Outside.css");
+            Files.writeString(outside, "body{color:blue;}");
+            var requests = new StringBuilder();
+            for (int id = 1; id <= 2; id++) {
+                var request = new JsonObject();
+                request.addProperty("requestId", id);
+                var arguments = new JsonArray();
+                List.of("--project-resources", tree.toString(), output.toString())
+                        .forEach(arguments::add);
+                request.add("arguments", arguments);
+                var inputs = new JsonArray();
+                try (var paths = Files.walk(tree)) {
+                    for (var path : paths.filter(Files::isRegularFile).toList()) {
+                        if (1 == id || !path.getFileName().toString().endsWith(".assets.json")) {
+                            var entry = new JsonObject();
+                            entry.addProperty("path", path.toString());
+                            inputs.add(entry);
+                        }
+                    }
+                }
+                var sibling = new JsonObject();
+                sibling.addProperty("path", outside.toString());
+                inputs.add(sibling);
+                request.add("inputs", inputs);
+                requests.append(request).append('\n');
+            }
+            var responses = new StringWriter();
+            CssWorker.serve(
+                    new BufferedReader(new StringReader(requests.toString())),
+                    new BufferedWriter(responses),
+                    args -> CssLink.main(args.toArray(String[]::new)));
+            var lines =
+                    responses.toString().lines().map(JsonParser::parseString).toList();
+            assertEquals(lines.size(), 2);
+            for (var line : lines) {
+                assertEquals(line.getAsJsonObject().get("exitCode").getAsInt(), 0, line.toString());
+            }
+            assertFalse(Files.exists(output.resolve("Outside.css")));
+            assertTrue(Files.exists(input.resolve("Media.assets.json")));
+            assertFalse(Files.exists(output.resolve("demo/Media.assets.json")));
+            for (var overlapping : List.of(tree, input, directory)) {
+                expectThrows(IllegalArgumentException.class, () -> CssCatalogue.project(tree, overlapping));
+            }
+            assertTrue(Files.exists(input.resolve("Button.css")));
+            String css = Files.readString(output.resolve("demo/Button.css"));
+            String updated = source + "\n// new Java text outside the CSS";
+            write(tree, "demo/Button", ".root{color:red;}", updated);
+            CssCatalogue.project(tree, output);
+            assertEquals(Files.readString(output.resolve("demo/Button.css")), css);
+            assertEquals(
+                    JsonParser.parseString(Files.readString(output.resolve("demo/Button.css.map")))
+                            .getAsJsonObject()
+                            .getAsJsonArray("sourcesContent")
+                            .get(0)
+                            .getAsString(),
+                    updated);
+            if ("/".equals(input.getFileSystem().getSeparator())) {
+                var literalPath = input.resolve("literal\\name.css");
+                Files.writeString(literalPath, "body{color:gold;}");
+                CssCatalogue.project(tree, output);
+                assertEquals(
+                        Files.readString(output.resolve("demo").resolve(literalPath.getFileName())),
+                        "body{color:gold;}");
+                assertFalse(Files.exists(output.resolve("demo/literal/name.css")));
+            }
+            Files.move(input, input.resolveSibling("renamed"));
+            CssCatalogue.project(tree, output);
+            assertFalse(Files.exists(output.resolve("demo")));
+            assertEquals(Files.readString(output.resolve("renamed/Button.css")), css);
+            try (var paths = Files.walk(input.resolveSibling("renamed"))) {
+                for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+            CssCatalogue.project(tree, output);
+            try (var paths = Files.list(output)) {
+                assertEquals(paths.count(), 0);
+            }
+        } finally {
+            try (var paths = Files.walk(directory)) {
+                for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void resourceProjectionUsesAnEmptyWorkerInventoryWithoutReadingTheTree() throws Exception {
+        var directory = Files.createTempDirectory("css-resources-empty");
+        try {
+            var input = directory.resolve("input");
+            var output = directory.resolve("output");
+            var request = new JsonObject();
+            request.addProperty("requestId", 1);
+            var arguments = new JsonArray();
+            List.of("--project-resources", input.toString(), output.toString()).forEach(arguments::add);
+            request.add("arguments", arguments);
+            request.add("inputs", new JsonArray());
+            var responses = new StringWriter();
+            CssWorker.serve(
+                    new BufferedReader(new StringReader(request + "\n")),
+                    new BufferedWriter(responses),
+                    args -> CssLink.main(args.toArray(String[]::new)));
+            assertEquals(
+                    JsonParser.parseString(responses.toString())
+                            .getAsJsonObject()
+                            .get("exitCode")
+                            .getAsInt(),
+                    0,
+                    responses.toString());
+            assertFalse(Files.exists(input));
+            try (var paths = Files.list(output)) {
+                assertEquals(paths.count(), 0);
+            }
+            expectThrows(IOException.class, () -> CssCatalogue.project(input, output));
+        } finally {
+            try (var paths = Files.walk(directory)) {
+                for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void resourceProjectionRejectsOverlapThroughASymbolicParent() throws Exception {
+        if (!"/".equals(Path.of(".").getFileSystem().getSeparator())) {
+            return;
+        }
+        var directory = Files.createTempDirectory("css-resources-overlap");
+        try {
+            var tree = Files.createDirectory(directory.resolve("input"));
+            var file = tree.resolve("Button.css");
+            Files.writeString(file, ".root{color:red;}");
+            var alias = Files.createSymbolicLink(directory.resolve("alias"), directory);
+            expectThrows(IllegalArgumentException.class, () -> CssCatalogue.project(tree, alias.resolve("input")));
+            assertEquals(Files.readString(file), ".root{color:red;}");
+        } finally {
+            try (var paths = Files.walk(directory)) {
+                for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
+    }
+
     @Test
     public void cataloguesReuseOnlyMatchingFilesAndCompleteSourceContents() throws Exception {
         var directory = Files.createTempDirectory("css-worker-catalogue");
@@ -128,16 +325,17 @@ public final class CssWorkerTest {
     }
 
     private static void write(Path tree, String owner, String css, String source) throws IOException {
-        Files.writeString(tree.resolve(owner + ".css"), css + SourceMap.reference(owner + ".css"));
+        String file = owner.substring(owner.lastIndexOf('/') + 1) + ".css";
+        Files.writeString(tree.resolve(owner + ".css"), css + SourceMap.reference(file));
         Files.writeString(
                 tree.resolve(owner + ".css.map"),
                 new SourceMap.Writer()
                         .append(css, new SourceMap.Location(owner + ".java", source, 0, 0))
-                        .map(owner + ".css"));
+                        .map(file));
         Files.writeString(
                 tree.resolve(owner + ".css.json"),
                 new CssResource(
-                                owner,
+                                owner.replace('/', '.'),
                                 CssResource.Kind.GLOBAL,
                                 List.of(),
                                 List.of(),

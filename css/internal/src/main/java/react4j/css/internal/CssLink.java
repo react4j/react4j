@@ -262,7 +262,13 @@ public record CssLink(
     }
 
     public static void main(String[] args) throws IOException {
-        CssWorker.run(args, CssLink::configure);
+        CssWorker.run(args, arguments -> {
+            if (3 == arguments.size() && "--project-resources".equals(arguments.get(0))) {
+                CssCatalogue.project(Path.of(arguments.get(1)), Path.of(arguments.get(2)));
+            } else {
+                configure(arguments);
+            }
+        });
     }
 
     private static void configure(List<String> args) throws IOException {

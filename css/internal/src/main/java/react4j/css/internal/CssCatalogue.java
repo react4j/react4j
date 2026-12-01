@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -38,26 +39,8 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
     }
 
     public static CssCatalogue read(List<Path> trees) throws IOException {
-        var files = new TreeMap<String, Path>();
-        var inputs = CssWorker.inputFiles();
-        var declared = null == inputs
-                ? null
-                : inputs.stream().filter(CssCatalogue::resource).map(Path::of).toList();
-        for (var tree : trees.stream().distinct().toList()) {
-            try (var paths = null == declared
-                    ? Files.walk(tree).filter(Files::isRegularFile)
-                    : declared.stream().filter(path -> path.startsWith(tree))) {
-                for (var path : paths.filter(
-                                path -> resource(tree.relativize(path).toString()))
-                        .sorted()
-                        .toList()) {
-                    String name = tree.relativize(path).toString().replace('\\', '/');
-                    if (null != files.putIfAbsent(name, path)) {
-                        throw new IllegalArgumentException("Duplicate CSS resource: " + name);
-                    }
-                }
-            }
-        }
+        var files = files(trees);
+        boolean worker = null != CssWorker.inputFiles();
         var contents = new TreeMap<String, String>();
         var hash = sha256();
         for (var entry : files.entrySet()) {
@@ -69,7 +52,7 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
         }
         String digest = HexFormat.of().formatHex(hash.digest());
         var previous = last;
-        if (null != inputs
+        if (worker
                 && null != previous
                 && previous.files().equals(files)
                 && previous.catalogue().digest().equals(digest)) {
@@ -124,10 +107,56 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
                             readMap(Objects.requireNonNull(contents.get(name + ".map")), mapPath, file)));
         }
         var catalogue = new CssCatalogue(CssFragments.merge(definitions, fragments), digest, assets);
-        if (null != inputs) {
+        if (worker) {
             last = new Snapshot(Map.copyOf(files), catalogue);
         }
         return catalogue;
+    }
+
+    static void project(Path input, Path output) throws IOException {
+        var source = input.toFile().getCanonicalFile().toPath();
+        var destination = output.toFile().getCanonicalFile().toPath();
+        if (source.startsWith(destination) || destination.startsWith(source)) {
+            throw new IllegalArgumentException("CSS resource input and output directories overlap");
+        }
+        var files = files(List.of(input));
+        if (Files.exists(output)) {
+            try (var paths = Files.walk(output)) {
+                for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
+        Files.createDirectories(output);
+        for (var path : files.values()) {
+            var target = output.resolve(input.relativize(path));
+            Files.createDirectories(Objects.requireNonNull(target.getParent()));
+            Files.copy(path, target);
+        }
+    }
+
+    private static Map<String, Path> files(List<Path> trees) throws IOException {
+        var files = new TreeMap<String, Path>();
+        var inputs = CssWorker.inputFiles();
+        var declared = null == inputs
+                ? null
+                : inputs.stream().filter(CssCatalogue::resource).map(Path::of).toList();
+        for (var tree : trees.stream().distinct().toList()) {
+            try (var paths = null == declared
+                    ? Files.walk(tree).filter(Files::isRegularFile)
+                    : declared.stream().filter(path -> path.startsWith(tree))) {
+                for (var path : paths.filter(
+                                path -> resource(tree.relativize(path).toString()))
+                        .sorted()
+                        .toList()) {
+                    String name = tree.relativize(path).toString().replace('\\', '/');
+                    if (null != files.putIfAbsent(name, path)) {
+                        throw new IllegalArgumentException("Duplicate CSS resource: " + name);
+                    }
+                }
+            }
+        }
+        return files;
     }
 
     static MessageDigest sha256() {
