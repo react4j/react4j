@@ -674,13 +674,12 @@ public final class UtilityLanguage {
         // Static hooks were checked at bind; arbitrary selector hooks were checked before composition.
         CssUtilityBinding.Bound fragment;
         try {
-            var resolved = stability(
+            fragment = stability(
                     checked.provider.bind(
                             writer,
                             Map.of(candidate, className),
                             (syntax, sheet) -> RuleAnchors.check(syntax, sheet, checked.anchors)),
                     checked.bindings.stability());
-            fragment = resolved.project(0, resolved.css().length());
         } catch (IllegalArgumentException e) {
             var failure = bindingFailure(rules.locations, e);
             throw candidateFailure(

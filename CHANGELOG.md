@@ -4,6 +4,7 @@
 
 * Collect CSS resources separately from J2CL JavaScript so Java-only edits can reuse CSS catalogue actions. Preserve complete authored source maps and compiler validations.
 * Reuse parsed utility identifiers through name and asset URL rewrites, preserving canonical occurrences and source offsets without parsing the same stylesheet again.
+* Avoid copying utility source maps and metadata when retaining a complete generated fragment.
 * Reduce utility CSS rebuild and web finalization costs by sharing source content between candidate fragments, loading prepared utility rules, reusing unchanged catalogues in workers, and avoiding repeated stylesheet parsing and JavaScript input searches. Rebuild precompiled style libraries and native CSS input archives with the matching processor and linker; older fragment formats are rejected.
 * Accept direct declarations inside supported nested CSS groups in shared stylesheets, `@GlobalCss` and `@Css`. Preserve declaration order and the enclosing selector's specificity and pseudo-element matching.
 * Reduce native utility compilation work by preparing each provider once per compiler invocation and binding only requested fragments. Reuse read-only provider syntax and name analysis, decoded source maps, indexed line starts, parsed CSS tokens and invariant hashes. Preserve generated Java/CSS, metadata, source maps, diagnostics and traces.
