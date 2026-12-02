@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -87,6 +88,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
     private final Map<String, Optional<UtilityLanguage.Prepared>> nativeSources = new HashMap<>();
     private final Map<String, UtilityLanguage.Checked> nativeLibraries = new HashMap<>();
     private final Map<String, FileInput> fileInputs = new HashMap<>();
+    private final Map<TypeElement, List<CssMethods.Method>> methodCache = new IdentityHashMap<>();
 
     @Override
     protected String getOptionPrefix() {
@@ -100,6 +102,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
 
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
+        methodCache.clear();
         var owners = new TreeMap<String, TypeElement>();
         for (var name : getSupportedAnnotationTypes()) {
             var annotationType = processingEnv.getElementUtils().getTypeElement(name);
@@ -135,6 +138,10 @@ public final class CssProcessor extends AbstractStandardProcessor {
             }
         }
         return true;
+    }
+
+    private List<CssMethods.Method> methods(TypeElement owner) {
+        return methodCache.computeIfAbsent(owner, type -> CssMethods.collect(processingEnv, type));
     }
 
     private void process(TypeElement owner) throws IOException {
@@ -674,7 +681,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
                     .toList();
             var batch = UtilityLanguage.expand(nativeLibrary(provider), candidates);
             if (!batch.diagnostics().isEmpty()) {
-                var methods = CssMethods.collect(processingEnv, owner);
+                var methods = methods(owner);
                 for (var diagnostic : batch.diagnostics()) {
                     String candidate = Objects.requireNonNull(diagnostic.facts().get("candidate"));
                     for (var accessor : descriptor.accessors()) {
@@ -1149,7 +1156,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
             throw new IllegalArgumentException("Cyclic ID import without an owner: " + key);
         }
         var declared = new LinkedHashSet<String>();
-        for (var method : CssMethods.collect(processingEnv, owner)) {
+        for (var method : methods(owner)) {
             var annotation = symbolAnnotation(method.declaration());
             if (null != annotation
                     && "react4j.css.CssId".equals(annotation.getAnnotationType().toString())) {
@@ -1357,7 +1364,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
                 }
             }
         }
-        var inheritedMethods = CssMethods.collect(processingEnv, owner);
+        var inheritedMethods = methods(owner);
         for (var inherited : inheritedMethods) {
             var method = inherited.element();
             if (null != annotation(inherited.declaration(), "react4j.css.Asset")) {
@@ -1489,7 +1496,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
                 enclosing = enclosing.getEnclosingElement()) {
             deprecated |= processingEnv.getElementUtils().isDeprecated(enclosing);
         }
-        var inheritedMethods = CssMethods.collect(processingEnv, owner);
+        var inheritedMethods = methods(owner);
         for (var inherited : inheritedMethods) {
             var method = inherited.element();
             if (null != annotation(inherited.declaration(), "react4j.css.UtilityCss")) {
@@ -1571,7 +1578,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
     }
 
     private boolean methodStable(TypeElement owner, CssResource.SymbolKind kind, String name) {
-        for (var method : CssMethods.collect(processingEnv, owner)) {
+        for (var method : methods(owner)) {
             var declaration = method.declaration();
             if (null == annotation(declaration, "react4j.css.CssStable")) {
                 continue;
