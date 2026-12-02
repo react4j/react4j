@@ -519,7 +519,12 @@ public final class AssetBundleTest {
                     original.getAsJsonArray("sections").get(0).getAsJsonObject().getAsJsonObject("offset");
             assertEquals(firstOffset.get("line").getAsInt(), 0);
             assertEquals(firstOffset.get("column").getAsInt(), 0);
-            for (String prefix : List.of("", "/*\uD83D\uDE00*/", "/*\uD83D\uDE00*/\r\n/*x*/", "\n\n")) {
+            for (String prefix : List.of(
+                    "",
+                    "/*\uD83D\uDE00*/",
+                    "/*\uD83D\uDE00*/\r\n/*x*/",
+                    "\n\n",
+                    "/*goog.module('decoy');goog.module(*/")) {
                 var expected = original.deepCopy();
                 var lines = (int) prefix.chars().filter(c -> '\n' == c).count();
                 int columns = prefix.length() - prefix.lastIndexOf('\n') - 1;

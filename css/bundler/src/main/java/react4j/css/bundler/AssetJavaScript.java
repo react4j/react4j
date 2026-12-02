@@ -384,9 +384,15 @@ final class AssetJavaScript {
         var sections = new TreeMap<Integer, Input>();
         var modules = new HashMap<String, List<Integer>>();
         var matcher = MODULE.matcher(javascript);
-        while (matcher.find()) {
-            modules.computeIfAbsent(matcher.group(2), ignored -> new ArrayList<>())
-                    .add(matcher.start());
+        int modulePosition = javascript.indexOf("goog.module(");
+        while (0 <= modulePosition) {
+            matcher.region(modulePosition, javascript.length());
+            boolean matched = matcher.lookingAt();
+            if (matched) {
+                modules.computeIfAbsent(matcher.group(2), ignored -> new ArrayList<>())
+                        .add(modulePosition);
+            }
+            modulePosition = javascript.indexOf("goog.module(", matched ? matcher.end() : modulePosition + 1);
         }
         var names = Stream.concat(
                         link.values().stream().map(CssLink.Value::source),
