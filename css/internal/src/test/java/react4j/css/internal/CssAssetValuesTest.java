@@ -165,8 +165,35 @@ public final class CssAssetValuesTest {
 
     @Test
     public void assetValidationRechecksChangedDeclarationsAndStylesheets() {
+        var icon = assetStylesheet("Icon", ".dead{background:url(asset:demo/icon.svg#shape);}");
+        var banner = assetStylesheet("Banner", ".banner{background:url(asset:demo/banner.svg);}");
+        var files = new HashMap<>(Map.of("demo/icon.svg", "icon-source.svg", "demo/banner.svg", "banner-source.svg"));
+        var initial = new CssCatalogue(Map.of("Icon", icon, "Banner", banner), "1".repeat(64), Map.of());
+        CssLink.validateCssAssets(initial, files);
+        var alternate = new CssCatalogue(Map.of("Banner", banner), "2".repeat(64), Map.of());
+        CssLink.validateCssAssets(alternate, files);
+        CssLink.validateCssAssets(alternate, files);
+        files.put("demo/icon.svg", "changed-source.svg");
+        CssLink.validateCssAssets(initial, files);
+        CssLink.validateCssAssets(alternate, files);
+
+        var updatedBanner = assetStylesheet("Banner", banner.css().replace("banner.svg", "new.svg"));
+        var changed = new CssCatalogue(Map.of("Icon", icon, "Banner", updatedBanner), initial.digest(), Map.of());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var missing = expectThrows(CssSyntax.InvalidCss.class, () -> CssLink.validateCssAssets(changed, files));
+            assertTrue(String.valueOf(missing.getMessage()).contains("demo/new.svg"));
+        }
+        files.put("demo/new.svg", "new-source.svg");
+        CssLink.validateCssAssets(changed, files);
+        files.remove("demo/icon.svg");
+        CssLink.validateCssAssets(alternate, files);
+        var missingIcon = expectThrows(CssSyntax.InvalidCss.class, () -> CssLink.validateCssAssets(changed, files));
+        assertTrue(String.valueOf(missingIcon.getMessage()).contains("demo/icon.svg"));
+    }
+
+    private static CssCatalogue.Resource assetStylesheet(String owner, String css) {
         var metadata = new CssResource(
-                "View",
+                owner,
                 CssResource.Kind.COMPONENT,
                 List.of(),
                 List.of(),
@@ -175,30 +202,7 @@ public final class CssAssetValuesTest {
                 List.of(),
                 List.of(),
                 List.of());
-        var resource = new CssCatalogue.Resource(
-                metadata, ".dead{background:url(asset:demo/icon.svg#shape);}", new JsonObject());
-        var catalogue = new CssCatalogue(Map.of("View", resource), "1".repeat(64), Map.of());
-        var files = new HashMap<>(Map.of("demo/icon.svg", "first-source.svg"));
-        CssLink.validateCssAssets(catalogue, files);
-        CssLink.validateCssAssets(catalogue, files);
-        files.clear();
-        var missing = expectThrows(CssSyntax.InvalidCss.class, () -> CssLink.validateCssAssets(catalogue, files));
-        assertTrue(String.valueOf(missing.getMessage()).contains("demo/icon.svg"));
-        files.put("demo/icon.svg", "changed-source.svg");
-        CssLink.validateCssAssets(catalogue, files);
-        var changed = new CssCatalogue(
-                Map.of(
-                        "View",
-                        new CssCatalogue.Resource(
-                                metadata, resource.css().replace("icon.svg", "new.svg"), resource.map())),
-                catalogue.digest(),
-                Map.of());
-        var next = expectThrows(CssSyntax.InvalidCss.class, () -> CssLink.validateCssAssets(changed, files));
-        assertTrue(String.valueOf(next.getMessage()).contains("demo/new.svg"));
-        files.put("demo/new.svg", "new-source.svg");
-        CssLink.validateCssAssets(changed, files);
-        files.remove("demo/new.svg");
-        expectThrows(CssSyntax.InvalidCss.class, () -> CssLink.validateCssAssets(changed, files));
+        return new CssCatalogue.Resource(metadata, css, new JsonObject());
     }
 
     @Test
