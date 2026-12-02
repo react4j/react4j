@@ -30,14 +30,10 @@ React4jExterns.ViewInstance = function() {};
 /** @type {?Object} */
 React4jExterns.ViewInstance.prototype.props;
 
-/** @type {?Object} */
-React4jExterns.ViewInstance.prototype.state;
-
 /** @return {*} */
 React4jExterns.ViewInstance.prototype.render = function() {};
 
-/** @param {!Object} state */
-React4jExterns.ViewInstance.prototype.setState = function(state) {};
+React4jExterns.ViewInstance.prototype.invalidate = function() {};
 
 React4jExterns.ViewInstance.prototype.forceUpdate = function() {};
 

@@ -488,10 +488,7 @@ final class ViewDescriptor {
     }
 
     boolean generateComponentDidMount() {
-        return generateComponentDidMountInLiteLifecycle()
-                ||
-                // We do it when tracking render so we can store debug information in state
-                trackRender();
+        return generateComponentDidMountInLiteLifecycle() || trackRender();
     }
 
     boolean generateComponentDidMountInLiteLifecycle() {
@@ -507,10 +504,7 @@ final class ViewDescriptor {
     }
 
     boolean generateComponentDidUpdate() {
-        return generateComponentDidUpdateInLiteLifecycle()
-                ||
-                // We do it when tracking render so we can store debug information in state
-                trackRender();
+        return generateComponentDidUpdateInLiteLifecycle() || trackRender();
     }
 
     boolean generateComponentDidUpdateInLiteLifecycle() {

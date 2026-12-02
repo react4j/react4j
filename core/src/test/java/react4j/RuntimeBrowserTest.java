@@ -33,7 +33,6 @@ public final class RuntimeBrowserTest {
                             .equals(introspected),
                     "Introspection: " + introspected);
         }
-        RuntimeCoverageExample.stateUpdates();
         var root = Browser.append("div");
         try {
             InputEnhancerBrowserTest.run(root);
@@ -44,9 +43,10 @@ public final class RuntimeBrowserTest {
             InputSemanticsBrowserTest.run(root);
             ArrayKeyBrowserTest.run(root);
             InputEqualityBrowserTest.run(root);
-            final StateView[] mounted = new StateView[1];
+            InputEqualityBrowserTest.diagnosticSnapshot(root);
+            final InputView[] mounted = new InputView[1];
             var element = RuntimeCoverageExample.element(inputs -> {
-                final var view = new StateView(inputs);
+                final var view = new InputView(inputs);
                 mounted[0] = view;
                 return view;
             });
@@ -55,7 +55,7 @@ public final class RuntimeBrowserTest {
                             && "copy".equals(element.inputs().get("label")),
                     "Element inputs/key");
             render(element, root);
-            check("copy:1".equals(root.getTextContent()), "View element rendering");
+            check("copy".equals(root.getTextContent()), "View element rendering");
             var view = Objects.requireNonNull(mounted[0]);
             check(
                     RuntimeCoverageExample.inputs(view) == element.inputs()
@@ -64,33 +64,15 @@ public final class RuntimeBrowserTest {
             check(
                     RuntimeCoverageExample.inputs(view) == viewProperties(view).get("props"),
                     "Java and JS props identity");
-            check(RuntimeCoverageExample.state(view) == view._initialState, "Constructor-assigned initial state");
-            check(
-                    RuntimeCoverageExample.state(view) == viewProperties(view).get("state"),
-                    "Java and JS state identity");
-            for (final var method : new String[] {"render", "setState", "forceUpdate"}) {
+            for (final var method : new String[] {"render", "invalidate", "forceUpdate"}) {
                 check("function".equals(Js.typeof(viewProperties(view).get(method))), "JS view method " + method);
             }
-            RuntimeCoverageExample.updateState(view, JsPropertyMap.of("count", 2));
-            check("copy:2".equals(root.getTextContent()), "Native state update");
-            check(RuntimeCoverageExample.state(view) == viewProperties(view).get("state"), "Updated JS state identity");
-            ReactDOM.batchedUpdates(() -> {
-                view.setState(JsPropertyMap.of("other", "kept"));
-                view.setState(JsPropertyMap.of("count", 3));
-                check("copy:2".equals(root.getTextContent()), "Batched state does not render early");
-            });
-            check("copy:3".equals(root.getTextContent()), "Batched state renders at completion");
-            check("kept".equals(Objects.requireNonNull(view.state()).get("other")), "State updates merge");
-            var empty = new StateView(null);
+            check("undefined".equals(Js.typeof(viewProperties(view).get("setState"))), "No JS state setter");
+            var empty = new InputView(null);
             check(null == RuntimeCoverageExample.inputs(empty), "Nullable native inputs");
             check(RuntimeCoverageExample.rejectsNullInputs(empty), "Required native inputs reject null");
             render(RuntimeCoverageExample.contextTree("provided"), root);
             check("provided".equals(root.getTextContent()), "Context provider/consumer");
-            view.setState(JsPropertyMap.of("count", 4));
-            view.forceUpdate();
-            check("provided".equals(root.getTextContent()), "Unmounted state updates leave the tree intact");
-            final var state = Objects.requireNonNull(view.state());
-            check(3 == Objects.requireNonNull(state.getAsAny("count")).asInt(), "Unmounted state");
             render(RuntimeCoverageExample.contextTree(null), root);
             check("empty".equals(root.getTextContent()), "Null context update");
             RuntimeCoverageExample.pauseScheduler();
@@ -127,19 +109,15 @@ public final class RuntimeBrowserTest {
         return Js.uncheckedCast(view);
     }
 
-    private static final class StateView extends NativeView {
-        private final JsPropertyMap<@Nullable Object> _initialState = JsPropertyMap.of("count", 1);
-
+    private static final class InputView extends NativeView {
         @JsConstructor
-        StateView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
+        InputView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            viewProperties(this).set("state", _initialState);
         }
 
         @Override
         public ReactNode render() {
-            final var state = Objects.requireNonNull(state());
-            return ReactNode.of(requireInputs().get("label") + ":" + state.get("count"));
+            return ReactNode.of(Js.asString(requireInputs().get("label")));
         }
     }
 }

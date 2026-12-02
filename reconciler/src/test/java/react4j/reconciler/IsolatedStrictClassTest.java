@@ -21,7 +21,6 @@ import react4j.ReactNode;
 import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
-import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -35,10 +34,6 @@ public final class IsolatedStrictClassTest {
         final var fixture = new Probe[1];
         final ViewConstructorFunction type = Probe::new;
         props(type).set("componentClass", type);
-        props(type).set("getDerivedStateFromProps", (Derive) () -> {
-            trace.add("derive");
-            return null;
-        });
         final var input = ReactElement.createViewElement(type)
                 .input("trace", trace)
                 .input("probe", fixture)
@@ -48,53 +43,17 @@ public final class IsolatedStrictClassTest {
         root.render(wrap(strict, input), null);
         equal(
                 twice
-                        ? List.of("constructor", "constructor", "derive", "derive", "render", "render", "mount")
-                        : List.of("constructor", "derive", "render", "mount"),
+                        ? List.of("constructor", "constructor", "render", "render", "mount")
+                        : List.of("constructor", "render", "mount"),
                 trace);
         trace.clear();
         root.render(wrap(strict, input.dup().input("update", true)), null);
         equal(
-                twice
-                        ? List.of("derive", "derive", "predicate", "render", "render", "update")
-                        : List.of("derive", "predicate", "render", "update"),
+                twice ? List.of("predicate", "render", "render", "update") : List.of("predicate", "render", "update"),
                 trace);
         trace.clear();
         root.render(wrap(strict, input.dup()), null);
-        equal(twice ? List.of("derive", "derive", "predicate") : List.of("derive", "predicate"), trace);
-        root.unmount(null);
-    }
-
-    public static void stateUpdater(boolean strict, boolean enabled, boolean development) {
-        final var driver = new Driver(strict && enabled, !strict && enabled);
-        final var probe = new Probe[1];
-        final ViewConstructorFunction type = Probe::new;
-        props(type).set("componentClass", type);
-        final var root = new MemoryRenderer(driver).createTestRoot(false);
-        root.render(
-                wrap(
-                        strict,
-                        ReactElement.createViewElement(type)
-                                .input("trace", new ArrayList<String>())
-                                .input("probe", probe)
-                                .input("update", true)),
-                null);
-        final var view = Objects.requireNonNull(probe[0]);
-        final var prior = new ArrayList<Integer>();
-        final var callback = new int[1];
-        view.setStateWithCallback(
-                (NativeView.StateUpdater) (state, inputs) -> {
-                    final int count = RuntimeValues.coerceToInt(
-                            props(Objects.requireNonNull(state)).get("count"));
-                    prior.add(count);
-                    return FixtureValues.<@Nullable Object>of("count", count + 1);
-                },
-                () -> callback[0]++);
-        equal(development && enabled ? List.of(1, 1) : List.of(1), prior);
-        equal(
-                2,
-                RuntimeValues.coerceToInt(
-                        props(Objects.requireNonNull(view.state())).get("count")));
-        equal(1, callback[0]);
+        equal(List.of("predicate"), trace);
         root.unmount(null);
     }
 
@@ -122,8 +81,8 @@ public final class IsolatedStrictClassTest {
                             + " AllHooks");
             contains(
                     initial,
-                    "componentWillReceiveProps: Please update the following components to use static"
-                            + " getDerivedStateFromProps instead: AllHooks");
+                    "componentWillReceiveProps: Please update the following components to use componentDidUpdate"
+                            + " instead: AllHooks");
             contains(
                     initial,
                     "componentWillUpdate: Please update the following components to use componentDidUpdate instead:"
@@ -220,8 +179,6 @@ public final class IsolatedStrictClassTest {
     public static void reconciliation(boolean previousStrict, boolean nextStrict) {
         final ViewConstructorFunction type = Counter::new;
         props(type).set("componentClass", type);
-        props(type).set("getDerivedStateFromProps", (DeriveCounter) (ignored, state) -> FixtureValues.of(
-                "count", 1 + RuntimeValues.coerceToInt(props(state).get("count"))));
         final var root = new MemoryRenderer(new Driver(false, false)).createTestRoot(false);
         final var first = ReactElement.createViewElement(type);
         root.render(mode(previousStrict, first), null);
@@ -239,23 +196,17 @@ public final class IsolatedStrictClassTest {
         return props(Js.<Object[]>uncheckedCast(root.getChildren())[0]).get("text");
     }
 
-    @JsFunction
-    private interface DeriveCounter {
-        Object update(Object inputs, Object state);
-    }
-
     private static final class Counter extends NativeView {
+        private int renders;
+
         @JsConstructor
         Counter(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("count", 0));
         }
 
         @Override
         public ReactNode render() {
-            return ReactNode.of("count:"
-                    + RuntimeValues.coerceToInt(
-                            props(Objects.requireNonNull(state())).get("count")));
+            return ReactNode.of("count:" + ++renders);
         }
     }
 
@@ -301,7 +252,7 @@ public final class IsolatedStrictClassTest {
                 ((DiagnosticView[]) Objects.requireNonNull(inputs.get("owner")))[0] = this;
             } else if (name.startsWith("Legacy")) {
                 if ("LegacyProvider".equals(name)) {
-                    props(this).set("getChildContext", (Derive) FixtureValues::of);
+                    props(this).set("getChildContext", (ChildContext) FixtureValues::of);
                 }
             } else {
                 props(this).set("UNSAFE_componentWillMount", (Hook) () -> {});
@@ -329,9 +280,8 @@ public final class IsolatedStrictClassTest {
     }
 
     @JsFunction
-    private interface Derive {
-        @Nullable
-        Object derive();
+    private interface ChildContext {
+        Object get();
     }
 
     @JsFunction
@@ -348,7 +298,6 @@ public final class IsolatedStrictClassTest {
             trace = Js.uncheckedCast(Objects.requireNonNull(inputs.get("trace")));
             trace.add("constructor");
             ((Probe[]) Objects.requireNonNull(inputs.get("probe")))[0] = this;
-            applyState(FixtureValues.of("count", 1));
             props(this).set("shouldComponentUpdate", (Predicate) next -> {
                 trace.add("predicate");
                 return Boolean.TRUE.equals(props(next).get("update"));

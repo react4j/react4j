@@ -76,8 +76,7 @@ abstract class React4j_PackageAccessPreUpdateModel extends PackageAccessPreUpdat
 
     @Override
     public final @Nullable Object getSnapshotBeforeUpdate(
-        final JsPropertyMap<@Nullable Object> prevInputs,
-        final JsPropertyMap<@Nullable Object> prevState) {
+        final JsPropertyMap<@Nullable Object> prevInputs) {
       view.$$react4j$$_componentPreUpdate();
       return null;
     }

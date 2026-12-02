@@ -334,6 +334,8 @@ public final class WrappedViewsBrowserTest {
     }
 
     private static final class FailedModuleBoundary extends NativeView implements OnComponentDidCatch {
+        private boolean _rejected;
+
         @JsConstructor
         FailedModuleBoundary(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -351,12 +353,13 @@ public final class WrappedViewsBrowserTest {
             } else {
                 check(Js.isTripleEqual(error, expected), "The boundary receives the original rejection");
             }
-            setState(JsPropertyMap.of("rejected", true));
+            _rejected = true;
+            forceUpdate();
         }
 
         @Override
         public ReactNode render() {
-            return null == state()
+            return !_rejected
                     ? Js.uncheckedCast(Objects.requireNonNull(requireInputs().get("children")))
                     : ReactNode.of("module unavailable");
         }

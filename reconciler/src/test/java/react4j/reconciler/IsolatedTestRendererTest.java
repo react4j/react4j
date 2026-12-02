@@ -85,7 +85,7 @@ public final class IsolatedTestRendererTest {
         ((Mouse) instance).handleMoose();
         rootShape(root, "div(text(moose))");
         assertProps(first(root), null, null);
-        check(instance == snapshot(root).get("stateNode"), "State updates preserve the mounted root instance");
+        check(instance == snapshot(root).get("stateNode"), "Invalidations preserve the mounted root instance");
     }
 
     public static void hostUpdates() {
@@ -719,10 +719,11 @@ public final class IsolatedTestRendererTest {
     }
 
     private static final class UpdateOnMount extends NativeView implements OnComponentDidMount {
+        private int value = 3;
+
         @JsConstructor
         UpdateOnMount(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("x", 3));
         }
 
         @Override
@@ -733,8 +734,7 @@ public final class IsolatedTestRendererTest {
                             "div",
                             null,
                             array(
-                                    ReactNode.of(RuntimeValues.coerceToInt(
-                                            Objects.requireNonNull(state()).get("x"))),
+                                    ReactNode.of(value),
                                     view(() -> {
                                         renders[0]++;
                                         return host("moo", null, null);
@@ -748,28 +748,27 @@ public final class IsolatedTestRendererTest {
 
         @Override
         public void componentDidMount() {
-            setState(FixtureValues.of("x", 7));
+            value = 7;
+            invalidate();
         }
     }
 
     private static final class Mouse extends NativeView {
+        private String label = "mouse";
+
         @JsConstructor
         Mouse(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("mouse", "mouse"));
         }
 
         private void handleMoose() {
-            setState(FixtureValues.of("mouse", "moose"));
+            label = "moose";
+            invalidate();
         }
 
         @Override
         public ReactNode render() {
-            return host(
-                    "div",
-                    null,
-                    ReactNode.of(FixtureValues.stringValue(
-                            Objects.requireNonNull(state()).get("mouse"))));
+            return host("div", null, ReactNode.of(label));
         }
     }
 
@@ -786,6 +785,8 @@ public final class IsolatedTestRendererTest {
     }
 
     private static final class Boundary extends NativeView implements OnComponentDidMount, OnComponentDidCatch {
+        private boolean caught;
+
         @JsConstructor
         Boundary(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -801,7 +802,7 @@ public final class IsolatedTestRendererTest {
             return host(
                     "div",
                     null,
-                    null == state()
+                    !caught
                             ? array(
                                     host("button", null, ReactNode.of("ClickMe")),
                                     ReactElement.createViewElement(ANGRY).input("trace", trace()))
@@ -816,7 +817,8 @@ public final class IsolatedTestRendererTest {
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             trace().add("Boundary componentDidCatch");
-            setState(FixtureValues.of("error", true));
+            caught = true;
+            invalidate();
         }
     }
 

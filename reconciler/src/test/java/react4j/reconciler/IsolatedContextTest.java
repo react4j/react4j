@@ -157,9 +157,7 @@ public final class IsolatedContextTest {
         props(f.view).set("componentClass", f.view);
         props(f.view).set("functionComponent", true);
         final var child = f.view(() -> f.log("Child", span("Child")));
-        final var app = f.stateful(
-                FixtureValues.of("value", 1),
-                view -> f.log("App", context.provide(view.current().get("value"), child)));
+        final var app = f.updatingView(1d, view -> f.log("App", context.provide(view.value, child)));
         props(f.stateful).set("componentClass", f.stateful);
         final ViewConstructorFunction provider = LegacyScope::new;
         props(provider).set("displayName", "LegacyProvider");
@@ -178,16 +176,16 @@ public final class IsolatedContextTest {
         }
         f.trace("LegacyProvider", "App", "Child");
         f.committed("Child");
-        f.instance().setState(FixtureValues.of("value", 1));
+        f.instance().invalidate();
         f.harness.flush();
         f.trace("App");
         f.committed("Child");
         Js.<LegacyScope>uncheckedCast(Objects.requireNonNull(ref.get("current")))
-                .setState(FixtureValues.of("value", 1));
+                .invalidate();
         f.harness.flush();
         f.trace("LegacyProvider", "App", "Child");
         f.committed("Child");
-        f.instance().setState(FixtureValues.of("value", 1));
+        f.instance().invalidate();
         f.harness.flush();
         f.trace("App");
         f.committed("Child");
@@ -476,15 +474,14 @@ public final class IsolatedContextTest {
         final var context = context(0d);
         f.render(context.provide(1d, f.read(context, null, value -> {
             f.trace.add("Consumer render prop");
-            return f.stateful(FixtureValues.of("step", 0), view -> {
+            return f.updatingView(0d, view -> {
                 f.trace.add("Child");
-                return span("Context: " + RuntimeValues.text(value) + ", Step: "
-                        + view.current().get("step"));
+                return span("Context: " + RuntimeValues.text(value) + ", Step: " + RuntimeValues.text(view.value));
             });
         })));
         f.trace("Consumer render prop", "Child");
         f.committed("Context: 1, Step: 0");
-        f.instance().setState(FixtureValues.of("step", 1));
+        f.instance().changeValue(1d);
         f.harness.flush();
         f.trace("Child");
         f.committed("Context: 1, Step: 1");
@@ -522,17 +519,16 @@ public final class IsolatedContextTest {
     private static void unchangedValueWithFreshParent(Fixture f) {
         final var context = context(0d);
         final @Nullable Stateful[] current = {null};
-        final Function<@Nullable Object, ReactNode> render = ignored -> f.log(
-                "App#renderConsumer",
-                span(Objects.requireNonNull(current[0]).current().get("text")));
-        f.render(f.stateful(FixtureValues.of("text", "hello"), view -> {
+        final Function<@Nullable Object, ReactNode> render =
+                ignored -> f.log("App#renderConsumer", span(Objects.requireNonNull(current[0]).value));
+        f.render(f.updatingView("hello", view -> {
             f.trace.add("App");
             current[0] = view;
             return context.provide(1d, f.read(context, null, render));
         }));
         f.trace("App", "App#renderConsumer");
         f.committed("hello");
-        f.instance().setState(FixtureValues.of("text", "goodbye"));
+        f.instance().changeValue("goodbye");
         f.harness.flush();
         f.trace("App", "App#renderConsumer");
         f.committed("goodbye");
@@ -564,8 +560,8 @@ public final class IsolatedContextTest {
         final var staticContent = ReactElement.createFragment(
                 null, ReactElement.createFragment(null, array(span("static 1"), span("static 2"))));
         final ViewConstructorFunction gate = Gate::new;
-        f.render(f.stateful(FixtureValues.of("step", 0), view -> {
-            final int step = FixtureValues.intValue(view.current().get("step"));
+        f.render(f.updatingView(0d, view -> {
+            final int step = FixtureValues.intValue(view.value);
             return f.log(
                     "App",
                     context.provide(
@@ -580,11 +576,11 @@ public final class IsolatedContextTest {
         }));
         f.trace("App");
         f.committed("static 1", "static 2");
-        f.instance().setState(FixtureValues.of("step", 1));
+        f.instance().changeValue(1d);
         f.harness.flush();
         f.trace("App", "Consumer");
         f.committed("static 1", "static 2", 1);
-        f.instance().setState(FixtureValues.of("step", 2));
+        f.instance().changeValue(2d);
         f.harness.flush();
         f.trace("App", "Consumer");
         f.committed("static 1", "static 2", 2);
@@ -746,7 +742,7 @@ public final class IsolatedContextTest {
             return ReactElement.createViewElement(view).input("output", fn);
         }
 
-        ReactElement stateful(JsPropertyMap<@Nullable Object> initial, Function<Stateful, ReactNode> output) {
+        ReactElement updatingView(Object initial, Function<Stateful, ReactNode> output) {
             final var element = FixtureElement.withRef(
                     ReactElement.createViewElement(stateful)
                             .input("initial", initial)
@@ -801,14 +797,17 @@ public final class IsolatedContextTest {
     }
 
     private static final class Stateful extends NativeView {
+        private Object value;
+
         @JsConstructor
         Stateful(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(Js.uncheckedCast(inputs.get("initial")));
+            value = Objects.requireNonNull(inputs.get("initial"));
         }
 
-        JsPropertyMap<@Nullable Object> current() {
-            return Objects.requireNonNull(state());
+        void changeValue(Object value) {
+            this.value = value;
+            invalidate();
         }
 
         @Override
@@ -828,9 +827,8 @@ public final class IsolatedContextTest {
         @JsConstructor
         LegacyScope(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("value", 1));
-            props(this).set("getChildContext", (ProvideLegacy) () -> FixtureValues.<@Nullable Object>of(
-                    "legacyValue", Objects.requireNonNull(state()).get("value")));
+            props(this)
+                    .set("getChildContext", (ProvideLegacy) () -> FixtureValues.<@Nullable Object>of("legacyValue", 1));
         }
 
         @Override
@@ -858,6 +856,8 @@ public final class IsolatedContextTest {
     }
 
     private static final class Boundary extends NativeView implements OnComponentDidCatch {
+        private boolean caught;
+
         @JsConstructor
         Boundary(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -865,12 +865,13 @@ public final class IsolatedContextTest {
 
         @Override
         public @Nullable ReactNode render() {
-            return null == state() ? Js.uncheckedCast(requireInputs().get("children")) : null;
+            return !caught ? Js.uncheckedCast(requireInputs().get("children")) : null;
         }
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(FixtureValues.of("error", error));
+            caught = true;
+            invalidate();
         }
     }
 }

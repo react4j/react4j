@@ -177,6 +177,8 @@ public final class MemoryBrowserTest {
     }
 
     private static final class TimedBoundary extends NativeView implements OnComponentDidCatch {
+        private boolean _recovered;
+
         @JsConstructor
         TimedBoundary(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -186,12 +188,13 @@ public final class MemoryBrowserTest {
         public ReactNode render() {
             final var inputs = requireInputs();
             Js.<Runnable>uncheckedCast(inputs.get("time")).run();
-            return Js.uncheckedCast(Objects.requireNonNull(inputs.get(null == state() ? "initial" : "recovered")));
+            return Js.uncheckedCast(Objects.requireNonNull(inputs.get(_recovered ? "recovered" : "initial")));
         }
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(JsPropertyMap.of("recovered", true));
+            _recovered = true;
+            forceUpdate();
         }
     }
 
@@ -587,6 +590,8 @@ public final class MemoryBrowserTest {
     }
 
     private static final class CascadingView extends NativeView implements OnComponentDidMount {
+        private boolean _updated;
+
         @JsConstructor
         CascadingView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -594,14 +599,14 @@ public final class MemoryBrowserTest {
 
         @Override
         public ReactElement render() {
-            final var state = state();
             return ReactElement.createHostElement(
-                    "item", null, null, JsPropertyMap.of("children", null == state ? "initial" : state.get("message")));
+                    "item", null, null, JsPropertyMap.of("children", _updated ? "updated" : "initial"));
         }
 
         @Override
         public void componentDidMount() {
-            setState(JsPropertyMap.of("message", "updated"));
+            _updated = true;
+            forceUpdate();
         }
     }
 

@@ -50,8 +50,6 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
 
   private int $$react4j$$_state;
 
-  private boolean $$react4j$$_scheduledDebugStateUpdate;
-
   React4j_InputAndMemoizeComponent(final react4j.internal.NativeView $$react4j$$_nativeView) {
     this.$$react4j$$_nativeView = $$react4j$$_nativeView;
   }
@@ -98,13 +96,13 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
 
   private void $$react4j$$_componentDidMount() {
     if (React.shouldStoreDebugDataAsState() && Arez.areSpiesEnabled()) {
-      $$react4j$$_storeDebugDataAsState();
+      $$react4j$$_publishDebugData();
     }
   }
 
   private void $$react4j$$_componentDidUpdate() {
     if (React.shouldStoreDebugDataAsState() && Arez.areSpiesEnabled()) {
-      $$react4j$$_storeDebugDataAsState();
+      $$react4j$$_publishDebugData();
     }
   }
 
@@ -143,7 +141,7 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
   void onRenderDepsChange() {
     if (ViewState.IDLE == $$react4j$$_state) {
       $$react4j$$_state = ViewState.SCHEDULED;
-      $$react4j$$_nativeView.setState(Js.uncheckedCast(JsPropertyMap.of()));
+      $$react4j$$_nativeView.requestRender(false);
     }
   }
 
@@ -156,20 +154,12 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
   @ComponentNameRef
   abstract String $$react4j$$_getComponentName();
 
-  private void $$react4j$$_storeDebugDataAsState() {
-    if ($$react4j$$_scheduledDebugStateUpdate) {
-      $$react4j$$_scheduledDebugStateUpdate = false;
-    } else {
-      final var newState = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(JsPropertyMap.of());
-      newState.set("Arez.id", $$react4j$$_getComponentId());
-      newState.set("Arez.name", $$react4j$$_getComponentName());
-      IntrospectUtil.collectDependencyDebugData($$react4j$$_getRenderObserver(), newState);
-      if (IntrospectUtil.prepareStateUpdate(newState, $$react4j$$_nativeView.state())) {
-        $$react4j$$_nativeView.setState(newState);
-        $$react4j$$_nativeView.forceUpdate();
-        $$react4j$$_scheduledDebugStateUpdate = true;
-      }
-    }
+  private void $$react4j$$_publishDebugData() {
+    final var debugData = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(JsPropertyMap.of());
+    debugData.set("Arez.id", $$react4j$$_getComponentId());
+    debugData.set("Arez.name", $$react4j$$_getComponentName());
+    IntrospectUtil.collectDependencyDebugData($$react4j$$_getRenderObserver(), debugData);
+    $$react4j$$_nativeView.publishDebugData(debugData);
   }
 
   static final class Factory {

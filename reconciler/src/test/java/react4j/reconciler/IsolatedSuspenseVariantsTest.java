@@ -285,7 +285,7 @@ public final class IsolatedSuspenseVariantsTest {
                 "Promise resolved [Step: 1]",
                 "Step: 1");
         s.output("Step: 1", "Sibling");
-        instance(ref).setStateWithCallback(FixtureValues.of("text", "Step: 2"), () -> s.lines.add("Update did commit"));
+        instance(ref).changeText("Step: 2", () -> s.lines.add("Update did commit"));
         untilYield(s.harness, s.lines, 1);
         s.yields("Suspend! [Step: 2]");
         s.flush();
@@ -323,10 +323,8 @@ public final class IsolatedSuspenseVariantsTest {
                 "Promise resolved [Async: 1]",
                 "Async: 1");
         s.output("Before", "Async: 1", "After", "Before", "Sync: 1", "After");
-        instance(async)
-                .setStateWithCallback(FixtureValues.of("text", "Async: 2"), () -> s.lines.add("Update 1 did commit"));
-        instance(sync)
-                .setStateWithCallback(FixtureValues.of("text", "Sync: 2"), () -> s.lines.add("Update 2 did commit"));
+        instance(async).changeText("Async: 2", () -> s.lines.add("Update 1 did commit"));
+        instance(sync).changeText("Sync: 2", () -> s.lines.add("Update 2 did commit"));
         untilYield(s.harness, s.lines, 1);
         s.yields("Before");
         untilYield(s.harness, s.lines, 1);
@@ -445,6 +443,8 @@ public final class IsolatedSuspenseVariantsTest {
     }
 
     private static final class ResultBoundary extends NativeView implements OnComponentDidCatch {
+        private @Nullable JsError failure;
+
         @JsConstructor
         ResultBoundary(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -453,17 +453,18 @@ public final class IsolatedSuspenseVariantsTest {
         @Override
         public ReactNode render() {
             final var inputs = requireInputs();
-            final var error = state();
+            final var error = failure;
             if (null == error) {
                 return Js.uncheckedCast(inputs.get("child"));
             }
             final var s = Js.<Scenario>uncheckedCast(inputs.get("scenario"));
-            return s.logText("Caught error: " + error.get("message"));
+            return s.logText("Caught error: " + props(error).get("message"));
         }
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(FixtureValues.of("message", props(error).get("message")));
+            failure = error;
+            invalidate();
         }
     }
 
@@ -499,16 +500,21 @@ public final class IsolatedSuspenseVariantsTest {
     }
 
     private static final class UpdatingText extends NativeView {
+        private String text;
+
+        void changeText(String text, UpdateCallback callback) {
+            this.text = text;
+            invalidateWithCallback(callback);
+        }
+
         @JsConstructor
         UpdatingText(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("text", inputs.get("initial")));
+            text = FixtureValues.stringValue(inputs.get("initial"));
         }
 
         @Override
         public ReactNode render() {
-            final var text =
-                    FixtureValues.stringValue(Objects.requireNonNull(state()).get("text"));
             return Js.<Function<String, ReactNode>>uncheckedCast(requireInputs().get("render"))
                     .apply(text);
         }
@@ -579,7 +585,7 @@ public final class IsolatedSuspenseVariantsTest {
 
         @Override
         public void componentDidMount() {
-            setState(FixtureValues.of("name", "bar"));
+            invalidate();
         }
     }
 }

@@ -1,6 +1,5 @@
 package react4j.reconciler;
 
-import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
 import static react4j.reconciler.IsolatedReconcilerTest.equal;
 import static react4j.reconciler.IsolatedReconcilerTest.host;
@@ -9,7 +8,6 @@ import static react4j.reconciler.IsolatedReconcilerTest.rootShape;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Supplier;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
 import jsinterop.annotations.JsType;
@@ -135,8 +133,6 @@ public final class IsolatedSchedulingTest {
             harness.advance(1000);
             harness.memory.flushExpired();
             rootShape(root, "span[done]()");
-        } else if (3 == number) {
-            overlappingState(harness, root);
         } else {
             eventBatch(harness, root, 2 == number);
         }
@@ -169,48 +165,6 @@ public final class IsolatedSchedulingTest {
         root.render(b.dup(), null);
         harness.flush();
         equal(List.of("B [render]", "B [commit]"), trace);
-    }
-
-    private static void overlappingState(IsolatedReconcilerTest.Harness harness, MemoryRenderer.Root root) {
-        final var trace = new ArrayList<String>();
-        final var subscribers = new ArrayList<Connected>();
-        final ViewConstructorFunction wrapper = IsolatedReconcilerTest.Output::new;
-        final ViewConstructorFunction connect = Connected::new;
-        final Supplier<ReactNode> output = () -> array(
-                connected(connect, trace, subscribers, "A"),
-                connected(connect, trace, subscribers, "B"),
-                connected(connect, trace, subscribers, "C"),
-                connected(connect, trace, subscribers, "D"));
-        harness.render(root, ReactElement.createViewElement(wrapper).input("output", output));
-        equal(
-                List.of(
-                        "initial [A] [render]",
-                        "initial [B] [render]",
-                        "initial [C] [render]",
-                        "initial [D] [render]",
-                        "initial [A] [commit]",
-                        "initial [B] [commit]",
-                        "initial [C] [commit]",
-                        "initial [D] [commit]"),
-                trace);
-        trace.clear();
-        subscribers.forEach(child -> child.setState(FixtureValues.of("text", "1")));
-        untilYield(harness, trace, 2);
-        equal(List.of("1 [A] [render]", "1 [B] [render]"), trace);
-        trace.clear();
-
-        subscribers.forEach(child -> child.setState(FixtureValues.of("text", "2")));
-        untilYield(harness, trace, 2);
-        equal(List.of("1 [C] [render]", "1 [D] [render]"), trace);
-        harness.flush();
-    }
-
-    private static ReactElement connected(
-            ViewConstructorFunction type, List<String> trace, List<Connected> subscribers, String label) {
-        return ReactElement.createViewElement(type)
-                .input("trace", trace)
-                .input("subscribers", subscribers)
-                .input("label", label);
     }
 
     static void untilYield(IsolatedReconcilerTest.Harness harness, List<String> trace, int count) {
@@ -276,7 +230,7 @@ public final class IsolatedSchedulingTest {
                 harness.flush();
                 rootShape(root, 2 == number ? "span[4]()" : "span[5]()");
             }
-            case 5, 6, 7, 9 -> commitScheduling(harness, root, number);
+            case 5, 6, 9 -> commitScheduling(harness, root, number);
             case 8 -> {
                 harness.memory.flushSync(() -> {
                     submit(root, 0);
@@ -291,26 +245,6 @@ public final class IsolatedSchedulingTest {
                     rootShape(root, "span[2]()");
                 });
                 rootShape(root, "span[3]()");
-            }
-            case 10 -> {
-                final var trace = new ArrayList<String>();
-                final ViewConstructorFunction type = inputs -> {
-                    final var child = new CallbackProbe(inputs);
-                    child.configure(harness, trace);
-                    return child;
-                };
-                IsolatedReconcilerTest.props(type).set("childContextTypes", FixtureValues.of());
-                IsolatedReconcilerTest.props(type).set("displayName", "Foo");
-                final var first = ReactElement.createViewElement(type).input("step", 1);
-                final var warning = IsolatedReconcilerTest.captureWarnings(() -> harness.render(root, first));
-                if (development) {
-                    check(
-                            warning.contains("componentWillReceiveProps: Please update the following components "
-                                    + "to use static getDerivedStateFromProps instead: Foo"),
-                            "Legacy receive-props warning");
-                }
-                harness.render(root, first.dup().input("step", 2));
-                equal(List.of("has callback before setState: false", "has callback after setState: false"), trace);
             }
             default -> throw new AssertionError(number);
         }
@@ -367,8 +301,8 @@ public final class IsolatedSchedulingTest {
                     List.of(
                             "render: 2",
                             "componentDidUpdate: 2",
-                            "componentDidUpdate (before setState): 2",
-                            "componentDidUpdate (after setState): 2"),
+                            "componentDidUpdate (before invalidate): 2",
+                            "componentDidUpdate (after invalidate): 3"),
                     trace);
             rootShape(root, "span[2]()");
             trace.clear();
@@ -381,8 +315,8 @@ public final class IsolatedSchedulingTest {
             equal(
                     List.of(
                             "render: 0",
-                            "componentDidMount (before setState): 0",
-                            "componentDidMount (after setState): 0",
+                            "componentDidMount (before invalidate): 0",
+                            "componentDidMount (after invalidate): 1",
                             "render: 1",
                             "componentDidUpdate: 1"),
                     trace);
@@ -393,17 +327,11 @@ public final class IsolatedSchedulingTest {
                     List.of(
                             "render: 2",
                             "componentDidUpdate: 2",
-                            "componentDidUpdate (before setState): 2",
-                            "componentDidUpdate (after setState): 2",
+                            "componentDidUpdate (before invalidate): 2",
+                            "componentDidUpdate (after invalidate): 3",
                             "render: 3",
                             "componentDidUpdate: 3"),
                     trace);
-        } else if (7 == number) {
-            root.render(initial, null);
-            workUnits(harness, 3);
-            rootShape(root, "");
-            workUnits(harness, 1);
-            rootShape(root, "span[5]()");
         } else {
             harness.render(root, initial);
             rootShape(root, "span[0]()");
@@ -420,31 +348,12 @@ public final class IsolatedSchedulingTest {
         void run();
     }
 
-    private static final class CallbackProbe extends NativeView {
-        @JsConstructor
-        CallbackProbe(JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-        }
-
-        void configure(IsolatedReconcilerTest.Harness harness, List<String> trace) {
-            IsolatedReconcilerTest.props(this).set("UNSAFE_componentWillReceiveProps", (Hook) () -> {
-                trace.add("has callback before setState: " + harness.hasScheduledWork());
-                setState(FixtureValues.of("foo", "baz"));
-                trace.add("has callback after setState: " + harness.hasScheduledWork());
-            });
-        }
-
-        @Override
-        public @Nullable ReactNode render() {
-            return null;
-        }
-    }
-
     private static final class Steps extends NativeView implements OnComponentDidMount, OnComponentDidUpdate {
         private IsolatedReconcilerTest.@Nullable Harness _harness;
         private MemoryRenderer.@Nullable Root _root;
         private @Nullable List<String> _trace;
         private int _scenario;
+        private int _step;
 
         @JsConstructor
         Steps(JsPropertyMap<@Nullable Object> inputs) {
@@ -457,16 +366,16 @@ public final class IsolatedSchedulingTest {
             _root = root;
             _trace = trace;
             _scenario = scenario;
-            applyState(FixtureValues.of("step", 7 == scenario ? 1 : 0));
             return this;
         }
 
         int step() {
-            return RuntimeValues.coerceToInt(Objects.requireNonNull(state()).get("step"));
+            return _step;
         }
 
         void setStep(int step) {
-            setState(FixtureValues.of("step", step));
+            _step = step;
+            invalidate();
         }
 
         private void record(String name) {
@@ -474,9 +383,9 @@ public final class IsolatedSchedulingTest {
         }
 
         private void updateStep(String lifecycle, int value) {
-            record(lifecycle + " (before setState)");
+            record(lifecycle + " (before invalidate)");
             setStep(value);
-            record(lifecycle + " (after setState)");
+            record(lifecycle + " (after invalidate)");
         }
 
         @Override
@@ -491,12 +400,6 @@ public final class IsolatedSchedulingTest {
                 case 5 -> updateStep("componentDidMount", 1);
                 case 6 ->
                     Objects.requireNonNull(_harness).memory.deferredUpdates(() -> updateStep("componentDidMount", 1));
-                case 7 ->
-                    setStateWithCallback(
-                            FixtureValues.of("step", 2),
-                            () -> setStateWithCallback(
-                                    FixtureValues.of("step", 3),
-                                    () -> setStateWithCallback(FixtureValues.of("step", 4), () -> setStep(5))));
                 default -> {}
             }
         }
@@ -519,7 +422,7 @@ public final class IsolatedSchedulingTest {
 
         private void advanceAfterUpdate() {
             record("componentDidUpdate");
-            if (2 == step() && 7 != _scenario) {
+            if (2 == step()) {
                 updateStep("componentDidUpdate", 3);
             }
         }
@@ -558,32 +461,6 @@ public final class IsolatedSchedulingTest {
         @Override
         public void componentDidUpdate(JsPropertyMap<@Nullable Object> previous) {
             log("commit");
-        }
-    }
-
-    private static final class Connected extends CommitText {
-        @JsConstructor
-        Connected(JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-            applyState(FixtureValues.of("text", "initial"));
-        }
-
-        @Override
-        @Nullable
-        Object text() {
-            return Objects.requireNonNull(state()).get("text");
-        }
-
-        @Override
-        String display() {
-            return text() + " [" + requireInputs().get("label") + "]";
-        }
-
-        @Override
-        public void componentDidMount() {
-            Js.<List<Connected>>uncheckedCast(requireInputs().get("subscribers"))
-                    .add(this);
-            super.componentDidMount();
         }
     }
 }

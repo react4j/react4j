@@ -227,14 +227,10 @@ public final class IsolatedReconcilerTest {
         }
     }
 
-    public static void errorBoundary(boolean concurrent, boolean derive, boolean sameType) {
+    public static void errorBoundary(boolean concurrent, boolean sameType) {
         final var harness = new Harness();
         final var root = harness.memory.createTestRoot(concurrent);
-        final ViewConstructorFunction boundary = derive ? Recovering::new : Catching::new;
-        if (derive) {
-            props(boundary).set("getDerivedStateFromError", (Derive)
-                    error -> FixtureValues.<@Nullable Object>of("error", error));
-        }
+        final ViewConstructorFunction boundary = Catching::new;
         final ViewConstructorFunction broken = Output::new;
         final boolean[] fail = {false};
         final Supplier<ReactNode> output = () -> {
@@ -382,7 +378,9 @@ public final class IsolatedReconcilerTest {
         counters(harness, persistent, 0, 0);
 
         if (2 == number) {
-            Objects.requireNonNull(counter[0]).setState(FixtureValues.of("name", "Robin"));
+            final var child = Objects.requireNonNull(counter[0]);
+            child.name = "Robin";
+            child.invalidate();
             harness.flush();
             counters(harness, persistent, 3, persistent ? 5 : 4);
         }
@@ -427,20 +425,17 @@ public final class IsolatedReconcilerTest {
     }
 
     private static final class CounterChild extends NativeView {
+        private String name = "Batman";
+
         @JsConstructor
         CounterChild(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("name", "Batman"));
         }
 
         @Override
         public ReactNode render() {
             Js.<ObserveCounter>uncheckedCast(requireInputs().get("instance")).observe(this);
-            return host(
-                    "div",
-                    null,
-                    persistentLeaf(FixtureValues.stringValue(
-                            Objects.requireNonNull(state()).get("name"))));
+            return host("div", null, persistentLeaf(name));
         }
     }
 
@@ -508,11 +503,6 @@ public final class IsolatedReconcilerTest {
 
     static String captureWarnings(Reconciler.Task action) {
         return FixtureConsole.warnings(action);
-    }
-
-    @JsFunction
-    private interface Derive {
-        JsPropertyMap<@Nullable Object> update(JsError error);
     }
 
     static final class Harness implements MemoryRenderer.SchedulerCallbacks {
@@ -706,32 +696,27 @@ public final class IsolatedReconcilerTest {
         }
     }
 
-    private static class Recovering extends NativeView {
-        @JsConstructor
-        Recovering(JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-        }
+    private static final class Catching extends NativeView implements OnComponentDidCatch {
+        private boolean caught;
 
-        @Override
-        public ReactNode render() {
-            final var state = state();
-            final var inputs = requireInputs();
-            return null != state && null != state.get("error")
-                    ? host(FixtureValues.stringValue(inputs.get("fallback")), null, null)
-                            .input("prop", "ErrorBoundary")
-                    : Js.uncheckedCast(inputs.get("children"));
-        }
-    }
-
-    private static final class Catching extends Recovering implements OnComponentDidCatch {
         @JsConstructor
         Catching(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
         }
 
         @Override
+        public ReactNode render() {
+            final var inputs = requireInputs();
+            return caught
+                    ? host(FixtureValues.stringValue(inputs.get("fallback")), null, null)
+                            .input("prop", "ErrorBoundary")
+                    : Js.uncheckedCast(inputs.get("children"));
+        }
+
+        @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(FixtureValues.of("error", error));
+            caught = true;
+            invalidate();
         }
     }
 }

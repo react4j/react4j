@@ -16,8 +16,6 @@ import react4j.Context;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
-import react4j.internal.OnComponentDidMount;
-import react4j.internal.OnComponentDidUpdate;
 import react4j.reconciler.Reconciler;
 import react4j.reconciler.ReconcilerScheduler;
 import react4j.reconciler.ReconcilerTestAccess;
@@ -84,149 +82,25 @@ public final class FiberReconciliationTest {
     }
 
     @JsMethod
-    public static BrowserPromise orderedStateQueue() {
+    public static BrowserPromise orderedInvalidations() {
         final var container = container();
         final var root = ReactDOM.createRoot(container);
-        final var view = new StateQueueProbe[1];
+        final var mounted = new UpdateProbe[1];
         final var trace = new StringBuilder();
-        final var node = ReactElement.createViewElement(inputs -> {
-                    final var instance = new StateQueueProbe(inputs);
-                    view[0] = instance;
-                    return instance;
-                })
-                .input("trace", trace);
-        ReactDOM.flushSync(() -> root.render(node));
-        final var instance = Objects.requireNonNull(view[0]);
-        return Browser.callback(done -> {
-                    ReactDOM.flushSync(() -> {
-                        Reconciler.deferredUpdates(() -> {
-                            instance.append("A", null);
-                            instance.append("C", () -> {
-                                trace.append("callback:low:")
-                                        .append(container.textContent)
-                                        .append(',');
-                                done.run();
-                            });
-                        });
-                        instance.append(
-                                "B",
-                                () -> trace.append("callback:B:")
-                                        .append(container.textContent)
-                                        .append(','));
-                        check("".equals(container.textContent), "A synchronous batch commits after its action returns");
-                    });
-                    check("B".equals(container.textContent), "The higher-priority state commits first");
-                    check(
-                            "mount:,update:B,callback:B:B,".contentEquals(trace),
-                            "Lifecycle precedes the state callback");
-                })
-                .thenDo(() -> {
-                    check(
-                            "ACB".equals(container.textContent),
-                            "Later work rebases the high-priority state in enqueue order");
-                    check(
-                            "mount:,update:B,callback:B:B,update:ACB,callback:low:ACB,".contentEquals(trace),
-                            "Replayed updates do not invoke their callbacks twice");
-                    ReactDOM.flushControlled(() -> instance.setStateWithCallback(
-                            (NativeView.StateUpdater) (state, inputs) -> null, () -> trace.append("callback:no-op,")));
-                    check(
-                            "mount:,update:B,callback:B:B,update:ACB,callback:low:ACB,callback:no-op,"
-                                    .contentEquals(trace),
-                            "A null updater runs its callback without another lifecycle");
-                    ReactDOM.flushSync(() -> Reconciler.unbatchedUpdates(() -> {
-                        instance.replaceStateWithCallback(
-                                JsPropertyMap.of("text", "R"), () -> trace.append("callback:replace,"));
-                        check("R".equals(container.textContent), "Unbatched replacement commits immediately");
+        ReactDOM.flushSync(
+                () -> root.render(ReactElement.createViewElement(inputs -> mounted[0] = new UpdateProbe(inputs))));
+        final var view = Objects.requireNonNull(mounted[0]);
+        return Browser.callback(done -> ReactDOM.flushSync(() -> {
+                    Reconciler.deferredUpdates(() -> view.invalidateWithCallback(() -> {
+                        trace.append("low,");
+                        done.run();
                     }));
-                    check(
-                            trace.toString().endsWith("update:R,callback:replace,"),
-                            "The replacement callback sees a completed update");
-                    instance._afterRender = () -> instance.setState(JsPropertyMap.of("text", "T"));
-                    ReactDOM.flushSync(() -> instance.append("S", () -> trace.append("callback:render-suffix,")));
-                    check(
-                            "T".equals(container.textContent)
-                                    && trace.toString().endsWith("update:RS,callback:render-suffix,update:T,"),
-                            "Updates enqueued while rendering survive committing the processed queue: "
-                                    + container.textContent + " / " + trace);
-                    checkNestedStateUpdater(instance, container);
-                    ReactDOM.flushSync(root::unmount);
-                    check("".equals(container.textContent), "The root unmounts synchronously");
+                    view.forceUpdateWithCallback(() -> trace.append("high,"));
+                }))
+                .thenDo(() -> {
+                    check("high,low,".contentEquals(trace), "Invalidation callbacks commit once in priority order");
+                    ReactDOM.flushSync(() -> root.unmount());
                 });
-    }
-
-    private static void checkNestedStateUpdater(StateQueueProbe instance, DomHost.Node container) {
-        final var console =
-                Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(Js.global().get("console"));
-        final var previous = console.get("error");
-        final var messages = new StringBuilder();
-        console.set("error", (LogMessage) message -> messages.append(message));
-        try {
-            ReactDOM.flushSync(() -> instance.setStateWithCallback(
-                    (NativeView.StateUpdater) (state, props) -> {
-                        instance.append("V", null);
-                        return JsPropertyMap.<@Nullable Object>of(
-                                "text", Objects.requireNonNull(state).get("text") + "U");
-                    },
-                    null));
-        } finally {
-            console.set("error", previous);
-        }
-        check("TUV".equals(container.textContent), "An update enqueued from an updater follows it in the queue");
-        if ("development".equals(System.getProperty("react4j.environment"))) {
-            check(
-                    messages.toString().contains("An update (setState, replaceState, or forceUpdate) was scheduled"),
-                    "Development reports side-effects in the active state updater");
-        } else {
-            check(0 == messages.length(), "Production omits the updater diagnostic");
-        }
-    }
-
-    @JsFunction
-    private interface LogMessage {
-        void log(String message);
-    }
-
-    @JsMethod
-    public static void legacyStateCallbacks() {
-        final var container = container();
-        final var trace = new StringBuilder();
-        final var view = new StateQueueProbe[1];
-        final var node = ReactElement.createViewElement(inputs -> {
-                    final var instance = new StateQueueProbe(inputs);
-                    view[0] = instance;
-                    return instance;
-                })
-                .input("trace", trace);
-        ReactDOM.render(node, container);
-        final var instance = Objects.requireNonNull(view[0]);
-        ReactDOM.batchedUpdates(() -> {
-            instance.append("A", () -> trace.append("callback:A,"));
-            instance.append("B", () -> trace.append("callback:B,"));
-            instance.forceUpdateWithCallback(() -> trace.append("callback:force,"));
-            instance.setStateWithCallback(null, null);
-        });
-        check("AB".equals(container.textContent), "Legacy state patches resolve in insertion order");
-        check(
-                "mount:,update:AB,callback:A,callback:B,callback:force,".contentEquals(trace),
-                "A batched legacy commit retains all callbacks in insertion order");
-        ReactDOM.batchedUpdates(() -> {
-            instance.replaceStateWithCallback(JsPropertyMap.of("text", "R"), () -> trace.append("callback:replace,"));
-            instance.append("C", null);
-        });
-        check(
-                "RC".equals(container.textContent) && trace.toString().endsWith("update:RC,callback:replace,"),
-                "Legacy replacement clears accumulated state before the next updater");
-        instance.replaceStateWithCallback(null, () -> trace.append("callback:clear,"));
-        check(
-                null == instance.state()
-                        && "empty state".equals(container.textContent)
-                        && trace.toString().endsWith("update:empty state,callback:clear,"),
-                "Replacing legacy state with null clears it before the callback");
-        ReactDOM.unmountComponentAtNode(container);
-        instance.forceUpdateWithCallback(() -> trace.append("callback:detached,"));
-        check(
-                "".equals(container.textContent) && !trace.toString().contains("callback:detached,"),
-                "An unmounted instance cannot schedule another callback");
     }
 
     @JsMethod
@@ -269,47 +143,15 @@ public final class FiberReconciliationTest {
         });
     }
 
-    private static final class StateQueueProbe extends NativeView implements OnComponentDidMount, OnComponentDidUpdate {
-        private final StringBuilder _trace;
-        private @Nullable Runnable _afterRender;
-
+    private static final class UpdateProbe extends NativeView {
         @JsConstructor
-        private StateQueueProbe(JsPropertyMap<@Nullable Object> inputs) {
+        UpdateProbe(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            _trace = (StringBuilder) Objects.requireNonNull(inputs.get("trace"));
-            applyState(JsPropertyMap.of("text", ""));
-        }
-
-        private void append(String value, @Nullable StateCallback callback) {
-            setStateWithCallback(
-                    (StateUpdater) (previous, props) -> JsPropertyMap.<@Nullable Object>of(
-                            "text", Objects.requireNonNull(previous).get("text") + value),
-                    callback);
-        }
-
-        private String text() {
-            final var state = state();
-            return null == state ? "empty state" : Js.asString(state.get("text"));
-        }
-
-        @Override
-        public void componentDidMount() {
-            _trace.append("mount:").append(text()).append(',');
-        }
-
-        @Override
-        public void componentDidUpdate(JsPropertyMap<@Nullable Object> previousProps) {
-            _trace.append("update:").append(text()).append(',');
         }
 
         @Override
         public ReactNode render() {
-            final var action = _afterRender;
-            _afterRender = null;
-            if (null != action) {
-                action.run();
-            }
-            return ReactNode.of(text());
+            return ReactNode.of("ready");
         }
     }
 

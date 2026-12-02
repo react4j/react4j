@@ -22,8 +22,7 @@ async function run(production) {
   Classes.run(production);
   await Fiber.run();
   Fiber.interruptedSuspense();
-  await Fiber.orderedStateQueue();
-  Fiber.legacyStateCallbacks();
+  await Fiber.orderedInvalidations();
   Fiber.expiredRoots();
   OriginalHost.run();
   ReconcilerDiagnostics.run(production);

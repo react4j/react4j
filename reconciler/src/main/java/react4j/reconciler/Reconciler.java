@@ -53,7 +53,7 @@ public final class Reconciler {
     @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.preventExtensions")
     static native void preventExtensions(Object object);
 
-    static final HashSet<Fiber> FAILED_LEGACY_BOUNDARIES = new HashSet<>();
+    static final HashSet<Fiber> FAILED_ERROR_BOUNDARIES = new HashSet<>();
     static @Nullable RootWorkLoop _renderingRoot;
     static boolean _renderPhase;
     static boolean _warnedRenderUpdate;
@@ -433,10 +433,6 @@ public final class Reconciler {
         return RuntimeValues.IS_JAVASCRIPT ? Js.uncheckedCast(Js.undefined()) : null;
     }
 
-    static boolean isArray(Object value) {
-        return RuntimeValues.isArray(value);
-    }
-
     @JsMethod
     static native UserTiming.@Nullable Performance userTimingReporter();
 
@@ -622,13 +618,9 @@ public final class Reconciler {
                 final var info = ReactErrorInfo.fromStack(componentStack);
                 boundary._catchScheduled = false;
                 catcher.componentDidCatch(Js.uncheckedCast(JsError.fromThrown(thrown)), info);
-                if (DEVELOPMENT
-                        && !boundary._catchScheduled
-                        && boundary.root.pendingExpiration() > 0
-                        && null == boundary.errorHandler()) {
+                if (DEVELOPMENT && !boundary._catchScheduled && boundary.root.pendingExpiration() > 0) {
                     consoleError("Warning: " + frameName(boundary.type)
-                            + ": Error boundaries should implement getDerivedStateFromError(). In that method,"
-                            + " return a state update to display an error message or fallback UI.");
+                            + ": Request a render in componentDidCatch() to display fallback UI.");
                 }
             }
             if (null != _siblings) {

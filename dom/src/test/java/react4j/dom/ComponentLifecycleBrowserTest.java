@@ -41,20 +41,17 @@ public final class ComponentLifecycleBrowserTest {
             snapshots(host, "abc");
             snapshots(host, "foobar");
             mountPhases(host);
-            mountJournal(host);
-            stateUpdatesDuringMount(host);
+            renderRequestedDuringMount(host);
             constructorUpdateIsIgnored(host);
             readsCommittedHostDuringRender(host);
             modulePatternEffects(host);
             modulePatternRefs(host);
             prepareBeforeRemovingChildren(host);
-            modulePatternDeriveFailure(host, production);
             lifecycleOrder(host, false);
             lifecycleOrder(host, true);
             lifecycleDiagnostics(host, production);
             competingLifecycleHooks(host, production);
             exactConflictDiagnostics(host, production);
-            derivedBatchedState(host);
             modernClassContext(host);
             modernClassContextThroughNestedProvider(host);
             legacyClassContext(host);
@@ -77,8 +74,6 @@ public final class ComponentLifecycleBrowserTest {
         final var descriptor = ReconcilerTestAccess.properties(type);
         descriptor.set("componentClass", type);
         descriptor.set("displayName", "SnapshotView");
-        descriptor.set("getDerivedStateFromProps", (Derive)
-                (inputs, state) -> JsPropertyMap.of("value", Js.coerceToInt(state.get("value")) + 1));
         render(
                 ReactElement.createViewElement(type)
                         .input("value", "foo")
@@ -94,7 +89,7 @@ public final class ComponentLifecycleBrowserTest {
                         .input("snapshotValue", snapshot),
                 host);
         check(
-                trace.equals(List.of("render", "snapshot:foo:1", "update:foo:1:" + snapshot)),
+                trace.equals(List.of("render", "snapshot:foo", "update:foo:" + snapshot)),
                 "Snapshot reaches update: " + trace);
         trace.clear();
         render(
@@ -104,7 +99,7 @@ public final class ComponentLifecycleBrowserTest {
                         .input("snapshotValue", snapshot),
                 host);
         check(
-                trace.equals(List.of("render", "snapshot:bar:2", "update:bar:2:" + snapshot)),
+                trace.equals(List.of("render", "snapshot:bar", "update:bar:" + snapshot)),
                 "Snapshot refreshes: " + trace);
         trace.clear();
         ReactDOM.unmountComponentAtNode(host);
@@ -135,54 +130,15 @@ public final class ComponentLifecycleBrowserTest {
         }
     }
 
-    private static void mountJournal(Browser.Element host) {
-        final var log = new ArrayList<String>();
-        final ViewConstructorFunction type = JournalView::new;
-        classDescriptor(type, "LifeCycleComponent");
-        final var instance = (JournalView) Objects.requireNonNull(
-                render(ReactElement.createViewElement(type).input("log", log), host));
-        check(
-                log.equals(List.of(
-                        "constructor:false:0",
-                        "willMount:false:0",
-                        "initialRender:false:1",
-                        "didMount:true:3",
-                        "laterRender:true:7")),
-                "Mount phase state and mounted status are committed in order: " + log);
-        check(instance.mounted(), "The lifecycle class remains mounted after its mount update");
-        instance.forceUpdate();
-        equal("laterRender:true:7", log.get(log.size() - 1));
-        ReactDOM.unmountComponentAtNode(host);
-        equal("willUnmount:true:7", log.get(log.size() - 1));
-        check(!instance.mounted(), "The disposed lifecycle class is unmounted");
-        check(15 == instance.flags(), "The unmount lifecycle preserves the final state");
-    }
-
-    private static void stateUpdatesDuringMount(Browser.Element host) {
+    private static void renderRequestedDuringMount(Browser.Element host) {
         final var trace = new ArrayList<String>();
         final ViewConstructorFunction parent = Switcher::new;
         classDescriptor(parent, "SwitcherParent");
         render(ReactElement.createViewElement(parent).input("trace", trace), host);
         check(
-                trace.equals(
-                        List.of("SwitcherParent:getInitialState", "SwitcherParent:onDOMReady", "Child:onDOMReady")),
+                trace.equals(List.of("SwitcherParent:constructor", "SwitcherParent:onDOMReady", "Child:onDOMReady")),
                 "A parent mount update mounts the newly selected child");
         equal("goodbye", host.getTextContent());
-        ReactDOM.unmountComponentAtNode(host);
-        final ViewConstructorFunction beforeMount = BeforeMount::new;
-        classDescriptor(beforeMount, "BeforeMount");
-        final var error = new boolean[1];
-        captureWarnings(() -> {
-            try {
-                render(ReactElement.createViewElement(beforeMount).input("read", true), host);
-            } catch (RuntimeException expected) {
-                error[0] = true;
-            }
-        });
-        check(error[0], "Reading absent state in componentWillMount throws");
-        ReactDOM.unmountComponentAtNode(host);
-        render(ReactElement.createViewElement(beforeMount).input("read", false), host);
-        equal("something", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -191,7 +147,6 @@ public final class ComponentLifecycleBrowserTest {
         classDescriptor(type, "StatefulComponent");
         final var element = ReactElement.createViewElement(type);
         final var instance = (ConstructorUpdate) Objects.requireNonNull(render(element, host));
-        equal("somethingelse", (String) Objects.requireNonNull(instance.state()).get("stateField"));
         equal("somethingelse", host.getTextContent());
         instance.forceUpdate();
         equal("somethingelse", host.getTextContent());
@@ -237,38 +192,6 @@ public final class ComponentLifecycleBrowserTest {
         check(
                 trace.equals(List.of("will mount", "render", "did mount", "ref", "render", "did update", "ref")),
                 "The module pattern commits context and lifecycle callbacks in order: " + trace);
-        ReactDOM.unmountComponentAtNode(host);
-    }
-
-    private static void modulePatternDeriveFailure(Browser.Element host, boolean production) {
-        final ViewConstructorFunction provider = ModulePattern::new;
-        final var descriptor = classDescriptor(provider, "Provider");
-        descriptor.set("childContextTypes", JsPropertyMap.of("x", ANY_CONTEXT));
-        descriptor.set("functionComponent", true);
-        descriptor.set("getDerivedStateFromProps", (Derive) (inputs, state) -> {
-            throw new IllegalStateException("Oops!");
-        });
-        final var element = ReactElement.createViewElement(provider).input("trace", new ArrayList<String>());
-        final var messages = captureWarnings(() -> {
-            try {
-                render(ReactElement.createStrictMode(element), host);
-                throw new AssertionError("The derived-state callback should fail");
-            } catch (RuntimeException error) {
-                check(
-                        Objects.requireNonNull(error.getMessage()).contains("Oops!"),
-                        "The original derive error survives");
-            }
-        });
-        check(
-                List.of(messages).stream().noneMatch(message -> message.contains("its initial state is")),
-                "Function factories do not run the class constructor state diagnostic");
-        check(
-                production
-                        == List.of(messages).stream()
-                                .noneMatch(message -> message.contains(
-                                                "Legacy context API has been detected within a strict-mode tree")
-                                        && message.contains("Provider")),
-                "The strict legacy context diagnostic names Provider");
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -352,16 +275,6 @@ public final class ComponentLifecycleBrowserTest {
         final ViewConstructorFunction inner = modern ? ModernOrder::new : LegacyOrder::new;
         classDescriptor(outer, "Outer");
         classDescriptor(inner, "Inner");
-        if (modern) {
-            ReconcilerTestAccess.properties(outer).set("getDerivedStateFromProps", (Derive) (props, state) -> {
-                phase.add("outer derive");
-                return null;
-            });
-            ReconcilerTestAccess.properties(inner).set("getDerivedStateFromProps", (Derive) (props, state) -> {
-                phase.add("inner derive");
-                return null;
-            });
-        }
         final var app = ReactElement.createViewElement(outer)
                 .input("trace", phase)
                 .input("role", "outer")
@@ -369,19 +282,16 @@ public final class ComponentLifecycleBrowserTest {
                 .input("value", 1);
         render(app, host);
         check(
-                phase.equals(List.of(
-                        modern ? "outer derive" : "outer willMount",
-                        modern ? "inner derive" : "inner willMount",
-                        "inner didMount",
-                        "outer didMount")),
+                phase.equals(
+                        modern
+                                ? List.of("inner didMount", "outer didMount")
+                                : List.of("outer willMount", "inner willMount", "inner didMount", "outer didMount")),
                 "Nested mount hooks run in source and commit order: " + phase);
         phase.clear();
         render(app.dup().input("value", 2), host);
         final var expected = modern
                 ? List.of(
-                        "outer derive",
                         "outer shouldUpdate",
-                        "inner derive",
                         "inner shouldUpdate",
                         "inner snapshot",
                         "outer snapshot",
@@ -403,27 +313,6 @@ public final class ComponentLifecycleBrowserTest {
     }
 
     private static void lifecycleDiagnostics(Browser.Element host, boolean production) {
-        final ViewConstructorFunction propsAsState = PropsAsState::new;
-        classDescriptor(propsAsState, "StatefulComponent");
-        expectWarning(
-                production,
-                "It is not recommended to assign props directly to state",
-                () -> render(ReactElement.createViewElement(propsAsState), host));
-
-        final ViewConstructorFunction undefinedDerived = BeforeMount::new;
-        classDescriptor(undefinedDerived, "UndefinedDerived")
-                .set("getDerivedStateFromProps", (Derive) (inputs, state) -> Js.undefined());
-        expectWarning(
-                production,
-                "A valid state object (or null) must be returned. You have returned undefined.",
-                () -> render(ReactElement.createViewElement(undefinedDerived), host));
-        expectWarning(production, "its initial state is", () -> {
-            ReactDOM.unmountComponentAtNode(host);
-            final ViewConstructorFunction unset = BeforeMount::new;
-            classDescriptor(unset, "Unset").set("getDerivedStateFromProps", (Derive) (inputs, state) -> null);
-            render(ReactElement.createViewElement(unset), host);
-        });
-
         final ViewConstructorFunction undefinedSnapshot = UndefinedSnapshot::new;
         classDescriptor(undefinedSnapshot, "UndefinedSnapshot");
         render(ReactElement.createViewElement(undefinedSnapshot), host);
@@ -449,14 +338,11 @@ public final class ComponentLifecycleBrowserTest {
 
     private static void competingLifecycleHooks(Browser.Element host, boolean production) {
         final var log = new ArrayList<String>();
-        for (final var mode : List.of("legacy", "derive", "snapshot", "unsafe", "polyfill", "snapshotPolyfill")) {
+        for (final var mode : List.of("legacy", "snapshot", "snapshotPolyfill")) {
             final ViewConstructorFunction type = mode.startsWith("snapshot")
                     ? SnapshotConflict::new
                     : inputs -> new CompetingHooks(Js.uncheckedCast(inputs), mode);
-            final var descriptor = classDescriptor(type, "Competing");
-            if (List.of("derive", "unsafe", "polyfill").contains(mode)) {
-                descriptor.set("getDerivedStateFromProps", (Derive) (inputs, state) -> null);
-            }
+            classDescriptor(type, "Competing");
             final var polyfill = "polyfill".equals(mode) || "snapshotPolyfill".equals(mode);
             final var element = ReactElement.createViewElement(type)
                     .input("trace", log)
@@ -464,7 +350,6 @@ public final class ComponentLifecycleBrowserTest {
                     .input("suppress", polyfill);
             final var legacy = "legacy".equals(mode);
             final var expectsWarning = !production && !legacy && !polyfill;
-            final var api = mode.startsWith("snapshot") ? "getSnapshotBeforeUpdate()" : "getDerivedStateFromProps()";
             if (polyfill) {
                 final var warnings = captureWarnings(() -> render(ReactElement.createStrictMode(element), host));
                 check(0 == warnings.length, "Polyfilled old hooks do not warn in strict mode");
@@ -474,7 +359,7 @@ public final class ComponentLifecycleBrowserTest {
             }
             check(
                     log.equals(legacy ? List.of("componentWillMount", "UNSAFE_componentWillMount") : List.of()),
-                    "Only compatible old mount hooks run with " + api + ": " + log);
+                    "Only compatible old mount hooks run: " + log);
             log.clear();
             expectWarning(
                     true,
@@ -501,43 +386,19 @@ public final class ComponentLifecycleBrowserTest {
                 List.of("componentWillMount"),
                 List.of("componentWillMount", "componentWillUpdate"),
                 List.of("componentWillReceiveProps"));
-        for (final var snapshot : new boolean[] {false, true}) {
-            for (final var hooks : hookSets) {
-                final var name = "Competing" + hooks.size();
-                final ViewConstructorFunction type = snapshot
-                        ? inputs -> new SnapshotConflict(Js.uncheckedCast(inputs))
-                        : inputs -> new CompetingHooks(Js.uncheckedCast(inputs), name);
-                final var descriptor = classDescriptor(type, name);
-                final var api = snapshot ? "getSnapshotBeforeUpdate()" : "getDerivedStateFromProps()";
-                if (!snapshot) {
-                    descriptor.set("getDerivedStateFromProps", (Derive) (inputs, state) -> null);
-                }
-                final var message = name + " uses " + api + " but also contains the following legacy lifecycles:\n  "
-                        + String.join("\n  ", hooks) + "\n\nThe above lifecycles should be removed.";
-                final var element = ReactElement.createViewElement(type)
-                        .input("trace", new ArrayList<String>())
-                        .input("hooks", hooks);
-                expectWarning(production, message, () -> render(element, host));
-                ReactDOM.unmountComponentAtNode(host);
-            }
+        for (final var hooks : hookSets) {
+            final var name = "Competing" + hooks.size();
+            final ViewConstructorFunction type = SnapshotConflict::new;
+            classDescriptor(type, name);
+            final var message =
+                    name + " uses getSnapshotBeforeUpdate() but also contains the following legacy lifecycles:\n  "
+                            + String.join("\n  ", hooks) + "\n\nThe above lifecycles should be removed.";
+            final var element = ReactElement.createViewElement(type)
+                    .input("trace", new ArrayList<String>())
+                    .input("hooks", hooks);
+            expectWarning(production, message, () -> render(element, host));
+            ReactDOM.unmountComponentAtNode(host);
         }
-    }
-
-    private static void derivedBatchedState(Browser.Element host) {
-        final ViewConstructorFunction parent = BatchParent::new;
-        classDescriptor(parent, "Parent");
-        final ViewConstructorFunction child = BatchChild::new;
-        classDescriptor(child, "Child").set("getDerivedStateFromProps", (Derive)
-                (inputs, state) -> ReconcilerTestAccess.merge(
-                        JsPropertyMap.of(), state, JsPropertyMap.of("remote", inputs.get("remote"))));
-        final var captured = new BatchChild[1];
-        render(ReactElement.createViewElement(parent).input("child", child).input("capture", captured), host);
-        equal("remote:0, local:0", host.getTextContent());
-        Objects.requireNonNull(captured[0]).increment();
-        equal("remote:1, local:1", host.getTextContent());
-        Objects.requireNonNull(host.getFirstElementChild()).click();
-        equal("remote:2, local:2", host.getTextContent());
-        ReactDOM.unmountComponentAtNode(host);
     }
 
     private static void auxiliaryRoot(Browser.Element host) {
@@ -569,11 +430,9 @@ public final class ComponentLifecycleBrowserTest {
             ReconcilerTestAccess.properties(function).set("functionComponent", true);
             expectWarning(
                     production,
-                    "Cannot update during an existing state transition",
+                    "Cannot request a render from within a render method.",
                     () -> render(
-                            ReactElement.createViewElement(function).input("run", (Runnable)
-                                    () -> view.setState(JsPropertyMap.of("stateField", "function update"))),
-                            host));
+                            ReactElement.createViewElement(function).input("run", (Runnable) view::updateLabel), host));
             equal("function update", target.getTextContent());
             ReactDOM.unmountComponentAtNode(host);
         } finally {
@@ -823,14 +682,8 @@ public final class ComponentLifecycleBrowserTest {
     }
 
     @JsFunction
-    private interface Derive {
-        @Nullable
-        Object derive(JsPropertyMap<@Nullable Object> inputs, JsPropertyMap<@Nullable Object> state);
-    }
-
-    @JsFunction
     private interface DidUpdate {
-        void update(JsPropertyMap<@Nullable Object> inputs, JsPropertyMap<@Nullable Object> state, Object snapshot);
+        void update(JsPropertyMap<@Nullable Object> inputs, @Nullable Object unused, Object snapshot);
     }
 
     private static final class MountedView extends NativeView implements OnComponentDidMount, OnComponentWillUnmount {
@@ -871,56 +724,8 @@ public final class ComponentLifecycleBrowserTest {
         }
     }
 
-    private static final class JournalView extends NativeView implements OnComponentDidMount, OnComponentWillUnmount {
-        private @Nullable Object _fiber;
-        private final List<String> _log;
-
-        @JsConstructor
-        JournalView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-            _log = Js.uncheckedCast(Objects.requireNonNull(requireInputs().get("log")));
-            applyState(JsPropertyMap.of("flags", 0));
-            mark("constructor");
-            ReconcilerTestAccess.properties(this).set("UNSAFE_componentWillMount", (Ref) ignored -> {
-                mark("willMount");
-                Objects.requireNonNull(state()).set("flags", flags() | 1);
-            });
-        }
-
-        private int flags() {
-            return Js.coerceToInt(Objects.requireNonNull(state()).get("flags"));
-        }
-
-        private void mark(String phase) {
-            _log.add(phase + ":" + mounted() + ":" + flags());
-        }
-
-        private boolean mounted() {
-            return null != _fiber && ReconcilerTestAccess.isMountedView(_fiber, this);
-        }
-
-        @Override
-        public ReactNode render() {
-            _fiber = ReconcilerTestAccess.currentFiber();
-            mark(0 == (flags() & 2) ? "initialRender" : "laterRender");
-            Objects.requireNonNull(state()).set("flags", flags() | 2);
-            return ReactNode.of("I am the inner DIV");
-        }
-
-        @Override
-        public void componentDidMount() {
-            mark("didMount");
-            setState(JsPropertyMap.of("flags", flags() | 4));
-        }
-
-        @Override
-        public void componentWillUnmount() {
-            mark("willUnmount");
-            Objects.requireNonNull(state()).set("flags", flags() | 8);
-        }
-    }
-
     private static final class Switcher extends NativeView implements OnComponentDidMount {
+        private String _message;
         private static final ViewConstructorFunction CHILD = MountedChild::new;
         private final List<String> _trace;
 
@@ -928,13 +733,13 @@ public final class ComponentLifecycleBrowserTest {
         Switcher(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
             _trace = Js.uncheckedCast(Objects.requireNonNull(requireInputs().get("trace")));
-            _trace.add("SwitcherParent:getInitialState");
-            applyState(JsPropertyMap.of("message", "hello"));
+            _trace.add("SwitcherParent:constructor");
+            _message = "hello";
         }
 
         @Override
         public ReactNode render() {
-            return "hello".equals(Objects.requireNonNull(state()).get("message"))
+            return "hello".equals(_message)
                     ? ReactNode.of("hello")
                     : ReactElement.createViewElement(CHILD).input("trace", _trace);
         }
@@ -942,7 +747,8 @@ public final class ComponentLifecycleBrowserTest {
         @Override
         public void componentDidMount() {
             _trace.add("SwitcherParent:onDOMReady");
-            setState(JsPropertyMap.of("message", "goodbye"));
+            _message = "goodbye";
+            invalidate();
         }
     }
 
@@ -966,38 +772,23 @@ public final class ComponentLifecycleBrowserTest {
         }
     }
 
-    private static final class BeforeMount extends NativeView {
-        @JsConstructor
-        BeforeMount(@Nullable JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-            ReconcilerTestAccess.properties(this).set("UNSAFE_componentWillMount", (Ref) ignored -> {
-                if (Boolean.TRUE.equals(requireInputs().get("read"))) {
-                    Objects.requireNonNull(state()).get("stateField");
-                } else {
-                    setState(JsPropertyMap.of("stateField", "something"));
-                }
-            });
-        }
-
-        @Override
-        public @Nullable ReactNode render() {
-            final var current = state();
-            return null == current ? null : ReactNode.of((String) Objects.requireNonNull(current.get("stateField")));
-        }
-    }
-
     private static final class ConstructorUpdate extends NativeView {
+        private String _label = "somethingelse";
+
+        void updateLabel() {
+            _label = "function update";
+            invalidate();
+        }
+
         @JsConstructor
         ConstructorUpdate(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            setStateWithCallback(JsPropertyMap.of("stateField", "something"), null);
-            applyState(JsPropertyMap.of("stateField", "somethingelse"));
+            invalidate();
         }
 
         @Override
         public ReactNode render() {
-            return ReactNode.of((String)
-                    Objects.requireNonNull(Objects.requireNonNull(state()).get("stateField")));
+            return ReactNode.of(_label);
         }
     }
 
@@ -1135,7 +926,6 @@ public final class ComponentLifecycleBrowserTest {
             super(inputs);
             _trace = Js.uncheckedCast(Objects.requireNonNull(requireInputs().get("trace")));
             _role = (String) Objects.requireNonNull(requireInputs().get("role"));
-            applyState(JsPropertyMap.of());
             final var methods = ReconcilerTestAccess.properties(this);
             if (!(this instanceof ModernOrder)) {
                 methods.set("UNSAFE_componentWillMount", (Ref) ignored -> mark("willMount"));
@@ -1191,23 +981,9 @@ public final class ComponentLifecycleBrowserTest {
         }
 
         @Override
-        public Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> props, JsPropertyMap<@Nullable Object> state) {
+        public Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> props) {
             mark("snapshot");
             return true;
-        }
-    }
-
-    private static class PropsAsState extends NativeView {
-        @JsConstructor
-        PropsAsState(@Nullable JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-            applyState(requireInputs());
-        }
-
-        @Override
-        public @Nullable ReactNode render() {
-            return null;
         }
     }
 
@@ -1218,8 +994,7 @@ public final class ComponentLifecycleBrowserTest {
         }
 
         @Override
-        public @Nullable Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> props, JsPropertyMap<@Nullable Object> state) {
+        public @Nullable Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> props) {
             return null;
         }
 
@@ -1236,8 +1011,7 @@ public final class ComponentLifecycleBrowserTest {
         }
 
         @Override
-        public @Nullable Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> props, JsPropertyMap<@Nullable Object> state) {
+        public @Nullable Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> props) {
             return Js.undefined();
         }
 
@@ -1249,7 +1023,6 @@ public final class ComponentLifecycleBrowserTest {
         @JsConstructor
         CompetingHooks(@Nullable JsPropertyMap<@Nullable Object> inputs, String mode) {
             super(inputs);
-            applyState(JsPropertyMap.of());
             final List<String> log =
                     Js.uncheckedCast(Objects.requireNonNull(requireInputs().get("trace")));
             final var specifiedHooks = requireInputs().get("hooks");
@@ -1285,66 +1058,12 @@ public final class ComponentLifecycleBrowserTest {
         }
 
         @Override
-        public @Nullable Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> props, JsPropertyMap<@Nullable Object> state) {
+        public @Nullable Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> props) {
             return null;
         }
 
         @Override
         public void componentDidUpdate(JsPropertyMap<@Nullable Object> previousInputs) {}
-    }
-
-    private static final class BatchParent extends NativeView {
-        @JsConstructor
-        BatchParent(@Nullable JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-            applyState(JsPropertyMap.of("value", 0));
-        }
-
-        @Override
-        public ReactNode render() {
-            final var type = (ViewConstructorFunction)
-                    Objects.requireNonNull(requireInputs().get("child"));
-            return ReactElement.createViewElement(type)
-                    .input("capture", requireInputs().get("capture"))
-                    .input("remote", Objects.requireNonNull(state()).get("value"))
-                    .input("change", (Ref) value -> setState(JsPropertyMap.of("value", value)));
-        }
-    }
-
-    private static final class BatchChild extends NativeView {
-        @JsConstructor
-        BatchChild(@Nullable JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-            applyState(JsPropertyMap.of("local", 0));
-        }
-
-        private void increment() {
-            final var current = Objects.requireNonNull(state());
-            final var next = Js.coerceToInt(current.get("remote")) + 1;
-            setStateWithCallback(
-                    (Derive) (previous, props) -> JsPropertyMap.of("local", Js.coerceToInt(previous.get("local")) + 1),
-                    null);
-            final var change = (Ref) Objects.requireNonNull(requireInputs().get("change"));
-            change.attach(next);
-        }
-
-        @Override
-        public ReactNode render() {
-            final var captured = Js.<@Nullable BatchChild[]>uncheckedCast(
-                    Objects.requireNonNull(requireInputs().get("capture")));
-            captured[0] = this;
-            final var current = Objects.requireNonNull(state());
-            return ReactElement.createHostElement(
-                    "div",
-                    null,
-                    null,
-                    JsPropertyMap.of(
-                            "children",
-                            "remote:" + current.get("remote") + ", local:" + current.get("local"),
-                            "onClick",
-                            (Ref) ignored -> increment()));
-        }
     }
 
     private static final class Auxiliary extends NativeView implements OnComponentDidMount, OnComponentDidUpdate {
@@ -1383,25 +1102,22 @@ public final class ComponentLifecycleBrowserTest {
         @JsConstructor
         SnapshotView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("value", 0));
             _trace = Js.uncheckedCast(Objects.requireNonNull(requireInputs().get("trace")));
             ReconcilerTestAccess.properties(this).set("componentDidUpdate", (DidUpdate)
-                    (previousInputs, previousState, snapshot) -> {
+                    (previousInputs, unused, snapshot) -> {
                         equal(
                                 "value:" + requireInputs().get("value"),
                                 Objects.requireNonNull(_host).getTextContent());
-                        _trace.add("update:" + previousInputs.get("value") + ":" + previousState.get("value") + ":"
-                                + snapshot);
+                        _trace.add("update:" + previousInputs.get("value") + ":" + snapshot);
                     });
         }
 
         @Override
-        public @Nullable Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> previousInputs, JsPropertyMap<@Nullable Object> previousState) {
+        public @Nullable Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> previousInputs) {
             equal(
                     "value:" + previousInputs.get("value"),
                     Objects.requireNonNull(_host).getTextContent());
-            _trace.add("snapshot:" + previousInputs.get("value") + ":" + previousState.get("value"));
+            _trace.add("snapshot:" + previousInputs.get("value"));
             return requireInputs().get("snapshotValue");
         }
 

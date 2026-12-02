@@ -28,6 +28,8 @@ def outcome(row):
         return "absent"
     if row["stock"] != "passed":
         return "skipped" if row["stock"] == row["java"] == "pending" else "stock " + row["stock"]
+    if row.get("scope"):
+        return row["scope"]
     if row["java"] == "failed":
         if "Unsupported React4j runtime feature:" in row["failure"]:
             return "runtime limit"
@@ -92,7 +94,7 @@ def main():
         if previous:
             for mode, current in zip(("development", "production"), outcomes):
                 before = previous[mode]
-                if passing.get(current, 0) < passing.get(before, 0):
+                if current not in {"class state excluded", "diagnostic wording changed"} and passing.get(current, 0) < passing.get(before, 0):
                     regressions.append(f"{key[0]} {label} {key[1]} ({mode}): {before} -> {current}")
         output.writerow((key[0], label, key[1], *outcomes,
                          left.get("calls", "-"), left.get("assertions", "-"),

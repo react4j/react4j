@@ -145,7 +145,7 @@ public final class IsolatedForwardRefTest {
             return element(forward);
         }));
         f.expect("App", "Forward", "Middle", "Inner");
-        Js.<Child>uncheckedCast(Objects.requireNonNull(viewRef.get("current"))).setState(FixtureValues.of());
+        Js.<Child>uncheckedCast(Objects.requireNonNull(viewRef.get("current"))).invalidate();
         f.harness.flush();
         f.expect("Inner");
         rootShape(f.root, "div()");
@@ -374,6 +374,8 @@ public final class IsolatedForwardRefTest {
     }
 
     private static final class Boundary extends NativeView implements OnComponentDidCatch {
+        private boolean caught;
+
         @JsConstructor
         Boundary(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -381,7 +383,6 @@ public final class IsolatedForwardRefTest {
 
         @Override
         public @Nullable ReactNode render() {
-            final boolean caught = null != state();
             final var inputs = requireInputs();
             Js.<List<Object>>uncheckedCast(inputs.get("trace"))
                     .add(caught ? "ErrorBoundary.render: catch" : "ErrorBoundary.render: try");
@@ -391,7 +392,8 @@ public final class IsolatedForwardRefTest {
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             Js.<List<Object>>uncheckedCast(requireInputs().get("trace")).add("ErrorBoundary.componentDidCatch");
-            setState(FixtureValues.of("error", error));
+            caught = true;
+            invalidate();
         }
     }
 }

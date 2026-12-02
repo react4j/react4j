@@ -35,7 +35,7 @@ abstract class React4j_BasicScheduleRenderComponent extends BasicScheduleRenderC
 
   @Override
   void myScheduleRender() {
-    $$react4j$$_nativeView.forceUpdate();
+    $$react4j$$_nativeView.requestRender(true);
   }
 
   private static ViewConstructorFunction getConstructorFunction() {

@@ -18,22 +18,16 @@ public abstract class NativeView {
     private static final boolean DEVELOPMENT = "development".equals(System.getProperty("react4j.environment"));
     private static final String EMPTY_REFS_MARKER = "react4j.emptyRefs";
     private static final Object EMPTY_REFS = emptyRefs();
-    private static @Nullable NativeView c_processingUpdate;
-    private static boolean c_warnedAboutNestedUpdate;
 
     @JsProperty(name = "props")
     private @Nullable JsPropertyMap<@Nullable Object> _inputs;
 
-    @JsProperty(name = "state")
-    private @Nullable JsPropertyMap<@Nullable Object> _state;
-
-    private @Nullable Object _pendingState;
-    private @Nullable ArrayList<Object> _pendingStateTail;
-    private @Nullable ArrayList<StateCallback> _callbacks;
+    private @Nullable JsPropertyMap<@Nullable Object> _debugData;
+    private @Nullable ArrayList<UpdateCallback> _callbacks;
     private @Nullable Runnable _legacyUpdate;
-    private @Nullable StateScheduler _update;
-    private @Nullable ArrayList<ScheduledStateUpdate> _concurrentUpdates;
-    private @Nullable JsPropertyMap<@Nullable Object> _baseState;
+    private @Nullable UpdateScheduler _update;
+    private @Nullable ArrayList<ScheduledUpdate> _concurrentUpdates;
+    private boolean _invalidated;
     private boolean _forceUpdate;
 
     @JsConstructor
@@ -76,8 +70,12 @@ public abstract class NativeView {
         return Objects.requireNonNull(_inputs);
     }
 
-    public final @Nullable JsPropertyMap<@Nullable Object> state() {
-        return _state;
+    public final void publishDebugData(JsPropertyMap<@Nullable Object> snapshot) {
+        _debugData = snapshot;
+    }
+
+    public final @Nullable JsPropertyMap<@Nullable Object> debugData() {
+        return _debugData;
     }
 
     public final void attachLegacy(final Runnable update) {
@@ -85,7 +83,7 @@ public abstract class NativeView {
         _legacyUpdate = update;
     }
 
-    public final void attach(final StateScheduler update) {
+    public final void attach(final UpdateScheduler update) {
         _legacyUpdate = null;
         _update = update;
     }
@@ -93,224 +91,103 @@ public abstract class NativeView {
     public final void detach() {
         _legacyUpdate = null;
         _update = null;
-        _pendingState = null;
-        _pendingStateTail = null;
+        _invalidated = false;
         _forceUpdate = false;
         _callbacks = null;
         _concurrentUpdates = null;
-        _baseState = null;
+        _debugData = null;
     }
 
     public final void updateInputs(final JsPropertyMap<@Nullable Object> inputs) {
         _inputs = inputs;
     }
 
-    public final boolean consumeForceUpdate() {
-        final var force = _forceUpdate;
-        _forceUpdate = false;
-        return force;
-    }
-
-    public final @Nullable LegacyState preparePendingState(
-            final JsPropertyMap<@Nullable Object> inputs, boolean replay) {
-        final var first = _pendingState;
-        if (null == first) {
-            return null;
-        }
-        final var tail = _pendingStateTail;
-        _pendingState = null;
-        _pendingStateTail = null;
-        var state = applyPatch(_state, inputs, first, replay);
-        if (null != tail) {
-            for (final var patch : tail) {
-                state = applyPatch(state, inputs, patch, replay);
-            }
-        }
-        return state == _state ? null : new LegacyState(state);
-    }
-
-    public record LegacyState(@Nullable JsPropertyMap<@Nullable Object> state) {}
-
-    private @Nullable JsPropertyMap<@Nullable Object> applyPatch(
-            @Nullable final JsPropertyMap<@Nullable Object> previous,
-            final JsPropertyMap<@Nullable Object> inputs,
-            final Object value,
-            boolean replay) {
-        final var replacement = value instanceof Replacement change ? change : null;
-        final var update = null == replacement ? value : replacement.value;
-        final var patch = "function".equals(RuntimeValues.typeof(update))
-                ? invokeStateUpdater(Js.uncheckedCast(update), previous, inputs, replay)
-                : Js.<@Nullable JsPropertyMap<@Nullable Object>>uncheckedCast(update);
-        if (null != replacement) {
-            return patch;
-        }
-        if (null == patch) {
-            return previous;
-        }
-        final var target = RuntimeValues.properties();
-        if (RuntimeValues.IS_JAVASCRIPT) {
-            return mergeState(target, previous, patch);
-        }
-        if (null != previous) {
-            previous.forEach(key -> target.set(key, previous.get(key)));
-        }
-        patch.forEach(key -> target.set(key, patch.get(key)));
-        return target;
-    }
-
-    private @Nullable JsPropertyMap<@Nullable Object> invokeStateUpdater(
-            StateUpdater updater,
-            @Nullable JsPropertyMap<@Nullable Object> previous,
-            JsPropertyMap<@Nullable Object> inputs,
-            boolean replay) {
-        if (!DEVELOPMENT) {
-            return updater.update(previous, inputs);
-        }
-        final var processing = c_processingUpdate;
-        c_processingUpdate = this;
-        try {
-            if (replay) {
-                updater.update(previous, inputs);
-            }
-            return updater.update(previous, inputs);
-        } finally {
-            c_processingUpdate = processing;
-        }
-    }
-
-    private void warnOnNestedUpdate() {
-        if (DEVELOPMENT && this == c_processingUpdate && !c_warnedAboutNestedUpdate) {
-            c_warnedAboutNestedUpdate = true;
-            final var message = "Warning: An update (setState, replaceState, or forceUpdate) was scheduled from inside"
-                    + " an update function. Update functions should be pure, with zero side-effects."
-                    + " Consider using componentDidUpdate or a callback.";
-            if (RuntimeValues.IS_JAVASCRIPT) {
-                consoleError(message);
-            } else {
-                System.err.println(message);
-            }
-        }
-    }
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "console.error")
-    private static native void consoleError(String message);
-
-    private record Replacement(@Nullable Object value) {}
-
     @FunctionalInterface
-    public interface StateScheduler {
-        void schedule(StateUpdate update);
+    public interface UpdateScheduler {
+        void schedule(Update update);
     }
 
-    public record StateUpdate(
-            @Nullable Object patch, boolean force, @Nullable StateCallback callback) {}
+    @JsFunction
+    public interface UpdateCallback {
+        void run();
+    }
 
-    private record ScheduledStateUpdate(StateUpdate update, double expiration) {}
+    public record Update(boolean force, @Nullable UpdateCallback callback) {}
 
-    public record PreparedState(
-            @Nullable JsPropertyMap<@Nullable Object> state,
-            boolean changed,
-            boolean force,
-            @Nullable List<StateCallback> callbacks,
-            Runnable commit) {}
+    private record ScheduledUpdate(Update update, double expiration) {}
 
-    public final void enqueueConcurrentUpdate(StateUpdate update, double expiration) {
+    public record PendingUpdate(
+            boolean invalidated, boolean force, @Nullable List<UpdateCallback> callbacks) {}
+
+    public record PreparedUpdate(PendingUpdate update, Runnable commit) {}
+
+    public final void enqueueConcurrentUpdate(Update update, double expiration) {
         var updates = _concurrentUpdates;
         if (null == updates) {
             updates = new ArrayList<>();
             _concurrentUpdates = updates;
-            _baseState = _state;
         }
-        updates.add(new ScheduledStateUpdate(update, expiration));
+        updates.add(new ScheduledUpdate(update, expiration));
     }
 
-    public final @Nullable PreparedState prepareConcurrentState(
-            JsPropertyMap<@Nullable Object> inputs, double cutoff, boolean replay) {
+    public final @Nullable PreparedUpdate prepareConcurrentUpdate(double cutoff) {
         final var updates = _concurrentUpdates;
         if (null == updates) {
             return null;
         }
-        var state = _baseState;
-        var base = _baseState;
-        final var remaining = new ArrayList<ScheduledStateUpdate>();
-        ArrayList<StateCallback> callbacks = null;
+        final var remaining = new ArrayList<ScheduledUpdate>();
+        ArrayList<UpdateCallback> callbacks = null;
+        boolean invalidated = false;
         boolean force = false;
-        for (int i = 0; i < updates.size(); i++) {
-            final var entry = updates.get(i);
+        for (final var entry : updates) {
             if (entry.expiration > cutoff) {
-                if (remaining.isEmpty()) {
-                    base = state;
-                }
                 remaining.add(entry);
             } else {
                 final var update = entry.update;
-                if (null != update.patch) {
-                    state = applyPatch(state, inputs, update.patch, replay);
-                }
+                invalidated |= !update.force;
                 force |= update.force;
-                if (Double.NEGATIVE_INFINITY != entry.expiration && null != update.callback) {
+                if (null != update.callback) {
                     if (null == callbacks) {
                         callbacks = new ArrayList<>();
                     }
                     callbacks.add(update.callback);
                 }
-                if (!remaining.isEmpty()) {
-                    remaining.add(new ScheduledStateUpdate(update, Double.NEGATIVE_INFINITY));
-                }
             }
         }
+        // Invalidation has no payload to replay after skipped work. Keep that work and any entries
+        // scheduled while the render was in progress. Consume each callback only on commit.
         final var processed = updates.size();
-        final var nextBase = remaining.isEmpty() ? state : base;
-        return new PreparedState(state, state != _state, force, callbacks, () -> {
+        final var pending = new PendingUpdate(invalidated, force, callbacks);
+        return new PreparedUpdate(pending, () -> {
             if (_concurrentUpdates == updates) {
                 if (processed < updates.size()) {
                     remaining.addAll(updates.subList(processed, updates.size()));
                 }
                 _concurrentUpdates = remaining.isEmpty() ? null : remaining;
-                _baseState = nextBase;
             }
         });
     }
 
-    @JsFunction
-    public interface StateUpdater {
-        @Nullable
-        JsPropertyMap<@Nullable Object> update(
-                @Nullable JsPropertyMap<@Nullable Object> state, JsPropertyMap<@Nullable Object> props);
-    }
-
-    @JsFunction
-    public interface StateCallback {
-        void run();
-    }
-
-    public final @Nullable ArrayList<StateCallback> takeCallbacks() {
-        final var callbacks = _callbacks;
+    public final @Nullable PendingUpdate takeLegacyUpdate() {
+        if (!_invalidated && !_forceUpdate) {
+            return null;
+        }
+        final var update = new PendingUpdate(_invalidated, _forceUpdate, _callbacks);
+        _invalidated = false;
+        _forceUpdate = false;
         _callbacks = null;
-        return callbacks;
-    }
-
-    public final void applyState(@Nullable final JsPropertyMap<@Nullable Object> state) {
-        _state = state;
+        return update;
     }
 
     public final Runnable checkpoint() {
         final var inputs = _inputs;
-        final var state = _state;
-        final var pendingState = _pendingState;
-        final var tail = _pendingStateTail;
-        final var tailSize = null == tail ? 0 : tail.size();
         final var callbacks = _callbacks;
         final var callbackCount = null == callbacks ? 0 : callbacks.size();
+        final var invalidated = _invalidated;
         final var forceUpdate = _forceUpdate;
         return () -> {
             _inputs = inputs;
-            _state = state;
-            _pendingState = pendingState;
-            if (null != tail && tailSize < tail.size()) {
-                tail.subList(tailSize, tail.size()).clear();
-            }
-            _pendingStateTail = tail;
+            _invalidated = invalidated;
             _forceUpdate = forceUpdate;
             if (null != callbacks && callbackCount < callbacks.size()) {
                 callbacks.subList(callbackCount, callbacks.size()).clear();
@@ -319,89 +196,46 @@ public abstract class NativeView {
         };
     }
 
-    @JsMethod
-    public final void setState(final JsPropertyMap<@Nullable Object> state) {
-        warnOnNestedUpdate();
-        final var legacyUpdate = _legacyUpdate;
-        if (null != legacyUpdate) {
-            enqueueState(state);
-            legacyUpdate.run();
-        } else if (null != _update) {
-            _update.schedule(new StateUpdate(state, false, null));
-        }
+    public final void requestRender(boolean force) {
+        scheduleUpdate(force, null);
     }
 
     @JsMethod
-    public final void setStateWithCallback(@Nullable final Object patch, @Nullable final StateCallback callback) {
-        if (null != patch || null != callback) {
-            scheduleState(patch, false, callback);
-        }
+    public final void invalidate() {
+        requestRender(false);
     }
-
-    @JsMethod
-    public final void replaceStateWithCallback(@Nullable final Object patch, @Nullable final StateCallback callback) {
-        scheduleState(new Replacement(patch), false, callback);
-    }
-
-    @JsMethod
-    public final void forceUpdateWithCallback(@Nullable final StateCallback callback) {
-        scheduleState(null, true, callback);
-    }
-
-    private void scheduleState(@Nullable final Object patch, boolean force, @Nullable final StateCallback callback) {
-        warnOnNestedUpdate();
-        final var legacyUpdate = _legacyUpdate;
-        if (null != legacyUpdate) {
-            if (null != patch) {
-                enqueueState(patch);
-            }
-            _forceUpdate |= force;
-            enqueueCallback(callback);
-            legacyUpdate.run();
-        } else if (null != _update) {
-            _update.schedule(new StateUpdate(patch, force, callback));
-        }
-    }
-
-    private void enqueueCallback(@Nullable final StateCallback callback) {
-        if (null != callback) {
-            var callbacks = _callbacks;
-            if (null == callbacks) {
-                callbacks = new ArrayList<>();
-                _callbacks = callbacks;
-            }
-            callbacks.add(callback);
-        }
-    }
-
-    private void enqueueState(final Object patch) {
-        if (null == _pendingState) {
-            _pendingState = patch;
-        } else {
-            var tail = _pendingStateTail;
-            if (null == tail) {
-                tail = new ArrayList<>();
-                _pendingStateTail = tail;
-            }
-            tail.add(patch);
-        }
-    }
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.assign")
-    private static native JsPropertyMap<@Nullable Object> mergeState(
-            JsPropertyMap<@Nullable Object> target,
-            @Nullable JsPropertyMap<@Nullable Object> previous,
-            JsPropertyMap<@Nullable Object> patch);
 
     @JsMethod
     public final void forceUpdate() {
-        warnOnNestedUpdate();
+        requestRender(true);
+    }
+
+    @JsMethod
+    public final void invalidateWithCallback(@Nullable final UpdateCallback callback) {
+        scheduleUpdate(false, callback);
+    }
+
+    @JsMethod
+    public final void forceUpdateWithCallback(@Nullable final UpdateCallback callback) {
+        scheduleUpdate(true, callback);
+    }
+
+    private void scheduleUpdate(boolean force, @Nullable final UpdateCallback callback) {
         final var legacyUpdate = _legacyUpdate;
         if (null != legacyUpdate) {
-            _forceUpdate = true;
+            _invalidated |= !force;
+            _forceUpdate |= force;
+            if (null != callback) {
+                var callbacks = _callbacks;
+                if (null == callbacks) {
+                    callbacks = new ArrayList<>();
+                    _callbacks = callbacks;
+                }
+                callbacks.add(callback);
+            }
             legacyUpdate.run();
         } else if (null != _update) {
-            _update.schedule(new StateUpdate(null, true, null));
+            _update.schedule(new Update(force, callback));
         }
     }
 }

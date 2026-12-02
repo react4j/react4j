@@ -84,14 +84,14 @@ public final class ReactTestUtil {
     }
 
     /**
-     * Set the `react4j.store_debug_data_as_state` setting to {@code true}.
+     * Enable Arez diagnostic snapshots for generated tracking views when spies are enabled.
      */
     public static void storeDebugDataAsState() {
         ReactConfig.setShouldStoreDebugDataAsState(true);
     }
 
     /**
-     * Set the `react4j.store_debug_data_as_state` setting to {@code false}.
+     * Disable Arez diagnostic snapshots for generated tracking views.
      */
     public static void noStoreDebugDataAsState() {
         ReactConfig.setShouldStoreDebugDataAsState(false);

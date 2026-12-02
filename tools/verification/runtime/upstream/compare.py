@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import tempfile
 
+from inventory import class_state_cases
+
 
 def specs(checkout):
     # These suites exercise other public APIs (e.g. legacy subtree mounting, SSR or hydration).
@@ -124,23 +126,25 @@ def run_suite(checkout, config, bundle, output, spec, runtime, mode, node):
     return str(spec), runtime, finished
 
 
-def verify_class_equivalence(pairs):
+def verify_class_equivalence(pairs, rows):
     variants = {
         "ES6": "ReactES6Class-test.js",
         "CoffeeScript": "ReactCoffeeScriptClass-test.coffee",
         "TypeScript": "ReactTypeScriptClass-test.ts",
     }
-    selected = {Path(spec).name: results for spec, results in pairs.items()}
+    selected = {Path(spec).name: (spec, results) for spec, results in pairs.items()}
     if not all(name in selected for name in variants.values()):
         return
+    excluded = {(row["suite"], row["id"]) for row in rows if row["scope"]}
     for runtime in ("stock", "java"):
-        signatures = {
-            language: sorted(
+        signatures = {}
+        for language, name in variants.items():
+            spec, results = selected[name]
+            signatures[language] = sorted(
                 (result["name"].partition(" ")[2], result["status"], result["assertions"])
-                for result in selected[name][runtime].values()
+                for test_id, result in results[runtime].items()
+                if runtime == "stock" or (spec, test_id) not in excluded
             )
-            for language, name in variants.items()
-        }
         baseline = signatures["ES6"]
         if not baseline or any(status != "passed" for _, status, _ in baseline):
             raise SystemExit(f"{runtime}: ES6 class equivalence baseline did not pass")
@@ -148,6 +152,33 @@ def verify_class_equivalence(pairs):
             if signatures[language] != baseline:
                 raise SystemExit(f"{runtime}: {language} and ES6 class spec lists differ")
             print(f"{runtime}: {language} and ES6 class equivalence matched {len(baseline)} specs")
+
+
+# Match both sides of each intentional text difference. Other mismatches still fail comparison.
+CHANGED_DIAGNOSTICS = (
+    ("Use static getDerivedStateFromProps instead.", "Use componentDidUpdate instead."),
+    ("to use static getDerivedStateFromProps instead:", "to use componentDidUpdate instead:"),
+    ("Instead, assign to `this.state` directly",
+     "Can't call forceUpdate on a component that is not yet mounted."),
+    ("Can't call setState (or forceUpdate) on an unmounted component.", "Can't request a render on an unmounted component."),
+    ("If you meant to update the state in response to changing props", "If you meant to respond to changing props"),
+    ("Render methods should be a pure function of props and state", "Render methods should be pure."),
+    ("Error boundaries should implement getDerivedStateFromError()", "Request a render in componentDidCatch()"),
+)
+
+
+def classify_case(spec, test_id, java, class_state):
+    if (spec, test_id) in class_state or "unsupported React class state" in java.get("adaptations", ()):
+        return "class state excluded"
+    failure = java.get("failure", "")
+    if java["status"] == "failed" and "Unexpected warning recorded" in failure:
+        missing = [line for line in failure.splitlines() if line.startswith("- ")]
+        received = [line for line in failure.splitlines() if line.startswith("+ ")]
+        if any(any(expected in line for line in missing) and any(actual in line for line in received)
+               for expected, actual in CHANGED_DIAGNOSTICS):
+            return "diagnostic wording changed"
+    return ""
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -209,6 +240,7 @@ def main():
                 pairs.setdefault(spec, {})[runtime] = cases
                 print(runtime, spec, len(cases), flush=True)
     rows = []
+    class_state = class_state_cases(args.mode)
     for spec, both in sorted(pairs.items()):
         if both["stock"].keys() != both["java"].keys():
             raise RuntimeError(f"Stock and Java discovered different cases in {spec}")
@@ -221,16 +253,18 @@ def main():
                 continue
             rows.append(dict(suite="foreign-root-test.js" if args.foreign_root else spec,
                              id=test_id, case=name, stock=stock["status"], java=java["status"],
+                             scope=classify_case(spec, test_id, java, class_state),
                              calls=java.get("calls", 0), assertions=java.get("assertions", 0),
                              adaptations=java.get("adaptations", []), failure=java.get("failure", "")))
     (output / "cases.json").write_text(json.dumps(rows, indent=2) + "\n")
-    verify_class_equivalence(pairs)
+    verify_class_equivalence(pairs, rows)
     if args.foreign_root and (len(rows) != 2 or any(
             row["stock"] != "passed" or row["java"] != "passed" or not row["calls"] or not row["assertions"]
             for row in rows)):
         raise SystemExit(f"Foreign root ownership comparison failed; see {output / 'cases.json'}")
     mismatches = [row for row in rows if requires_reconciler_parity(Path(row["suite"]))
-                  and (row["stock"] not in ("passed", "pending") or row["java"] != row["stock"])]
+                  and (row["stock"] not in ("passed", "pending") or
+                       (row["java"] != row["stock"] and not row["scope"]))]
     if mismatches:
         for row in mismatches:
             print(f'{row["suite"]} {row["id"]}: {row["case"]}: stock {row["stock"]}, Java {row["java"]}')

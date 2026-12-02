@@ -8,6 +8,5 @@ import org.jspecify.annotations.Nullable;
  */
 public interface OnGetSnapshotBeforeUpdate {
     @Nullable
-    Object getSnapshotBeforeUpdate(
-            JsPropertyMap<@Nullable Object> prevProps, JsPropertyMap<@Nullable Object> prevState);
+    Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> prevProps);
 }

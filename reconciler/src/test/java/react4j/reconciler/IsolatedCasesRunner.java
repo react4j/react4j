@@ -39,11 +39,13 @@ public final class IsolatedCasesRunner {
                     "ReactTopLevelText spec" + caseNumber, () -> IsolatedReconcilerTest.topLevelText(1 == caseNumber));
         }
         for (int i = 0; i < 8; i++) {
+            if (i % 4 >= 2) {
+                continue;
+            }
             final int caseNumber = i;
             runner.accept(
                     "ErrorBoundaryReconciliation spec" + caseNumber,
-                    () -> IsolatedReconcilerTest.errorBoundary(
-                            caseNumber < 4, (caseNumber % 4) >= 2, 0 == (caseNumber % 2)));
+                    () -> IsolatedReconcilerTest.errorBoundary(caseNumber < 4, 0 == (caseNumber % 2)));
         }
         for (int i = 0; i < 4; i++) {
             final int caseNumber = i;
@@ -71,11 +73,14 @@ public final class IsolatedCasesRunner {
                     "ReactFiberHostContext spec" + caseNumber,
                     () -> IsolatedSchedulingTest.hostContext(1 == caseNumber));
         }
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 3; i++) {
             final int caseNumber = i;
             runner.accept("ReactExpiration spec" + caseNumber, () -> IsolatedSchedulingTest.expiration(caseNumber));
         }
-        for (int i = 0; i < 11; i++) {
+        for (int i = 0; i < 10; i++) {
+            if (7 == i) {
+                continue;
+            }
             final int caseNumber = i;
             runner.accept(
                     "ReactIncrementalScheduling spec" + caseNumber,
@@ -86,12 +91,6 @@ public final class IsolatedCasesRunner {
             runner.accept(
                     "ReactIncrementalUpdatesMinimalism spec" + caseNumber,
                     () -> IsolatedReconcilerTest.minimalism(caseNumber, false));
-        }
-        for (int i = 0; i < 12; i++) {
-            final int caseNumber = i;
-            runner.accept(
-                    "ReactIncrementalUpdates spec" + caseNumber,
-                    () -> IsolatedUpdateQueueTest.updates(caseNumber, development));
         }
         for (int i = 0; i < 4; i++) {
             final int caseNumber = i;
@@ -129,10 +128,6 @@ public final class IsolatedCasesRunner {
         runner.accept("ReactSuspenseWithNoopRenderer spec14", () -> IsolatedSuspenseTest.noop(14));
         runner.accept("ReactSuspenseWithNoopRenderer spec15", () -> IsolatedSuspenseTest.noop(15));
         runner.accept("ReactSuspenseWithNoopRenderer spec16", () -> IsolatedSuspenseTest.noop(16));
-        for (int i = 0; i < 4; i++) {
-            final int caseNumber = i;
-            runner.accept("ReactIncrementalTriangle spec" + caseNumber, () -> IsolatedTriangleTest.cases(caseNumber));
-        }
         for (int i = 0; i <= 22; i++) {
             final int caseNumber = i;
             if (caseNumber <= 13 || caseNumber >= 16) {
@@ -144,9 +139,9 @@ public final class IsolatedCasesRunner {
         for (int i = 0; i <= 49; i++) {
             final int caseNumber = i;
             if (caseNumber <= 6
-                    || (caseNumber >= 14 && caseNumber <= 21)
-                    || 27 == caseNumber
-                    || 28 == caseNumber
+                    || 14 == caseNumber
+                    || 20 == caseNumber
+                    || 21 == caseNumber
                     || 31 == caseNumber
                     || 32 == caseNumber
                     || caseNumber >= 47) {
@@ -155,7 +150,7 @@ public final class IsolatedCasesRunner {
         }
         for (int i = 33; i <= 46; i++) {
             final int caseNumber = i;
-            if (42 != caseNumber) {
+            if (41 != caseNumber && 42 != caseNumber) {
                 runner.accept(
                         "ReactIncremental legacy context spec" + caseNumber,
                         () -> IsolatedLegacyContextTest.cases(caseNumber, development));
@@ -227,8 +222,8 @@ public final class IsolatedCasesRunner {
         runner.accept("ReactFabric persistent property snapshots", () -> IsolatedOtherHostTest.persistentProps());
         runner.accept("ReactNative shared error stack", () -> IsolatedOtherHostTest.sharedErrorStack(development));
         runner.accept("ReactFabric shared commit order", () -> IsolatedOtherHostTest.persistentCommit());
-        runner.accept("ReactNative empty state callback", () -> IsolatedOtherHostTest.emptyStateCallback(false));
-        runner.accept("ReactFabric empty state callback", () -> IsolatedOtherHostTest.emptyStateCallback(true));
+        runner.accept("ReactNative invalidation callback", () -> IsolatedOtherHostTest.invalidationCallback(false));
+        runner.accept("ReactFabric invalidation callback", () -> IsolatedOtherHostTest.invalidationCallback(true));
         runner.browserOnly(
                 "ReactSymbols unique record markers",
                 "JavaScript Symbol registry and record fields",
@@ -282,7 +277,10 @@ public final class IsolatedCasesRunner {
         runner.accept(
                 "ReactTestRenderer independent context",
                 () -> IsolatedProfilerDevToolsTest.secondaryContext(!development));
-        for (int i = 0; i <= 37; i++) {
+        for (int i = 1; i <= 37; i++) {
+            if (3 == i || 36 == i) {
+                continue;
+            }
             final int caseNumber = i;
             runner.accept(
                     "ReactIncrementalErrorHandling spec" + caseNumber,
@@ -331,9 +329,6 @@ public final class IsolatedCasesRunner {
             runner.accept(
                     "ReactStrictMode precommit phases " + caseNumber,
                     () -> IsolatedStrictClassTest.phases(0 != caseNumber, 2 != caseNumber, development));
-            runner.accept(
-                    "ReactStrictMode functional state update " + caseNumber,
-                    () -> IsolatedStrictClassTest.stateUpdater(0 != caseNumber, 2 != caseNumber, development));
         }
     }
 

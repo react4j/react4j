@@ -1222,6 +1222,8 @@ public final class FormsBrowserTest {
     }
 
     private static final class Controlled extends NativeView {
+        private @Nullable Object _value;
+
         private final String _mode;
         private final Probe _changed;
 
@@ -1230,12 +1232,12 @@ public final class FormsBrowserTest {
             super(inputs);
             _mode = Js.asString(inputs.get("mode"));
             _changed = Js.uncheckedCast(Objects.requireNonNull(inputs.get("changed")));
-            properties(this).set("state", JsPropertyMap.of("value", "checkbox".equals(_mode) ? true : "Hello"));
+            _value = "checkbox".equals(_mode) ? true : "Hello";
         }
 
         @Override
         public ReactNode render() {
-            final var state = Objects.requireNonNull(state()).get("value");
+            final var state = _value;
             final var property = "checkbox".equals(_mode) ? "checked" : "value";
             final var control = "checkbox".equals(_mode)
                     ? host("input", "type", "checkbox").input(property, state)
@@ -1245,7 +1247,8 @@ public final class FormsBrowserTest {
             }
             return control.input("onChange", (ReactEventHandler) event -> {
                 _changed.run();
-                setState(JsPropertyMap.of("value", Browser.property(event.getTarget(), property)));
+                _value = Browser.property(event.getTarget(), property);
+                forceUpdate();
             });
         }
     }

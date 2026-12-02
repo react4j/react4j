@@ -17,6 +17,21 @@ PIN = "8b97a9c36f2ef7d2c570b25e988b8ca832d9b436"
 MODES = ("development", "production")
 
 
+def class_state_cases(mode):
+    """Find originals containing an assertion that requires removed class state support."""
+    cases = set()
+    for table in Path(__file__).parent.glob("*-assertions.tsv"):
+        with table.open() as source:
+            for row in csv.DictReader(source, dialect="excel-tab"):
+                if row["disposition"] != "class state excluded":
+                    continue
+                for token in row["upstream_case_id"].split(", "):
+                    build, _, spec = token.rpartition(":")
+                    if not build or build == mode:
+                        cases.add((row["suite"], spec))
+    return cases
+
+
 def collect(checkout, output, mode):
     checkout = checkout.resolve()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=checkout, text=True).strip()
@@ -185,7 +200,7 @@ def audit():
                 elif shared_site:
                     locations.add(shared_site[1])
                 disposition = row["disposition"]
-                if disposition not in {"ported", "covered", "adapted", "excluded", "upstream pending",
+                if disposition not in {"ported", "covered", "adapted", "excluded", "class state excluded", "upstream pending",
                                        "skipped upstream", "related", "not ported"}:
                     raise ValueError(f"{where}: unknown assertion disposition: {disposition}")
                 if disposition not in {"ported", "covered"} and row["reason"].strip() in {"", "-", "—"}:

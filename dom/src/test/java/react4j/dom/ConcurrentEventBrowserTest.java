@@ -196,16 +196,14 @@ public final class ConcurrentEventBrowserTest {
                             ReactElement.createViewElement(PriorityWrapper::new).input("finish", done);
                     ReactDOM.render(wrapper, container);
                     final var button = Browser.query(container, "button");
-                    equal("High-pri count: 0, Low-pri count: 0", button.getTextContent());
+                    equal("High-pri count: 0, Low-pri count: 0", container.getTextContent());
                     button.click();
-                    equal("High-pri count: 1, Low-pri count: 0", button.getTextContent());
+                    equal("High-pri count: 1, Low-pri count: 0", container.getTextContent());
                     for (int index = 0; index < 6; index++) {
                         button.click();
                     }
                 })
-                .thenDo(() -> equal(
-                        "High-pri count: 7, Low-pri count: 7",
-                        Browser.query(container, "button").getTextContent()))
+                .thenDo(() -> equal("High-pri count: 7, Low-pri count: 7", container.getTextContent()))
                 .finallyDo(() -> {
                     ReactDOM.unmountComponentAtNode(container);
                     container.remove();
@@ -213,66 +211,69 @@ public final class ConcurrentEventBrowserTest {
     }
 
     private static final class PriorityWrapper extends NativeView {
-        private final ViewConstructorFunction _child = PriorityButton::new;
+        private final ReactElement _concurrent;
+        private int _high;
 
         @JsConstructor
         private PriorityWrapper(JsPropertyMap<@Nullable Object> props) {
             super(props);
-            applyState(JsPropertyMap.of("high", 0));
-        }
-
-        private int high() {
-            return Js.asInt(Objects.requireNonNull(state()).get("high"));
+            final var child =
+                    ReactElement.createViewElement(PriorityButton::new).input("finish", props.get("finish"));
+            _concurrent = ReactElement.createHostElement(
+                    Js.uncheckedCast(React.ConcurrentMode), null, null, JsPropertyMap.of("children", child));
         }
 
         @Override
         public ReactNode render() {
-            final ReactEventHandler click = event -> setState(JsPropertyMap.of("high", high() + 1));
-            final var child = ReactElement.createViewElement(_child)
-                    .input("high", high())
-                    .input("finish", Objects.requireNonNull(inputs()).get("finish"));
-            final var concurrent = ReactElement.createHostElement(
-                    Js.uncheckedCast(React.ConcurrentMode), null, null, JsPropertyMap.of("children", child));
+            final ReactEventHandler click = event -> {
+                _high++;
+                forceUpdate();
+            };
+            // The urgent render must leave the deferred child eligible to bail out until its own work is ready.
             return ReactElement.createHostElement(
-                    "div", null, null, JsPropertyMap.of("onClick", click, "children", concurrent));
+                    "div",
+                    null,
+                    null,
+                    JsPropertyMap.of(
+                            "onClick",
+                            click,
+                            "children",
+                            ReactNode.of(ReactNode.of("High-pri count: " + _high + ", "), _concurrent)));
         }
     }
 
     private static final class PriorityButton extends NativeView implements OnComponentDidUpdate {
+        private int _low;
+
         private final BrowserPromise.Action _finish;
 
         @JsConstructor
         private PriorityButton(JsPropertyMap<@Nullable Object> props) {
             super(props);
             _finish = (BrowserPromise.Action) Objects.requireNonNull(props.get("finish"));
-            applyState(JsPropertyMap.of("low", 0));
-        }
-
-        private int low() {
-            return Js.asInt(Objects.requireNonNull(state()).get("low"));
         }
 
         @Override
         public void componentDidUpdate(JsPropertyMap<@Nullable Object> previousProps) {
-            if (7 == low()) {
+            if (7 == _low) {
                 _finish.run();
             }
         }
 
         @Override
         public ReactNode render() {
-            final ReactEventHandler click = event -> setState(JsPropertyMap.of("low", low() + 1));
-            final int high = Js.asInt(Objects.requireNonNull(inputs()).get("high"));
+            final ReactEventHandler click = event -> {
+                _low++;
+                forceUpdate();
+            };
             return ReactElement.createHostElement(
-                    "button",
-                    null,
-                    null,
-                    JsPropertyMap.of(
-                            "onClick", click, "children", "High-pri count: " + high + ", Low-pri count: " + low()));
+                    "button", null, null, JsPropertyMap.of("onClick", click, "children", "Low-pri count: " + _low));
         }
     }
 
     private static final class InteractiveButton extends NativeView implements OnComponentDidUpdate {
+        private int _count;
+
         private final boolean _oneShot;
         private final StringBuilder _trace;
         private BrowserPromise.@Nullable Action _finish;
@@ -282,11 +283,10 @@ public final class ConcurrentEventBrowserTest {
             super(props);
             _oneShot = Boolean.TRUE.equals(props.get("oneShot"));
             _trace = (StringBuilder) Objects.requireNonNull(props.get("trace"));
-            applyState(JsPropertyMap.of("count", 0));
         }
 
         private int count() {
-            return Js.asInt(Objects.requireNonNull(state()).get("count"));
+            return _count;
         }
 
         @Override
@@ -304,7 +304,8 @@ public final class ConcurrentEventBrowserTest {
                 if (_oneShot) {
                     _trace.append("Side-effect;");
                 }
-                setState(JsPropertyMap.of("count", count() + 1));
+                _count++;
+                forceUpdate();
             };
             if (_oneShot) {
                 _trace.append(0 == count ? "render button: enabled;" : "render button: disabled;");
@@ -322,6 +323,8 @@ public final class ConcurrentEventBrowserTest {
     }
 
     private static final class Controlled extends NativeView {
+        private @Nullable Object _current;
+
         private final String _mode;
         private final StringBuilder _trace;
         private BrowserPromise.@Nullable Action _afterReset;
@@ -331,23 +334,28 @@ public final class ConcurrentEventBrowserTest {
             super(inputs);
             _mode = (String) Objects.requireNonNull(inputs.get("mode"));
             _trace = (StringBuilder) Objects.requireNonNull(inputs.get("trace"));
-            applyState(JsPropertyMap.of("current", "checkbox".equals(_mode) ? false : "initial"));
+            _current = "checkbox".equals(_mode) ? false : "initial";
         }
 
         @Override
         public ReactNode render() {
-            final var current = Objects.requireNonNull(state()).get("current");
+            final var current = _current;
             _trace.append("render:").append(current).append(';');
             final boolean checkbox = "checkbox".equals(_mode);
             final String property = checkbox ? "checked" : "value";
-            final ReactEventHandler change =
-                    event -> setState(JsPropertyMap.of("current", Browser.property(event.getTarget(), property)));
-            final ReactEventHandler click = event -> setStateWithCallback(JsPropertyMap.of("current", ""), () -> {
-                final var callback = _afterReset;
-                if (null != callback) {
-                    callback.run();
-                }
-            });
+            final ReactEventHandler change = event -> {
+                _current = Browser.property(event.getTarget(), property);
+                forceUpdate();
+            };
+            final ReactEventHandler click = event -> {
+                _current = "";
+                forceUpdateWithCallback(() -> {
+                    final var callback = _afterReset;
+                    if (null != callback) {
+                        callback.run();
+                    }
+                });
+            };
             final Object controlled;
             if (checkbox) {
                 controlled = Boolean.TRUE.equals(current)
@@ -375,6 +383,8 @@ public final class ConcurrentEventBrowserTest {
     }
 
     private static final class Counter extends NativeView implements OnComponentDidUpdate {
+        private int _count;
+
         private final StringBuilder _updates;
         private Browser.@Nullable Element _button;
 
@@ -382,23 +392,16 @@ public final class ConcurrentEventBrowserTest {
         private Counter(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
             _updates = (StringBuilder) Objects.requireNonNull(inputs.get("updates"));
-            applyState(JsPropertyMap.of("count", 0));
-        }
-
-        private int count(JsPropertyMap<@Nullable Object> state) {
-            return Js.asInt(state.get("count"));
         }
 
         private void increment() {
-            setStateWithCallback(
-                    (StateUpdater) (pending, props) -> JsPropertyMap.<@Nullable Object>of(
-                            "count", count(Objects.<JsPropertyMap<@Nullable Object>>requireNonNull(pending)) + 1),
-                    null);
+            _count++;
+            forceUpdate();
         }
 
         @Override
         public void componentDidUpdate(JsPropertyMap<@Nullable Object> previousProps) {
-            _updates.append(count(Objects.requireNonNull(state()))).append(';');
+            _updates.append(_count).append(';');
         }
 
         @Override
@@ -413,13 +416,7 @@ public final class ConcurrentEventBrowserTest {
                     "button",
                     null,
                     (Ref) node -> _button = node,
-                    JsPropertyMap.of(
-                            "onFocus",
-                            focus,
-                            "onClick",
-                            click,
-                            "children",
-                            "Count: " + count(Objects.requireNonNull(state()))));
+                    JsPropertyMap.of("onFocus", focus, "onClick", click, "children", "Count: " + _count));
         }
     }
 

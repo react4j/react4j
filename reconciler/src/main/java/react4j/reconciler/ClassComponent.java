@@ -21,10 +21,8 @@ final class ClassComponent {
 
     private static final boolean DEVELOPMENT = "development".equals(System.getProperty("react4j.environment"));
     private static final WeakKeys<Object, Boolean> MOUNT_CHECKED = new WeakKeys<>();
-    private static final WeakKeys<Object, Boolean> UNDEFINED_DERIVED = new WeakKeys<>();
     private static final WeakKeys<Object, Boolean> UNDEFINED_SNAPSHOT = new WeakKeys<>();
     private static final WeakKeys<Object, Boolean> CONTEXT_CHECKED = new WeakKeys<>();
-    private static final WeakKeys<Object, Boolean> RECEIVE_STATE_WARNING = new WeakKeys<>();
     private static final WeakKeys<Object, Boolean> MISSING_CHILD_CONTEXT = new WeakKeys<>();
     private static final WeakKeys<Object, Boolean> FUNCTION_CHECKED = new WeakKeys<>();
     private static final HashSet<String> WARNED_UNMOUNTED_UPDATES = new HashSet<>();
@@ -41,12 +39,7 @@ final class ClassComponent {
         if (null != constructor) {
             return constructor;
         }
-        return null != descriptor.get("contextTypes")
-                        || null != descriptor.get("childContextTypes")
-                        || null != descriptor.get("getDerivedStateFromProps")
-                        || null != descriptor.get("getDerivedStateFromError")
-                ? factory
-                : null;
+        return null != descriptor.get("contextTypes") || null != descriptor.get("childContextTypes") ? factory : null;
     }
 
     static @Nullable Object method(Object receiver, String name) {
@@ -108,44 +101,6 @@ final class ClassComponent {
         }
     }
 
-    static void beforeState(Fiber fiber, Object type, NativeView instance, boolean mounting, @Nullable Object... args) {
-        final var hook = mounting ? "componentWillMount" : "componentWillReceiveProps";
-        final var previous = instance.state();
-        before(fiber, instance, hook, args);
-        final var replacement = instance.state();
-        if (previous != replacement) {
-            if (DEVELOPMENT && (mounting || firstWarning(RECEIVE_STATE_WARNING, type))) {
-                warn("Warning: " + name(type) + "." + hook + "(): Assigning directly to this.state is "
-                        + "deprecated (except inside a component's constructor). Use setState instead.");
-            }
-            instance.applyState(previous);
-            instance.replaceStateWithCallback(replacement, null);
-        }
-    }
-
-    static @Nullable JsPropertyMap<@Nullable Object> derive(
-            Object fn,
-            Object type,
-            @Nullable Object first,
-            @Nullable JsPropertyMap<@Nullable Object> previous,
-            boolean error,
-            boolean replay) {
-        final var args = error ? new Object[] {first} : new Object[] {first, previous};
-        if (replay) {
-            apply(fn, type, args);
-        }
-        final var result = apply(fn, type, args);
-        if (DEVELOPMENT
-                && !error
-                && "undefined".equals(RuntimeValues.typeof(result))
-                && firstWarning(UNDEFINED_DERIVED, type)) {
-            warn("Warning: " + name(type)
-                    + ".getDerivedStateFromProps(): A valid state object (or null) must be returned. You have"
-                    + " returned undefined.");
-        }
-        return null == result ? previous : merge(RuntimeValues.properties(), previous, result);
-    }
-
     private static boolean firstWarning(WeakKeys<Object, Boolean> seen, Object type) {
         if (null != seen.get(type)) {
             return false;
@@ -199,7 +154,7 @@ final class ClassComponent {
     static void attachUnmountedDiagnostic(NativeView view, String name, String stack) {
         view.attach(update -> {
             if (WARNED_UNMOUNTED_UPDATES.add(name)) {
-                warn("Warning: Can't call setState (or forceUpdate) on an unmounted component. This is a no-op, but"
+                warn("Warning: Can't request a render on an unmounted component. This is a no-op, but"
                         + " it indicates a memory leak in your application. To fix, cancel all subscriptions and"
                         + " asynchronous tasks in the componentWillUnmount method." + stack);
             }
@@ -221,78 +176,44 @@ final class ClassComponent {
             if (RuntimeValues.truthy(properties(type).get("childContextTypes"))) {
                 warn("Warning: " + name + "(...): childContextTypes cannot be defined on a function component.");
             }
-            if (null != method(type, "getDerivedStateFromProps")) {
-                warn("Warning: " + name + ": Function components do not support getDerivedStateFromProps.");
-            }
         }
     }
 
-    static void warnMount(Object type, Object factory, NativeView view, Object inputs, boolean derive) {
+    static void warnMount(Object type, NativeView view, Object inputs) {
         if (!firstWarning(MOUNT_CHECKED, type)) {
             return;
         }
         final var name = name(type);
-        final var state = view.state();
         final var snapshot = view instanceof OnGetSnapshotBeforeUpdate;
-        warnClassShape(type, view, name, state);
+        warnClassShape(type, view, name);
         if (view.inputs() != inputs && !"undefined".equals(RuntimeValues.typeof(view.inputs()))) {
             warn("Warning: " + name + "(...): When calling super() in `" + name + "`, make sure to pass up the same"
                     + " props that your component's constructor was passed.");
-        }
-        if (null != state && state == view.inputs()) {
-            warn("Warning: " + name + ": It is not recommended to assign props directly to state because updates to"
-                    + " props won't be reflected in state. In most cases, it is better to use props directly.");
-        }
-        if (derive && null == state && !Boolean.TRUE.equals(properties(factory).get("functionComponent"))) {
-            final var unset = "undefined".equals(RuntimeValues.typeof(state)) ? "undefined" : "null";
-            warn("Warning: `" + name + "` uses `getDerivedStateFromProps` but its initial state is " + unset
-                    + ". This is not recommended. Instead, define the initial state by assigning an object to"
-                    + " `this.state` in the constructor of `" + name
-                    + "`. This ensures that `getDerivedStateFromProps` arguments have a consistent shape.");
         }
         if (snapshot && !(view instanceof OnComponentDidUpdate) && null == method(view, "componentDidUpdate")) {
             warn("Warning: " + name + ": getSnapshotBeforeUpdate() should be used with componentDidUpdate()."
                     + " This component defines getSnapshotBeforeUpdate() only.");
         }
-        if (derive || snapshot) {
+        if (snapshot) {
             final var legacy = new ArrayList<String>();
             recordConflictingHook(view, "componentWillMount", legacy);
             recordConflictingHook(view, "componentWillReceiveProps", legacy);
             recordConflictingHook(view, "componentWillUpdate", legacy);
             if (!legacy.isEmpty()) {
                 warn("Warning: Unsafe legacy lifecycles will not be called for components using new component APIs.\n\n"
-                        + name + " uses " + (derive ? "getDerivedStateFromProps()" : "getSnapshotBeforeUpdate()")
-                        + " but also contains the following legacy lifecycles:\n  " + String.join("\n  ", legacy)
+                        + name
+                        + " uses getSnapshotBeforeUpdate() but also contains the following legacy lifecycles:\n  "
+                        + String.join("\n  ", legacy)
                         + "\n\nThe above lifecycles should be removed. Learn more about this warning here:\n"
                         + "https://fb.me/react-async-component-lifecycle-hooks");
             }
         }
     }
 
-    private static void warnClassShape(
-            Object type, NativeView view, String name, @Nullable JsPropertyMap<@Nullable Object> state) {
-        for (final var hook : new String[] {"getDerivedStateFromProps", "getDerivedStateFromError"}) {
-            if (null != method(view, hook)) {
-                warn("Warning: " + name + ": " + hook + "() is defined as an instance method"
-                        + " and will be ignored. Instead, declare it as a static method.");
-            }
-        }
+    private static void warnClassShape(Object type, NativeView view, String name) {
         if (null != method(type, "getSnapshotBeforeUpdate")) {
             warn("Warning: " + name + ": getSnapshotBeforeUpdate() is defined as a static method"
                     + " and will be ignored. Instead, declare it as an instance method.");
-        }
-        if (null != state
-                && RuntimeValues.truthy(state)
-                && (!"object".equals(RuntimeValues.typeof(state)) || Reconciler.isArray(state))) {
-            warn("Warning: " + name + ".state: must be set to an object or null");
-        }
-        final var initial = method(view, "getInitialState");
-        if (null != initial
-                && !RuntimeValues.truthy(state)
-                && !RuntimeValues.truthy(properties(initial).get("isReactClassApproved"))) {
-            warn("Warning: getInitialState was defined on " + name + ", a plain JavaScript class."
-                    + " This is only supported for classes created using React.createClass."
-                    + " Did you mean to define a state property instead?");
         }
         final var defaults = method(view, "getDefaultProps");
         if (null != defaults && !RuntimeValues.truthy(properties(defaults).get("isReactClassApproved"))) {
@@ -323,8 +244,8 @@ final class ClassComponent {
         }
         if (null != method(view, "componentDidReceiveProps")) {
             warn("Warning: " + name + " has a method called componentDidReceiveProps(). But there is no such lifecycle"
-                    + " method. If you meant to update the state in response to changing props, use"
-                    + " componentWillReceiveProps(). If you meant to fetch data or run side-effects or mutations after"
+                    + " method. If you meant to respond to changing props, use"
+                    + " componentWillReceiveProps(). To fetch data or run side-effects or mutations after"
                     + " React has updated the UI, use componentDidUpdate().");
         }
         if (RuntimeValues.truthy(instance.get("defaultProps"))) {
@@ -387,17 +308,17 @@ final class ClassComponent {
                 return;
             }
             _types.forEach(type -> WARNED.set(type, true));
-            report("componentWillMount", "componentDidMount", true, _mount);
-            report("componentWillReceiveProps", "static getDerivedStateFromProps", false, _receive);
-            report("componentWillUpdate", "componentDidUpdate", true, _update);
+            report("componentWillMount", "componentDidMount", _mount);
+            report("componentWillReceiveProps", "componentDidUpdate", _receive);
+            report("componentWillUpdate", "componentDidUpdate", _update);
         }
 
-        private static void report(String hook, String replacement, boolean temporary, ArrayList<String> names) {
+        private static void report(String hook, String replacement, ArrayList<String> names) {
             if (!names.isEmpty()) {
                 warnLowPriority("Warning: " + hook
                         + " is deprecated and will be removed in the next major version. Use "
                         + replacement + " instead."
-                        + (temporary ? " As a temporary workaround, you can rename to UNSAFE_" + hook + "." : "")
+                        + " As a temporary workaround, you can rename to UNSAFE_" + hook + "."
                         + "\n\nPlease update the following components: " + Warnings.names(names)
                         + "\n\n"
                         + "Learn more about this warning here:\n"
@@ -457,8 +378,8 @@ final class ClassComponent {
                                 + names(_mount));
             }
             if (!_receive.isEmpty()) {
-                warnings.add("componentWillReceiveProps: Please update the following components to use static"
-                        + " getDerivedStateFromProps instead: "
+                warnings.add("componentWillReceiveProps: Please update the following components to use"
+                        + " componentDidUpdate instead: "
                         + names(_receive));
             }
             if (!_update.isEmpty()) {

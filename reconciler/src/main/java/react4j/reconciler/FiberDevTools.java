@@ -172,7 +172,8 @@ public final class FiberDevTools {
             state.set("element", 0 == fiber.children.length ? null : fiber.children[0].type);
             next.set("memoizedState", state);
         } else {
-            next.set("memoizedState", null == fiber.view ? null : fiber.view.state());
+            // Stock DevTools reads this field from the synthetic Fiber to populate its inspector.
+            next.set("memoizedState", null == fiber.view ? null : fiber.view.debugData());
         }
         final int mode = 4 | (fiber.strict ? 2 : 0) | (fiber.concurrentUpdates ? 1 : 0);
         next.set("mode", mode);

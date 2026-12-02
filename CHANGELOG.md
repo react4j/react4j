@@ -2,17 +2,17 @@
 
 ### Unreleased
 
-* Support React 16.6 lazy, memo and forwarded-ref elements, observed context bits, class error recovery and synchronous updates in the Java reconciler. Apply queued state updates in priority order and run their callbacks after commit.
+* Support React 16.6 lazy, memo and forwarded-ref elements, observed context bits, class error recovery and synchronous updates in the Java reconciler. Schedule view invalidations by priority and run their callbacks after commit.
 * Preserve mount and update lifecycle order when an error boundary retries a failed render. Deliver errors from commit and cleanup to the next eligible boundary.
-* Pass the pre-mutation snapshot and previous state to JavaScript class update hooks. Report incompatible lifecycle methods and invalid derived state or snapshot results during development.
+* Pass the pre-mutation snapshot to JavaScript class update hooks. Report incompatible lifecycle methods and invalid snapshots during development.
 * Deliver static `contextType` values to JavaScript classes and their lifecycle hooks, including when the class would ordinarily skip an update.
-* Apply state assignments in legacy mount and prop-receive hooks as queued replacements. Initialize module-style component state before running its derived-state hooks.
+* Remove React class state, including `setState` and derived-state lifecycles. Keep view data in Java fields or Arez observables. Generated views continue to support `@ScheduleRender`. Arez diagnostic data appears in React DevTools without scheduling another render.
 * Validate JavaScript PropTypes on class props, inherited and provided context, and Context.Provider values in development.
-* Warn in development when a component schedules a state update during render.
+* Warn in development when a component requests another render during render.
 * Honor a synthetic event's current `isPropagationStopped()` result before invoking the next listener.
 * Unmount event handlers in iframe documents and diagnose attempts to replace or unmount managed children through the wrong DOM container.
 * Inspect and highlight generated views and record component render timings with React Developer Tools in development and optimized production builds.
-* Expose generated view props and state on the JavaScript instance, including constructor-assigned state. Error boundaries receive React 16.6 component frames and development owner names.
+* Expose generated view props on the JavaScript instance. Error boundaries receive React 16.6 component frames and development owner names.
 * Concurrent roots yield during rendering and commit DOM changes and refs together. Interactive updates flush before the next interactive event, and a Suspense boundary can keep its previous content while loading. When its promise resolves during a paused render, the root retries before rendering the remaining siblings or fallback.
 * Reuse unchanged utility fragment metadata across catalogue rebuilds while checking current providers and composing current source maps.
 * Avoid copying accumulated CSS when calculating utility fragment offsets.

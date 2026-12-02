@@ -33,7 +33,7 @@ final class FunctionComponentBrowserTest {
     static void run(Browser.Element host, boolean production) {
         renderAndUnmount(host);
         legacyContextThroughFunction(host);
-        classOnlyDiagnostics(host, production);
+        childContextDiagnostic(host, production);
         missingReturn(host);
         functionRefOwners(host, production);
         anonymousRefOwners(host, production);
@@ -87,17 +87,7 @@ final class FunctionComponentBrowserTest {
         ReactDOM.unmountComponentAtNode(host);
     }
 
-    private static void classOnlyDiagnostics(Browser.Element host, boolean production) {
-        final var derive = type("FunctionWithDerivedState", true);
-        ReconcilerTestAccess.properties(derive).set("getDerivedStateFromProps", (ContextProvider) () -> {
-            throw new AssertionError("Do not call derive on a plain function");
-        });
-        expectWarning(
-                production,
-                "FunctionWithDerivedState: Function components do not support getDerivedStateFromProps.",
-                () -> render(ReactElement.createViewElement(derive), host));
-        ReactDOM.unmountComponentAtNode(host);
-
+    private static void childContextDiagnostic(Browser.Element host, boolean production) {
         final var provider = type("FunctionWithChildren", true);
         ReconcilerTestAccess.properties(provider).set("childContextTypes", JsPropertyMap.of("lang", ACCEPT));
         expectWarning(

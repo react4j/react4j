@@ -345,18 +345,19 @@ public final class CleanClientElementsBrowserTest {
     }
 
     private static final class Toggle extends NativeView implements OnComponentDidMount, OnComponentDidUpdate {
+        private boolean _changed;
+
         private @Nullable Object _host;
         private final Ref _ref = node -> _host = node;
 
         @JsConstructor
         private Toggle(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            Js.<JsPropertyMap<Object>>uncheckedCast(this).set("state", JsPropertyMap.of("changed", false));
         }
 
         @Override
         public @Nullable ReactNode render() {
-            final var key = Boolean.TRUE.equals(Objects.requireNonNull(state()).get("changed")) ? "second" : "first";
+            final var key = _changed ? "second" : "first";
             final var type = requireInputs().get(key);
             if (null == type) {
                 return null;
@@ -370,7 +371,8 @@ public final class CleanClientElementsBrowserTest {
         @Override
         public void componentDidMount() {
             observe();
-            setState(JsPropertyMap.of("changed", true));
+            _changed = true;
+            forceUpdate();
         }
 
         @Override

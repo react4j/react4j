@@ -107,15 +107,6 @@ public final class RuntimeCoverageExample {
         return view.requireInputs();
     }
 
-    public static @Nullable JsPropertyMap<@Nullable Object> state(NativeView view) {
-        return view.state();
-    }
-
-    public static void updateState(NativeView view, JsPropertyMap<@Nullable Object> value) {
-        view.setState(value);
-        view.forceUpdate();
-    }
-
     public static boolean rejectsNullInputs(NativeView view) {
         try {
             view.requireInputs();
@@ -179,18 +170,6 @@ public final class RuntimeCoverageExample {
             opaque.dispose();
             observable.dispose();
         }
-    }
-
-    public static void stateUpdates() {
-        var current =
-                Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(JsPropertyMap.of("same", "value", "removed", "old"));
-        var next = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(JsPropertyMap.of("same", "value"));
-        check(IntrospectUtil.prepareStateUpdate(next, current), "removed dependency");
-        check(next.has("removed") && Js.undefined() == next.get("removed"), "removed dependency becomes undefined");
-        check(!IntrospectUtil.prepareStateUpdate(next, next), "unchanged state");
-        var changed = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(JsPropertyMap.of("same", "new"));
-        check(IntrospectUtil.prepareStateUpdate(changed, current), "changed dependency");
-        check(IntrospectUtil.prepareStateUpdate(changed, null), "initial state");
     }
 
     public static void pauseScheduler() {

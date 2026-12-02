@@ -225,9 +225,8 @@ final class CommitPhase {
     private void captureCommitFailure(Fiber source, Throwable error) {
         var boundary = source.parent;
         while (null != boundary
-                && null == boundary.errorHandler()
                 && (!(boundary.view instanceof OnComponentDidCatch)
-                        || Reconciler.FAILED_LEGACY_BOUNDARIES.contains(boundary))) {
+                        || Reconciler.FAILED_ERROR_BOUNDARIES.contains(boundary))) {
             boundary = boundary.parent;
         }
         failures.add(new CommitFailure(new RenderFailure(source, error), boundary));

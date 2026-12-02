@@ -8,7 +8,6 @@ import arez.Disposable;
 import arez.annotations.Action;
 import jsinterop.annotations.JsMethod;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.annotations.Feature;
@@ -93,7 +92,7 @@ public final class LifecycleBrowserTest {
         try {
             for (var invocation : new Runnable[] {
                 () -> ((OnComponentDidMount) view).componentDidMount(),
-                () -> ((OnGetSnapshotBeforeUpdate) view).getSnapshotBeforeUpdate(element.inputs(), JsPropertyMap.of()),
+                () -> ((OnGetSnapshotBeforeUpdate) view).getSnapshotBeforeUpdate(element.inputs()),
                 () -> ((OnComponentDidUpdate) view).componentDidUpdate(element.inputs())
             }) {
                 EVENTS.setLength(0);

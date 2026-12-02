@@ -12,9 +12,12 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.JsError;
 import react4j.ReactElement;
+import react4j.ReactErrorInfo;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
+import react4j.internal.OnComponentDidCatch;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentWillUnmount;
 import react4j.internal.ViewConstructorFunction;
@@ -35,8 +38,7 @@ public final class ClassLifecycleBrowserTest {
             legacyContext(host);
             legacyHooks(host, production);
             stringRefs(host, production);
-            derivedState(host);
-            retriesMountLifecycleAfterCapturingRenderError(host);
+            recoversFromChildRenderError(host);
             capturesUnmountErrorDuringCommitRecovery(host);
             observedContextBits(host);
         } finally {
@@ -148,27 +150,7 @@ public final class ClassLifecycleBrowserTest {
         boolean shouldUpdate(JsPropertyMap<@Nullable Object> next);
     }
 
-    private static void derivedState(Browser.Element host) {
-        final ViewConstructorFunction boundary = Derived::new;
-        final Derive props = (next, previous) -> JsPropertyMap.of("label", next.get("label"));
-        final Catch error =
-                thrown -> Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(JsPropertyMap.of("failed", true));
-        ReconcilerTestAccess.properties(boundary).set("getDerivedStateFromProps", props);
-        ReconcilerTestAccess.properties(boundary).set("getDerivedStateFromError", error);
-        final var app = ReactElement.createViewElement(boundary);
-        ReactDOM.render(app.input("label", "one"), host);
-        equal("one", host.getTextContent());
-        ReactDOM.render(app.dup().input("label", "two"), host);
-        equal("two", host.getTextContent());
-        final ViewConstructorFunction broken = inputs -> {
-            throw new IllegalStateException("broken child");
-        };
-        ReactDOM.render(app.dup().input("children", ReactElement.createViewElement(broken)), host);
-        equal("recovered", host.getTextContent());
-        ReactDOM.unmountComponentAtNode(host);
-    }
-
-    private static void retriesMountLifecycleAfterCapturingRenderError(Browser.Element host) {
+    private static void recoversFromChildRenderError(Browser.Element host) {
         final var trace = new StringBuilder();
         final var app = recoveringBoundary(trace);
         final ViewConstructorFunction broken = inputs -> {
@@ -176,7 +158,7 @@ public final class ClassLifecycleBrowserTest {
         };
         ReactDOM.render(app.input("children", ReactElement.createViewElement(broken)), host);
         equal("recovered", host.getTextContent());
-        equal("mount derive mount ", trace.toString());
+        equal("mount catch update ", trace.toString());
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -187,38 +169,46 @@ public final class ClassLifecycleBrowserTest {
         ReactDOM.render(
                 app.input("children", ReactElement.createViewElement(broken).input("trace", trace)), host);
         equal("recovered", host.getTextContent());
-        equal("mount didMount derive update unmount derive update ", trace.toString());
+        equal("mount didMount unmount catch update catch update ", trace.toString());
         ReactDOM.unmountComponentAtNode(host);
     }
 
     private static ReactElement recoveringBoundary(StringBuilder trace) {
         final ViewConstructorFunction boundary = inputs -> {
-            final var instance = new Recovering(inputs);
+            final var instance = new Recovering(inputs, trace);
             ReconcilerTestAccess.properties(instance)
                     .set("componentWillMount", (EventsBrowserTest.Probe) () -> trace.append("mount "));
             ReconcilerTestAccess.properties(instance)
                     .set("componentWillUpdate", (EventsBrowserTest.Probe) () -> trace.append("update "));
             return instance;
         };
-        ReconcilerTestAccess.properties(boundary).set("getDerivedStateFromError", (Catch) thrown -> {
-            trace.append("derive ");
-            return JsPropertyMap.<@Nullable Object>of("failed", true);
-        });
+        ReconcilerTestAccess.properties(boundary).set("componentClass", boundary);
         return ReactElement.createViewElement(boundary);
     }
 
-    private static final class Recovering extends NativeView {
+    private static final class Recovering extends NativeView implements OnComponentDidCatch {
+        private final StringBuilder _trace;
+        private boolean _failed;
+
+        @SuppressWarnings("unusable-by-js")
         @JsConstructor
-        Recovering(JsPropertyMap<@Nullable Object> inputs) {
+        Recovering(JsPropertyMap<@Nullable Object> inputs, StringBuilder trace) {
             super(inputs);
+            _trace = trace;
         }
 
         @Override
         public ReactNode render() {
-            final var state = state();
-            return null != state && Boolean.TRUE.equals(state.get("failed"))
+            return _failed
                     ? ReactNode.of("recovered")
                     : Js.uncheckedCast(requireInputs().get("children"));
+        }
+
+        @Override
+        public void componentDidCatch(JsError error, ReactErrorInfo info) {
+            _trace.append("catch ");
+            _failed = true;
+            invalidate();
         }
     }
 
@@ -278,17 +268,6 @@ public final class ClassLifecycleBrowserTest {
     }
 
     @JsFunction
-    private interface Derive {
-        JsPropertyMap<@Nullable Object> derive(
-                JsPropertyMap<@Nullable Object> inputs, @Nullable JsPropertyMap<@Nullable Object> previous);
-    }
-
-    @JsFunction
-    private interface Catch {
-        JsPropertyMap<@Nullable Object> derive(Object thrown);
-    }
-
-    @JsFunction
     private interface ChildContext {
         Object get();
     }
@@ -320,23 +299,6 @@ public final class ClassLifecycleBrowserTest {
                     Objects.requireNonNull(ReconcilerTestAccess.properties(this).get("context")));
             check(!context.has("unused"), "Legacy context includes only declared keys");
             return ReactNode.of(Js.asString(context.get("language")));
-        }
-    }
-
-    private static final class Derived extends NativeView {
-        @JsConstructor
-        Derived(JsPropertyMap<@Nullable Object> props) {
-            super(props);
-        }
-
-        @Override
-        public ReactNode render() {
-            final var state = Objects.requireNonNull(state());
-            if (Boolean.TRUE.equals(state.get("failed"))) {
-                return ReactNode.of("recovered");
-            }
-            final var child = requireInputs().get("children");
-            return null == child ? ReactNode.of(Js.asString(state.get("label"))) : Js.uncheckedCast(child);
         }
     }
 }

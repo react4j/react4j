@@ -78,8 +78,6 @@ _ISOLATED_CASE_SOURCES = [
     "IsolatedTestRendererTest.java",
     "IsolatedTimingTest.java",
     "IsolatedTimingTest.native.js",
-    "IsolatedTriangleTest.java",
-    "IsolatedUpdateQueueTest.java",
     "IsolatedWrappedViewsTest.java",
 ]
 

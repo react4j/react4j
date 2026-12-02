@@ -65,11 +65,10 @@ final class ReactConfig {
     }
 
     /**
-     * Return true if react state should be used to store debug data.
-     * Useful if you want to inspect the debug data via DevTools. This feature is resource intensive
-     * and should not be enabled in production.
+     * Return true if generated tracking views should publish Arez debug data when spies are enabled.
+     * The {@code react4j.store_debug_data_as_state} setting controls this for existing build configurations.
      *
-     * @return true if react state should be used to store debug data.
+     * @return true if generated views should publish Arez debug data.
      */
     static boolean shouldStoreDebugDataAsState() {
         return SHOULD_STORE_DEBUG_DATA_AS_STATE;

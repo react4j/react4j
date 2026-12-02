@@ -124,7 +124,8 @@ public final class IsolatedOtherHostTest {
         final var outer = first(root.getChildren());
         equal(BEFORE, titleOrder(first(children(outer))));
         final var instance = (Titles) Objects.requireNonNull(ref[0]);
-        instance.setState(FixtureValues.of("chars", AFTER));
+        instance.chars = AFTER;
+        instance.invalidate();
         final var next = first(root.getChildren());
         equal(AFTER, titleOrder(first(children(next))));
         if (persistent) {
@@ -222,11 +223,12 @@ public final class IsolatedOtherHostTest {
         return element;
     }
 
-    public static void emptyStateCallback(boolean persistent) {
+    public static void invalidationCallback(boolean persistent) {
         final var memory = new IsolatedReconcilerTest.Harness().memory;
         final var root = persistent ? memory.createPersistentRoot(false) : memory.createRoot(false);
         final var counts = new ArrayList<Integer>();
-        root.render(ReactElement.createViewElement(MOUNT_CALLBACK).input("callback", stateCallback(counts::add)), null);
+        root.render(
+                ReactElement.createViewElement(MOUNT_CALLBACK).input("callback", updateCallback(counts::add)), null);
         equal(List.of(0), counts);
         rootShape(root, "");
     }
@@ -255,12 +257,12 @@ public final class IsolatedOtherHostTest {
         return result.toString();
     }
 
-    private static NativeView.StateCallback stateCallback(ArgumentCount callback) {
+    private static NativeView.UpdateCallback updateCallback(ArgumentCount callback) {
         return RuntimeValues.IS_JAVASCRIPT ? countArguments(callback) : () -> callback.take(0);
     }
 
     @JsMethod
-    private static native NativeView.StateCallback countArguments(ArgumentCount callback);
+    private static native NativeView.UpdateCallback countArguments(ArgumentCount callback);
 
     @JsFunction
     private interface ArgumentCount {
@@ -327,15 +329,16 @@ public final class IsolatedOtherHostTest {
     }
 
     private static final class Titles extends NativeView {
+        private String chars;
+
         @JsConstructor
         Titles(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
+            chars = FixtureValues.stringValue(inputs.get("chars"));
         }
 
         @Override
         public ReactNode render() {
-            final var state = state();
-            final var chars = FixtureValues.stringValue((null == state ? requireInputs() : state).get("chars"));
             final var children = new ReactElement[chars.length()];
             for (int i = 0; i < children.length; i++) {
                 final var label = chars.substring(i, i + 1);
@@ -348,6 +351,8 @@ public final class IsolatedOtherHostTest {
     }
 
     private static final class ErrorBoundary extends NativeView implements OnComponentDidCatch {
+        private boolean caught;
+
         @JsConstructor
         ErrorBoundary(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -355,13 +360,14 @@ public final class IsolatedOtherHostTest {
 
         @Override
         public @Nullable ReactNode render() {
-            return null == state() ? Js.uncheckedCast(requireInputs().get("child")) : null;
+            return !caught ? Js.uncheckedCast(requireInputs().get("child")) : null;
         }
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             Js.<List<String>>uncheckedCast(requireInputs().get("reported")).add(info.componentStack);
-            setState(FixtureValues.of("failed", true));
+            caught = true;
+            invalidate();
         }
     }
 
@@ -378,8 +384,7 @@ public final class IsolatedOtherHostTest {
 
         @Override
         public void componentDidMount() {
-            setStateWithCallback(
-                    FixtureValues.of(), Js.uncheckedCast(requireInputs().get("callback")));
+            invalidateWithCallback(Js.uncheckedCast(requireInputs().get("callback")));
         }
     }
 }

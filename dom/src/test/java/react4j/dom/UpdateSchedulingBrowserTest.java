@@ -59,18 +59,20 @@ public final class UpdateSchedulingBrowserTest {
             flushSyncInsideCommit(host);
             asyncFlushSync(host);
             flushControlled(host);
-            renderPhaseUpdates(host);
             batchValues(host);
             batchFamily(host);
+            childrenCommitFirst(host);
+            batchUnmounts(host);
             childrenCanUpdateThroughBailouts(host);
-            chainedAndForcedState(host);
+            chainedAndForcedRequests(host);
             nestedUpdateOrder(host);
             portalUpdatesBeforeParentEffect(host);
             synchronousRootLifetimes(host);
-            lifecycleStateBatches(host);
+            lifecycleRenderBatches(host);
             callbackOrdersAcrossRoots(host);
             updatesDuringAnotherRender(host);
             callbacksFromReceiveProps(host);
+            updateFromChildReceiveProps(host);
             deletingQueuedChild(host);
             legacyHiddenSubtree(host);
             updatesDuringUnmount(host);
@@ -104,7 +106,7 @@ public final class UpdateSchedulingBrowserTest {
 
         root.render(batch(new BatchView[1])
                 .input("draw", (Draw) view -> ReactNode.of(0 == view.value("x") ? "Bye" : "Hi"))
-                .input("onMount", (Probe) view -> view.setState(JsPropertyMap.of("x", 1))));
+                .input("onMount", (Probe) view -> view.change("x", 1)));
         equal("", host.getTextContent());
         driver.runNext();
         equal("Hi", host.getTextContent());
@@ -208,18 +210,23 @@ public final class UpdateSchedulingBrowserTest {
         root.render(concurrent(text(trace, captured)));
         driver.drain();
         final var view = Objects.requireNonNull(captured[0]);
-        view.push("A");
+        final var callbacks = new ArrayList<String>();
+        view.push("A", () -> callbacks.add("A"));
         expectText(host, trace, "");
         ReactDOM.flushSync(() -> {
-            view.push("B");
-            view.push("C");
+            view.push("B", () -> callbacks.add("B"));
+            view.push("C", () -> callbacks.add("C"));
             expectText(host, trace, "");
         });
-        expectText(host, trace, "BC", "BC");
-        view.push("D");
-        expectText(host, trace, "BC", "BC");
+        expectText(host, trace, "ABC", "ABC");
+        check(callbacks.equals(List.of("B", "C")), "Only synchronous callbacks have committed");
+        view.push("D", () -> callbacks.add("D"));
+        expectText(host, trace, "ABC", "ABC");
         driver.drain();
-        expectText(host, trace, "ABCD", "BC", "ABCD");
+        expectText(host, trace, "ABCD", "ABC", "ABCD");
+        check(
+                callbacks.equals(List.of("B", "C", "A", "D")),
+                "Deferred callbacks commit after the synchronous callbacks");
         root.unmount();
         driver.drain();
     }
@@ -272,27 +279,9 @@ public final class UpdateSchedulingBrowserTest {
                 captureWarnings(() -> render(UpdateSchedulingBrowserTest_GeneratedRenderPhaseBuilder.build(), host));
         equal("1", host.getTextContent());
         final long warnings = List.of(messages).stream()
-                .filter(x -> x.contains("Cannot update during an existing state transition"))
+                .filter(x -> x.contains("Cannot request a render from within a render method."))
                 .count();
         check(warnings == (production ? 0 : 1), "A generated view updating in render warns once: " + List.of(messages));
-        ReactDOM.unmountComponentAtNode(host);
-    }
-
-    private static void renderPhaseUpdates(Browser.Element host) {
-        final var trace = new ArrayList<String>();
-        final ViewConstructorFunction type = RenderPhase::new;
-        final var descriptor = ReconcilerTestAccess.properties(type);
-        descriptor.set("componentClass", type);
-        descriptor.set("displayName", "Foo");
-        final var messages = captureWarnings(
-                () -> render(ReactElement.createViewElement(type).input("trace", trace), host));
-        check(
-                trace.equals(List.of("base: 0, memoized: 0", "base: 1, memoized: 1")),
-                "An update queued during render uses the current committed base state: " + trace);
-        check(
-                List.of(messages).stream()
-                        .noneMatch(x -> x.contains("Cannot update during an existing state transition")),
-                "The render-phase diagnostic is deduplicated: " + List.of(messages));
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -307,9 +296,9 @@ public final class UpdateSchedulingBrowserTest {
                 if ("props".equals(mode)) {
                     render(element.dup().input("prop", 1), host);
                 } else {
-                    view.setState(JsPropertyMap.of("x", 1));
+                    view.change("x", 1);
                 }
-                view.setState("same".equals(mode) ? JsPropertyMap.of("x", 2) : JsPropertyMap.of("y", 2));
+                view.change("same".equals(mode) ? "x" : "y", 2);
                 assertValues(view, 0, 0, 0, 0);
             });
             assertValues(
@@ -323,7 +312,7 @@ public final class UpdateSchedulingBrowserTest {
     }
 
     private static void assertValues(BatchView view, int x, int y, int prop, int updates) {
-        check(x == view.value("x") && y == view.value("y"), "Batched state values match x/y");
+        check(x == view._renderedX && y == view._renderedY, "The render sees the expected model values");
         check(prop == Js.coerceToInt(view.requireInputs().get("prop")), "Batched inputs retain their committed prop");
         check(updates == view.updates, "Expected exactly " + updates + " commits, got " + view.updates);
     }
@@ -340,11 +329,11 @@ public final class UpdateSchedulingBrowserTest {
             assertValues(inner, 0, 0, 0, 0);
             ReactDOM.batchedUpdates(() -> {
                 if (reverse) {
-                    inner.setState(JsPropertyMap.of("y", 2));
-                    outer.setState(JsPropertyMap.of("x", 1));
+                    inner.change("y", 2);
+                    outer.change("x", 1);
                 } else {
-                    outer.setState(JsPropertyMap.of("x", 1));
-                    inner.setState(JsPropertyMap.of("y", 2));
+                    outer.change("x", 1);
+                    inner.change("y", 2);
                 }
                 assertValues(outer, 0, 0, 0, 0);
                 assertValues(inner, 0, 0, 0, 0);
@@ -353,6 +342,41 @@ public final class UpdateSchedulingBrowserTest {
             assertValues(inner, 0, 2, 0, 1);
             ReactDOM.unmountComponentAtNode(host);
         }
+    }
+
+    private static void childrenCommitFirst(Browser.Element host) {
+        final var trace = new ArrayList<String>();
+        final var parent = new BatchView[1];
+        final var child = new BatchView[1];
+        final boolean[] blocked = {false};
+        final var leaf = batch(child).input("onUpdate", (Probe) view -> trace.add("child"));
+        final var middle = batch(new BatchView[1]).input("draw", (Draw) view -> leaf.dup());
+        render(
+                batch(parent)
+                        .input("draw", (Draw) view -> middle.dup().input("blocked", blocked[0]))
+                        .input("onUpdate", (Probe) view -> trace.add("parent")),
+                host);
+        for (final var skip : List.of(false, true)) {
+            blocked[0] = skip;
+            ReactDOM.batchedUpdates(() -> {
+                Objects.requireNonNull(parent[0]).invalidate();
+                Objects.requireNonNull(child[0]).invalidate();
+            });
+            check(
+                    trace.equals(List.of("child", "parent")),
+                    "A queued descendant commits before its ancestor through an intermediate bailout: " + trace);
+            trace.clear();
+        }
+        ReactDOM.unmountComponentAtNode(host);
+    }
+
+    private static void batchUnmounts(Browser.Element host) {
+        final var parent = new BatchView[1];
+        final var child = batch(new BatchView[1]).input("onUnmount", (Probe)
+                view -> Objects.requireNonNull(parent[0]).invalidate());
+        render(batch(parent).input("draw", (Draw) view -> child), host);
+        final var warnings = captureWarnings(() -> ReactDOM.unmountComponentAtNode(host));
+        check(0 == warnings.length, "A child can request a render of its unmounting parent: " + List.of(warnings));
     }
 
     private static void childrenCanUpdateThroughBailouts(Browser.Element host) {
@@ -365,32 +389,32 @@ public final class UpdateSchedulingBrowserTest {
         final var outer = Objects.requireNonNull(parent[0]);
         final var inner = Objects.requireNonNull(child[0]);
         check(1 == outer.renders && 1 == inner.renders, "Both views mount once");
-        outer.setState(JsPropertyMap.of("x", 1));
+        outer.change("x", 1);
         check(1 == outer.renders && 1 == inner.renders, "A blocked parent does not reconcile its children");
-        inner.setState(JsPropertyMap.of("y", 2));
+        inner.change("y", 2);
         check(1 == outer.renders && 2 == inner.renders, "A child's own update crosses its blocked parent");
         equal("2", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
 
         render(batch(parent).input("draw", (Draw) ignored -> innerElement), host);
-        Objects.requireNonNull(parent[0]).setState(JsPropertyMap.of("x", 1));
+        Objects.requireNonNull(parent[0]).change("x", 1);
         check(
                 2 == Objects.requireNonNull(parent[0]).renders && 1 == Objects.requireNonNull(child[0]).renders,
                 "Retaining the exact child input skips that child when the parent renders");
         ReactDOM.unmountComponentAtNode(host);
     }
 
-    private static void chainedAndForcedState(Browser.Element host) {
+    private static void chainedAndForcedRequests(Browser.Element host) {
         final var captured = new BatchView[1];
         render(batch(captured), host);
         final var view = Objects.requireNonNull(captured[0]);
         final var callbacks = new ArrayList<Integer>();
         assertValues(view, 0, 0, 0, 0);
         ReactDOM.batchedUpdates(() -> {
-            view.setStateWithCallback(JsPropertyMap.of("x", 1), () -> {
+            view.changeWithCallback("x", 1, () -> {
                 assertValues(view, 1, 0, 0, 1);
                 callbacks.add(1);
-                view.setStateWithCallback(JsPropertyMap.of("x", 2), () -> {
+                view.changeWithCallback("x", 2, () -> {
                     assertValues(view, 2, 0, 0, 2);
                     callbacks.add(2);
                 });
@@ -406,7 +430,7 @@ public final class UpdateSchedulingBrowserTest {
         callbacks.clear();
         ReactDOM.batchedUpdates(() -> {
             forced.forceUpdateWithCallback(() -> callbacks.add(1));
-            forced.setState(JsPropertyMap.of("x", 1));
+            forced.change("x", 1);
             forced.forceUpdateWithCallback(() -> callbacks.add(2));
             assertValues(forced, 0, 0, 0, 0);
         });
@@ -414,9 +438,6 @@ public final class UpdateSchedulingBrowserTest {
         check(
                 callbacks.equals(List.of(1, 2)) && 0 == forced.predicates,
                 "Both force callbacks run once and bypass the update predicate");
-        final var before = forced.renders;
-        forced.setStateWithCallback((StatePatch) state -> null, null);
-        check(before == forced.renders, "An updater returning null schedules no render");
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -433,42 +454,41 @@ public final class UpdateSchedulingBrowserTest {
                 .input("onUpdate", (Probe) view -> {
                     final var value = view.value("x");
                     log.add("Outer-didUpdate-" + value);
-                    log.add("Inner-setState-" + value);
+                    log.add("Inner-request-" + value);
                     Objects.requireNonNull(child[0])
-                            .setStateWithCallback(
-                                    JsPropertyMap.of("x", value), () -> log.add("Inner-callback-" + value));
+                            .changeWithCallback("x", value, () -> log.add("Inner-callback-" + value));
                 });
         render(outer, host);
         final var view = Objects.requireNonNull(parent[0]);
-        log.add("Outer-setState-1");
-        view.setStateWithCallback(JsPropertyMap.of("x", 1), () -> {
+        log.add("Outer-request-1");
+        view.changeWithCallback("x", 1, () -> {
             log.add("Outer-callback-1");
-            log.add("Outer-setState-2");
-            view.setStateWithCallback(JsPropertyMap.of("x", 2), () -> log.add("Outer-callback-2"));
+            log.add("Outer-request-2");
+            view.changeWithCallback("x", 2, () -> log.add("Outer-callback-2"));
         });
         check(
                 log.equals(List.of(
                         "Outer-render-0",
                         "Inner-render-0-0",
-                        "Outer-setState-1",
+                        "Outer-request-1",
                         "Outer-render-1",
                         "Inner-render-1-0",
                         "Inner-didUpdate-1-0",
                         "Outer-didUpdate-1",
-                        "Inner-setState-1",
+                        "Inner-request-1",
                         "Outer-callback-1",
-                        "Outer-setState-2",
+                        "Outer-request-2",
                         "Outer-render-2",
                         "Inner-render-2-1",
                         "Inner-didUpdate-2-1",
                         "Inner-callback-1",
                         "Outer-didUpdate-2",
-                        "Inner-setState-2",
+                        "Inner-request-2",
                         "Outer-callback-2",
                         "Inner-render-2-2",
                         "Inner-didUpdate-2-2",
                         "Inner-callback-2")),
-                "Nested renders, effects and updater callbacks run in exact order: " + log);
+                "Nested renders, effects and render callbacks run in exact order: " + log);
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -489,8 +509,8 @@ public final class UpdateSchedulingBrowserTest {
                             }),
                     host);
             ReactDOM.batchedUpdates(() -> {
-                Objects.requireNonNull(parent[0]).setState(JsPropertyMap.of("x", 1));
-                Objects.requireNonNull(child[0]).setState(JsPropertyMap.of("x", 1));
+                Objects.requireNonNull(parent[0]).change("x", 1);
+                Objects.requireNonNull(child[0]).change("x", 1);
             });
             check(called[0], "Parent didUpdate sees the portal's committed text");
             ReactDOM.unmountComponentAtNode(host);
@@ -539,13 +559,13 @@ public final class UpdateSchedulingBrowserTest {
         ReactDOM.unmountComponentAtNode(host);
     }
 
-    private static void lifecycleStateBatches(Browser.Element host) {
+    private static void lifecycleRenderBatches(Browser.Element host) {
         for (final var sibling : new boolean[] {false, true}) {
             final var ops = new ArrayList<String>();
             final var foo = batch(new BatchView[1])
-                    .input("willUpdate", (BeforeState) (view, next) -> {
-                        if (0 == Js.coerceToInt(next.get("x"))) {
-                            view.setState(JsPropertyMap.of("x", 1));
+                    .input("willUpdate", (BeforeInputs) (view, next) -> {
+                        if (0 == view.value("x")) {
+                            view.change("x", 1);
                         }
                     })
                     .input("onRender", (Probe) view -> {
@@ -555,7 +575,7 @@ public final class UpdateSchedulingBrowserTest {
                     .input("onUpdate", (Probe) view -> {
                         ops.add("Foo updated");
                         if (!sibling && 0 == view.value("y")) {
-                            view.setState(JsPropertyMap.of("y", 1));
+                            view.change("y", 1);
                         }
                     });
             final var bar = batch(new BatchView[1])
@@ -563,7 +583,7 @@ public final class UpdateSchedulingBrowserTest {
                     .input("onUpdate", (Probe) view -> {
                         ops.add("Bar updated");
                         if (0 == view.value("y")) {
-                            view.setState(JsPropertyMap.of("y", 1));
+                            view.change("y", 1);
                         }
                     });
             render(sibling ? host("div", ReactNode.of(foo, bar)) : foo, host);
@@ -572,7 +592,7 @@ public final class UpdateSchedulingBrowserTest {
                     ? List.of(
                             "a: false",
                             "b: false",
-                            "a: false",
+                            "a: true",
                             "b: false",
                             "Foo updated",
                             "Bar updated",
@@ -582,7 +602,7 @@ public final class UpdateSchedulingBrowserTest {
                             "Bar updated")
                     : List.of(
                             "a: false, b: false",
-                            "a: false, b: false",
+                            "a: true, b: false",
                             "Foo updated",
                             "a: true, b: true",
                             "Foo updated");
@@ -647,10 +667,10 @@ public final class UpdateSchedulingBrowserTest {
             final var captured = new BatchView[1];
             render(batch(captured), host);
             final var view = Objects.requireNonNull(captured[0]);
-            final var other = batch(new BatchView[1]).input("willUpdate", (BeforeState) (ignored, state) -> {
-                view.setState(JsPropertyMap.of("x", 1));
-                view.setState(JsPropertyMap.of("x", 0));
-                view.setState(JsPropertyMap.of("x", 1));
+            final var other = batch(new BatchView[1]).input("willUpdate", (BeforeInputs) (ignored, state) -> {
+                view.change("x", 1);
+                view.change("x", 0);
+                view.change("x", 1);
             });
             render(other, auxiliary);
             equal("0", host.getTextContent());
@@ -667,27 +687,62 @@ public final class UpdateSchedulingBrowserTest {
         final var second = batch(new BatchView[1])
                 .input("draw", (Draw) view -> null)
                 .input("willMount", (Probe)
-                        view -> Objects.requireNonNull(captured[0]).setState(JsPropertyMap.of("x", 1)));
+                        view -> Objects.requireNonNull(captured[0]).change("x", 1));
         ReactDOM.batchedUpdates(() -> render(host("div", ReactNode.of(first, second)), host));
-        check(1 == Objects.requireNonNull(captured[0]).value("x"), "A later component mounts and queues earlier state");
+        check(
+                1 == Objects.requireNonNull(captured[0]).value("x"),
+                "A later component mounts and queues an earlier render");
         equal("A1", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
     }
 
     private static void callbacksFromReceiveProps(Browser.Element host) {
         final var calls = new int[1];
-        final var element = batch(new BatchView[1]).input("prop", 1).input("willReceive", (BeforeState)
+        final var element = batch(new BatchView[1]).input("prop", 1).input("willReceive", (BeforeInputs)
                 (view, next) -> {
                     final var value = Js.coerceToInt(next.get("prop"));
-                    view.setStateWithCallback(JsPropertyMap.of("x", value), () -> {
-                        check(value == view.value("x"), "The callback observes the state set during prop receipt");
+                    view.changeWithCallback("x", value, () -> {
+                        check(value == view.value("x"), "The callback observes the value set during prop receipt");
                         calls[0]++;
                     });
                 });
         render(element, host);
         render(element.dup().input("prop", 2), host);
-        check(1 == calls[0], "A prop-receive state callback runs exactly once");
+        check(1 == calls[0], "A prop-receive callback runs exactly once");
         equal("2", host.getTextContent());
+        ReactDOM.unmountComponentAtNode(host);
+    }
+
+    private static void updateFromChildReceiveProps(Browser.Element host) {
+        final var trace = new ArrayList<String>();
+        final var parent = new BatchView[1];
+        final var changed = new boolean[1];
+        final var child = batch(new BatchView[1])
+                .input("willReceive", (BeforeInputs) (view, inputs) -> {
+                    if (!changed[0]) {
+                        trace.add("child receive");
+                        changed[0] = true;
+                        Objects.requireNonNull(parent[0]).change("x", 1);
+                    }
+                })
+                .input("onRender", (Probe) view -> trace.add("child render " + view.prop()));
+        final var element = batch(parent).input("draw", (Draw) view -> {
+            final var value = view.value("x");
+            trace.add("parent render " + value);
+            return child.dup().input("prop", value);
+        });
+        render(element, host);
+        render(element.dup(), host);
+        check(
+                trace.equals(List.of(
+                        "parent render 0",
+                        "child render 0",
+                        "parent render 0",
+                        "child receive",
+                        "child render 0",
+                        "parent render 1",
+                        "child render 1")),
+                "The child finishes rendering before the parent's newly requested render: " + trace);
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -699,7 +754,7 @@ public final class UpdateSchedulingBrowserTest {
         final var removed = Objects.requireNonNull(child[0]);
         ReactDOM.batchedUpdates(() -> {
             removed.forceUpdate();
-            Objects.requireNonNull(parent[0]).setState(JsPropertyMap.of("x", 1));
+            Objects.requireNonNull(parent[0]).change("x", 1);
         });
         check(1 == removed.renders, "A removed child never renders its queued update");
         equal("", host.getTextContent());
@@ -721,10 +776,10 @@ public final class UpdateSchedulingBrowserTest {
                     check(rendered[0] == 1 + committed[0], "Each update commits precisely one render");
                     committed[0]++;
                 })
-                .input("willUpdate", (BeforeState) (view, state) -> {
+                .input("willUpdate", (BeforeInputs) (view, state) -> {
                     if (!one[0]) {
                         one[0] = true;
-                        view.setState(JsPropertyMap.of("x", 1));
+                        view.change("x", 1);
                     }
                 });
         render(batch(parent).input("draw", (Draw) view -> once.dup()), host);
@@ -732,7 +787,7 @@ public final class UpdateSchedulingBrowserTest {
             Objects.requireNonNull(parent[0]).forceUpdate();
             Objects.requireNonNull(child[0]).forceUpdate();
         });
-        check(3 == rendered[0] && 3 == committed[0], "Mount, batched force and queued state commit exactly once each");
+        check(3 == rendered[0] && 3 == committed[0], "Mount, batched force and queued render commit exactly once each");
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -771,9 +826,7 @@ public final class UpdateSchedulingBrowserTest {
                 render(host("div", ReactNode.of("child")), target);
                 if (1199 == index) {
                     Renderer.render(
-                            host("div", ReactNode.of("last")),
-                            Js.uncheckedCast(target),
-                            () -> view.setState(JsPropertyMap.of("x", 1)));
+                            host("div", ReactNode.of("last")), Js.uncheckedCast(target), () -> view.change("x", 1));
                 }
             }
         });
@@ -796,10 +849,10 @@ public final class UpdateSchedulingBrowserTest {
         }
         render(host("div", ReactNode.of(children)), host);
         check(1200 == views.size(), "All subscribers mount");
-        ReactDOM.batchedUpdates(() -> views.forEach(view -> view.setState(JsPropertyMap.of("x", 1))));
+        ReactDOM.batchedUpdates(() -> views.forEach(view -> view.change("x", 1)));
         check(
                 views.stream().allMatch(view -> 1 == view.updates && 1 == view.value("x")),
-                "Every subscriber commits its scheduled state without tripping a nested update limit");
+                "Every subscriber commits its scheduled render without tripping a nested update limit");
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -824,7 +877,7 @@ public final class UpdateSchedulingBrowserTest {
                 });
         final var parent = batch(new BatchView[1])
                 .input("draw", (Draw) view -> 0 == view.value("x") ? ReactNode.of(subscriber, producer) : subscriber)
-                .input("onMount", (Probe) view -> view.setState(JsPropertyMap.of("x", 1)));
+                .input("onMount", (Probe) view -> view.change("x", 1));
         render(parent, host);
         check(2 == requests[0], "The listener queues updates on mount and when its sibling unmounts");
         check(
@@ -836,8 +889,8 @@ public final class UpdateSchedulingBrowserTest {
 
     private static void nestedUpdateLimits(Browser.Element host, boolean production) {
         final var infinite = batch(new BatchView[1])
-                .input("onMount", (Probe) view -> view.setState(JsPropertyMap.of("x", 1)))
-                .input("willUpdate", (BeforeState) (view, next) -> view.setState(JsPropertyMap.of("x", 2)));
+                .input("onMount", (Probe) view -> view.change("x", 1))
+                .input("willUpdate", (BeforeInputs) (view, next) -> view.change("x", 2));
         captureWarnings(
                 () -> expectError(production ? "" : "Maximum update depth exceeded", () -> render(infinite, host)));
         ReactDOM.unmountComponentAtNode(host);
@@ -920,12 +973,6 @@ public final class UpdateSchedulingBrowserTest {
     @JsMethod
     private static native String[] captureWarnings(BrowserPromise.Action action);
 
-    @JsFunction
-    private interface StatePatch {
-        @Nullable
-        Object apply(JsPropertyMap<@Nullable Object> state);
-    }
-
     @View(type = View.Type.STATEFUL)
     abstract static class GeneratedRenderPhase {
         private int _value;
@@ -944,51 +991,34 @@ public final class UpdateSchedulingBrowserTest {
         }
     }
 
-    private static final class RenderPhase extends NativeView {
-        @JsConstructor
-        RenderPhase(@Nullable JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
-            applyState(JsPropertyMap.of("step", 0));
-        }
-
-        @Override
-        public @Nullable ReactNode render() {
-            final var memoized = Js.coerceToInt(Objects.requireNonNull(state()).get("step"));
-            final List<String> trace =
-                    Js.uncheckedCast(Objects.requireNonNull(requireInputs().get("trace")));
-            setStateWithCallback(
-                    (StatePatch) base -> {
-                        final var step = Js.coerceToInt(base.get("step"));
-                        trace.add("base: " + step + ", memoized: " + memoized);
-                        return 0 == step ? JsPropertyMap.of("step", 1) : null;
-                    },
-                    null);
-            return null;
-        }
-    }
-
     private static final class TextView extends NativeView implements OnComponentDidUpdate {
+        private String _text = "";
+        private int _counter;
+
         @JsConstructor
         TextView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("text", "", "counter", 0));
             final var capture = Js.<@Nullable TextView[]>uncheckedCast(
                     Objects.requireNonNull(requireInputs().get("capture")));
             capture[0] = this;
         }
 
         void push(String suffix) {
-            setStateWithCallback((StatePatch) state -> JsPropertyMap.of("text", state.get("text") + suffix), null);
+            push(suffix, null);
+        }
+
+        void push(String suffix, @Nullable UpdateCallback callback) {
+            _text += suffix;
+            invalidateWithCallback(callback);
         }
 
         void increment() {
-            setStateWithCallback(
-                    (StatePatch) state -> JsPropertyMap.of("counter", Js.coerceToInt(state.get("counter")) + 1), null);
+            _counter++;
+            invalidate();
         }
 
         private String value() {
-            final var state = Objects.requireNonNull(state());
-            return String.valueOf(state.get(Boolean.TRUE.equals(requireInputs().get("number")) ? "counter" : "text"));
+            return Boolean.TRUE.equals(requireInputs().get("number")) ? String.valueOf(_counter) : _text;
         }
 
         @Override
@@ -1017,8 +1047,8 @@ public final class UpdateSchedulingBrowserTest {
         ReactNode render(BatchView view);
     }
 
-    private interface BeforeState {
-        void update(BatchView view, JsPropertyMap<@Nullable Object> state);
+    private interface BeforeInputs {
+        void update(BatchView view, JsPropertyMap<@Nullable Object> nextInputs);
     }
 
     @JsFunction
@@ -1028,7 +1058,7 @@ public final class UpdateSchedulingBrowserTest {
 
     @JsFunction
     private interface LifecycleArguments {
-        void apply(JsPropertyMap<@Nullable Object> nextInputs, JsPropertyMap<@Nullable Object> nextState);
+        void apply(JsPropertyMap<@Nullable Object> nextInputs);
     }
 
     private static final class BatchView extends NativeView
@@ -1036,11 +1066,14 @@ public final class UpdateSchedulingBrowserTest {
         private int renders;
         private int updates;
         private int predicates;
+        private int _x;
+        private int _y;
+        private int _renderedX;
+        private int _renderedY;
 
         @JsConstructor
         BatchView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.<@Nullable Object>of("x", 0, "y", 0));
             final var capture = Js.<@Nullable BatchView[]>uncheckedCast(
                     Objects.requireNonNull(requireInputs().get("capture")));
             capture[0] = this;
@@ -1049,20 +1082,33 @@ public final class UpdateSchedulingBrowserTest {
                 ReconcilerTestAccess.properties(this)
                         .set("UNSAFE_componentWillMount", (MountHook) () -> mount.accept(this));
             }
-            final var receive = (BeforeState) requireInputs().get("willReceive");
+            final var receive = (BeforeInputs) requireInputs().get("willReceive");
             if (null != receive) {
                 ReconcilerTestAccess.properties(this).set("UNSAFE_componentWillReceiveProps", (LifecycleArguments)
-                        (nextInputs, nextState) -> receive.update(this, Js.uncheckedCast(nextInputs)));
+                        nextInputs -> receive.update(this, Js.uncheckedCast(nextInputs)));
             }
-            final var willUpdate = (BeforeState) requireInputs().get("willUpdate");
+            final var willUpdate = (BeforeInputs) requireInputs().get("willUpdate");
             if (null != willUpdate) {
                 ReconcilerTestAccess.properties(this).set("UNSAFE_componentWillUpdate", (LifecycleArguments)
-                        (nextInputs, nextState) -> willUpdate.update(this, Js.uncheckedCast(nextState)));
+                        nextInputs -> willUpdate.update(this, Js.uncheckedCast(nextInputs)));
             }
         }
 
         int value(String key) {
-            return Js.coerceToInt(Objects.requireNonNull(state()).get(key));
+            return "x".equals(key) ? _x : _y;
+        }
+
+        void change(String key, int value) {
+            changeWithCallback(key, value, null);
+        }
+
+        void changeWithCallback(String key, int value, @Nullable UpdateCallback callback) {
+            if ("x".equals(key)) {
+                _x = value;
+            } else {
+                _y = value;
+            }
+            invalidateWithCallback(callback);
         }
 
         int prop() {
@@ -1079,6 +1125,8 @@ public final class UpdateSchedulingBrowserTest {
         @Override
         public @Nullable ReactNode render() {
             renders++;
+            _renderedX = _x;
+            _renderedY = _y;
             call("onRender");
             final var draw = (Draw) requireInputs().get("draw");
             if (null != draw) {
@@ -1120,6 +1168,8 @@ public final class UpdateSchedulingBrowserTest {
     private static final class DeferredInput extends NativeView {
         private final Driver _driver;
         private final Browser.Element _container;
+        private String _sync = "";
+        private String _async = "";
 
         @JsConstructor
         DeferredInput(@Nullable JsPropertyMap<@Nullable Object> inputs) {
@@ -1127,7 +1177,6 @@ public final class UpdateSchedulingBrowserTest {
             _driver = (Driver) Objects.requireNonNull(requireInputs().get("driver"));
             _container =
                     (Browser.Element) Objects.requireNonNull(requireInputs().get("host"));
-            applyState(JsPropertyMap.<@Nullable Object>of("sync", "", "async", ""));
         }
 
         private void changed(Object event) {
@@ -1135,21 +1184,20 @@ public final class UpdateSchedulingBrowserTest {
             final var value = (String) Objects.requireNonNull(Browser.property(target, "value"));
             _driver.schedule(
                     () -> {
-                        setState(JsPropertyMap.of("async", value));
+                        _async = value;
+                        invalidate();
                         equal("async:;sync:hello", _container.getTextContent());
                     },
                     0);
-            setState(JsPropertyMap.of("sync", value));
+            _sync = value;
+            invalidate();
         }
 
         @Override
         public ReactNode render() {
-            final var state = Objects.requireNonNull(state());
             final var input = ReactElement.createHostElement(
                     "input", null, null, JsPropertyMap.of("defaultValue", "", "onChange", (InputChange) this::changed));
-            final var async = (String) Objects.requireNonNull(state.get("async"));
-            final var sync = (String) Objects.requireNonNull(state.get("sync"));
-            return host("div", ReactNode.of(input, ReactNode.of("async:" + async + ";sync:" + sync)));
+            return host("div", ReactNode.of(input, ReactNode.of("async:" + _async + ";sync:" + _sync)));
         }
     }
 
@@ -1168,10 +1216,10 @@ public final class UpdateSchedulingBrowserTest {
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(JsPropertyMap.of());
+            invalidate();
             final var parent =
                     (BatchView) Objects.requireNonNull(requireInputs().get("parent"));
-            parent.setState(JsPropertyMap.of("x", parent.value("x") + 1));
+            parent.change("x", parent.value("x") + 1);
         }
     }
 

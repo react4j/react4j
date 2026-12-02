@@ -246,7 +246,9 @@ public final class IsolatedSideEffectsTest {
         hiddenStateOutput(f, 1, "span[0](),span[0](),span[0]()");
         equal(List.of("Foo", "Bar", "Bar"), trace);
         trace.clear();
-        instances.get(0).setState(FixtureValues.of("active", true));
+        final var first = instances.get(0);
+        first.active = true;
+        first.invalidate();
         IsolatedSchedulingTest.untilYield(f.harness, trace, 1);
         hiddenStateOutput(f, 1, "span[0](),span[0](),span[0]()");
         equal(List.of("Bar"), trace);
@@ -313,7 +315,8 @@ public final class IsolatedSideEffectsTest {
         f.expect("span[foo]()");
         equal(List.of("render"), trace);
         final var instance = Js.<Stateful>uncheckedCast(Objects.requireNonNull(ref.get("current")));
-        instance.setStateWithCallback(bailout ? FixtureValues.of() : FixtureValues.of("text", "bar"), () -> {
+        instance.text = "bar";
+        instance.invalidateWithCallback(() -> {
             f.expect(bailout ? "span[foo]()" : "span[bar]()");
             trace.add("callback");
         });
@@ -613,6 +616,7 @@ public final class IsolatedSideEffectsTest {
     }
 
     private static final class HiddenState extends NativeView {
+        private boolean active;
         final List<String> trace;
 
         @JsConstructor
@@ -625,15 +629,12 @@ public final class IsolatedSideEffectsTest {
         @Override
         public ReactNode render() {
             trace.add("Bar");
-            final var state = state();
-            return span(
-                    null != state && Boolean.TRUE.equals(state.get("active"))
-                            ? "X"
-                            : FixtureValues.intValue(requireInputs().get("idx")));
+            return span(active ? "X" : FixtureValues.intValue(requireInputs().get("idx")));
         }
     }
 
     private static final class Stateful extends NativeView implements OnShouldComponentUpdate {
+        private String text = "foo";
         final boolean bailout;
         final List<String> trace;
 
@@ -642,7 +643,6 @@ public final class IsolatedSideEffectsTest {
             super(inputs);
             this.bailout = bailout;
             this.trace = trace;
-            applyState(FixtureValues.of("text", "foo"));
         }
 
         @Override
@@ -653,7 +653,7 @@ public final class IsolatedSideEffectsTest {
         @Override
         public ReactNode render() {
             trace.add("render");
-            return span(Objects.requireNonNull(Objects.requireNonNull(state()).get("text")));
+            return span(text);
         }
     }
 

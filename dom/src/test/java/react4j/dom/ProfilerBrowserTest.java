@@ -50,7 +50,7 @@ public final class ProfilerBrowserTest {
             renderLifecycleTiming(tracing);
             interruptedFrames(tracing);
             replaceInterruptedWork(tracing);
-            interruptStateWork(tracing);
+            interruptInvalidation(tracing);
             for (final var replay : new boolean[] {false, true}) {
                 renderErrorTiming(tracing, replay, production);
                 recoverHostFailure(tracing, replay);
@@ -277,12 +277,11 @@ public final class ProfilerBrowserTest {
                 driver.time += 7;
                 return true;
             });
+            record(view).set("UNSAFE_componentWillMount", (EventsBrowserTest.Probe) () -> driver.time += 3);
+            record(view).set("UNSAFE_componentWillUpdate", (EventsBrowserTest.Probe) () -> driver.time += 3);
             return view;
         };
-        record(type).set("getDerivedStateFromProps", (Derive) () -> {
-            driver.time += 3;
-            return null;
-        });
+        record(type).set("componentClass", type);
         final var element =
                 ReactElement.createViewElement(type).input("driver", driver).input("amount", 5);
         final var root = driver.memory.createRoot(false);
@@ -387,10 +386,11 @@ public final class ProfilerBrowserTest {
         update.assertSamples(new Sample("test", "update", 11, 11, 264, 275));
     }
 
-    private static void interruptStateWork(boolean tracing) {
+    private static void interruptInvalidation(boolean tracing) {
         final var driver = new Driver(tracing);
         final var root = driver.memory.createRoot(true);
         final var renders = new ArrayList<String>();
+        final var callbacks = new ArrayList<String>();
         final var first = new TimedView[1];
         final var second = new TimedView[1];
         driver.time = 5;
@@ -409,21 +409,24 @@ public final class ProfilerBrowserTest {
                                         .input("rerenderChild", true))),
                 null);
         driver.drain();
-        check(renders.equals(List.of("1", "4", "2", "7")), "Both stateful branches mount in order");
+        check(renders.equals(List.of("1", "4", "2", "7")), "Both branches mount in order");
         driver.assertSamples(new Sample("test", "mount", 14, 14, 5, 19));
         driver.clearSamples();
         renders.clear();
         driver.time += 100;
         driver.trace("first");
-        Objects.requireNonNull(first[0]).setState(JsPropertyMap.of("amount", 10));
+        Objects.requireNonNull(first[0]).updateAmount(10, () -> callbacks.add("deferred"));
         driver.trace();
         driver.slice();
         check(renders.equals(List.of("10")) && driver.samples.isEmpty(), "The first branch yields");
+        check(callbacks.isEmpty(), "The yielded update callback waits for commit");
         driver.time += 100;
         driver.trace("second");
-        driver.memory.flushSync(() -> Objects.requireNonNull(second[0]).setState(JsPropertyMap.of("amount", 30)));
+        driver.memory.flushSync(
+                () -> Objects.requireNonNull(second[0]).updateAmount(30, () -> callbacks.add("urgent")));
         driver.trace();
         check(renders.equals(List.of("10", "30", "7")), "Only the urgent branch completes: " + renders);
+        check(callbacks.equals(List.of("urgent")), "The discarded render does not invoke its callback");
         driver.assertSamples(new Sample("test", "update", 37, 42, 229, 266));
         if (tracing) {
             driver.assertInteractions(List.of("first", "second"));
@@ -431,8 +434,9 @@ public final class ProfilerBrowserTest {
         driver.clearSamples();
         driver.time += 100;
         driver.drain();
-        check(renders.equals(List.of("10", "30", "7", "10", "4")), "The interrupted state update resumes");
+        check(renders.equals(List.of("10", "30", "7", "10", "4")), "The interrupted invalidation resumes");
         driver.assertSamples(new Sample("test", "update", 14, 51, 366, 380));
+        check(callbacks.equals(List.of("urgent", "deferred")), "The resumed update invokes its callback once");
         if (tracing) {
             driver.assertInteractions(List.of("first"));
         }
@@ -456,25 +460,6 @@ public final class ProfilerBrowserTest {
                 new Sample("test", "mount", 14, 2, 5, 19 + elapsed),
                 new Sample("test", "update", 22, 22, 19 + elapsed, 41 + elapsed));
         equal("recovered", output(root.getChildren()));
-
-        final var derived = new Driver(tracing);
-        derived.replay = replay;
-        derived.time = 5;
-        final ViewConstructorFunction type = DerivedBoundary::new;
-        record(type).set("getDerivedStateFromError", (Derive) () -> JsPropertyMap.<@Nullable Object>of("failed", true));
-        final var derivedRoot = derived.memory.createRoot(false);
-        final var recovery = ReactElement.createViewElement(type)
-                .input("driver", derived)
-                .input(
-                        "initial",
-                        ReactNode.of(
-                                timed(derived, 5, null),
-                                timed(derived, 10, null).input("error", true)))
-                .input("retry", timed(derived, 20, ReactNode.of("recovered")));
-        OriginalHostCasesBrowserTest.captureWarnings(
-                () -> derivedRoot.render(profile(derived, "test", recovery), null));
-        derived.assertSamples(new Sample("test", "mount", 39, 22, 5, replay && !production ? 54 : 44));
-        equal("recovered", output(derivedRoot.getChildren()));
     }
 
     private static void recoverHostFailure(boolean tracing, boolean replay) {
@@ -595,7 +580,7 @@ public final class ProfilerBrowserTest {
         final var view = Objects.requireNonNull(captured[0]);
         driver.clearSamples();
         driver.trace("first");
-        view.setState(JsPropertyMap.of("amount", 3));
+        view.updateAmount(3);
         driver.trace();
         driver.slice();
         check(driver.samples.isEmpty(), "The update has not committed at its first yield");
@@ -605,15 +590,15 @@ public final class ProfilerBrowserTest {
 
         driver.clearSamples();
         final var callback = new boolean[1];
-        view.setStateWithCallback(JsPropertyMap.of("amount", 4), () -> callback[0] = true);
+        view.updateAmount(4, () -> callback[0] = true);
         driver.drain();
-        check(callback[0], "An untraced state update invokes its callback");
+        check(callback[0], "An untraced invalidation invokes its callback");
         driver.assertSamples(new Sample("test-profiler", "update", 6, 6, 8, 14));
         driver.assertInteractions(List.of());
 
         driver.clearSamples();
         driver.trace("second");
-        view.setState(JsPropertyMap.of("amount", 5));
+        view.updateAmount(5);
         driver.trace();
         check(driver.samples.isEmpty(), "A parent update is reported only after commit");
         driver.drain();
@@ -629,12 +614,12 @@ public final class ProfilerBrowserTest {
                 .input("capture", captured)
                 .input("mount", (Runnable) () -> {
                     driver.time += 10;
-                    Objects.requireNonNull(captured[0]).setState(JsPropertyMap.of("amount", 1));
+                    Objects.requireNonNull(captured[0]).updateAmount(1);
                 })
                 .input("update", (OnUpdate) amount -> {
                     if (2 == amount) {
                         driver.time += 10;
-                        Objects.requireNonNull(captured[0]).setState(JsPropertyMap.of("amount", 3));
+                        Objects.requireNonNull(captured[0]).updateAmount(3);
                     }
                 });
         root.render(profile(driver, "test", child), null);
@@ -642,12 +627,12 @@ public final class ProfilerBrowserTest {
         driver.assertSamples(new Sample("test", "mount", 0, 0, 0, 0), new Sample("test", "update", 1, 1, 10, 11));
         driver.clearSamples();
         final var view = Objects.requireNonNull(captured[0]);
-        view.setState(JsPropertyMap.of("amount", 2));
+        view.updateAmount(2);
         driver.drain();
         driver.assertSamples(new Sample("test", "update", 2, 2, 11, 13), new Sample("test", "update", 3, 3, 23, 26));
         driver.clearSamples();
-        view.setStateWithCallback(JsPropertyMap.of("amount", 5), () -> view.setState(JsPropertyMap.of("amount", 6)));
-        check(driver.samples.isEmpty(), "The state callback cannot precede the originating commit");
+        view.updateAmount(5, () -> view.updateAmount(6));
+        check(driver.samples.isEmpty(), "The update callback cannot precede the originating commit");
         driver.drain();
         driver.assertSamples(new Sample("test", "update", 5, 5, 26, 31), new Sample("test", "update", 6, 6, 31, 37));
     }
@@ -662,14 +647,14 @@ public final class ProfilerBrowserTest {
                         count -> profile(driver, "test-profiler", yielding(driver, count, renders))),
                 null);
         driver.drain();
-        check(renders.equals(List.of("0")), "The child renders its parent's initial state");
+        check(renders.equals(List.of("0")), "The child renders its parent's initial amount");
         driver.clearSamples();
         driver.trace("parent interaction");
-        Objects.requireNonNull(captured[0]).setState(JsPropertyMap.of("amount", 1));
+        Objects.requireNonNull(captured[0]).updateAmount(1);
         driver.trace();
         check(driver.samples.isEmpty(), "The parent update does not report before work is flushed");
         driver.drain();
-        check(renders.equals(List.of("0", "1")), "The child renders the parent's updated state");
+        check(renders.equals(List.of("0", "1")), "The child renders the parent's updated amount");
         driver.assertSamples(new Sample("test-profiler", "update", 1, 1, 1, 2));
         driver.assertInteractions(List.of("parent interaction"));
     }
@@ -855,12 +840,6 @@ public final class ProfilerBrowserTest {
     @JsFunction
     private interface RenderChild {
         ReactNode render(int amount);
-    }
-
-    @JsFunction
-    private interface Derive {
-        @Nullable
-        JsPropertyMap<@Nullable Object> call();
     }
 
     @JsFunction
@@ -1071,6 +1050,8 @@ public final class ProfilerBrowserTest {
 
     private static final class TimedView extends NativeView
             implements OnShouldComponentUpdate, OnComponentDidMount, OnComponentDidUpdate {
+        private @Nullable Integer _amount;
+
         @JsConstructor
         TimedView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -1080,8 +1061,7 @@ public final class ProfilerBrowserTest {
         public @Nullable ReactNode render() {
             final var inputs = requireInputs();
             final var driver = (Driver) Objects.requireNonNull(inputs.get("driver"));
-            final var state = state();
-            final var amount = Js.coerceToInt(null == state ? inputs.get("amount") : state.get("amount"));
+            final var amount = amount();
             driver.time += amount;
             final var captured = inputs.get("capture");
             if (null != captured) {
@@ -1109,6 +1089,20 @@ public final class ProfilerBrowserTest {
                     : Js.uncheckedCast(child);
         }
 
+        void updateAmount(int amount) {
+            updateAmount(amount, null);
+        }
+
+        void updateAmount(int amount, @Nullable UpdateCallback callback) {
+            _amount = amount;
+            invalidateWithCallback(callback);
+        }
+
+        private int amount() {
+            final var amount = _amount;
+            return null == amount ? Js.coerceToInt(requireInputs().get("amount")) : amount;
+        }
+
         @Override
         public boolean shouldComponentUpdate(JsPropertyMap<@Nullable Object> nextInputs) {
             return !Boolean.TRUE.equals(nextInputs.get("skip"));
@@ -1118,7 +1112,7 @@ public final class ProfilerBrowserTest {
         public void componentDidUpdate(JsPropertyMap<@Nullable Object> previousInputs) {
             final var update = (OnUpdate) requireInputs().get("update");
             if (null != update) {
-                update.run(Js.coerceToInt(Objects.requireNonNull(state()).get("amount")));
+                update.run(amount());
             }
         }
 
@@ -1131,9 +1125,11 @@ public final class ProfilerBrowserTest {
         }
     }
 
-    private static class DerivedBoundary extends NativeView {
+    private static final class Boundary extends NativeView implements OnComponentDidCatch {
+        private boolean _failed;
+
         @JsConstructor
-        DerivedBoundary(@Nullable JsPropertyMap<@Nullable Object> inputs) {
+        Boundary(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
         }
 
@@ -1142,19 +1138,13 @@ public final class ProfilerBrowserTest {
             final var inputs = requireInputs();
             final var driver = (Driver) Objects.requireNonNull(inputs.get("driver"));
             driver.time += 2;
-            return Js.uncheckedCast(inputs.get(null == state() ? "initial" : "retry"));
-        }
-    }
-
-    private static final class Boundary extends DerivedBoundary implements OnComponentDidCatch {
-        @JsConstructor
-        Boundary(@Nullable JsPropertyMap<@Nullable Object> inputs) {
-            super(inputs);
+            return Js.uncheckedCast(inputs.get(_failed ? "retry" : "initial"));
         }
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(JsPropertyMap.of("failed", true));
+            _failed = true;
+            invalidate();
         }
     }
 }

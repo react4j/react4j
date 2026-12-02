@@ -11,7 +11,6 @@ import java.util.function.Supplier;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
 import jsinterop.annotations.JsMethod;
-import jsinterop.annotations.JsPackage;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -48,7 +47,6 @@ public final class RuntimeParityBrowserTest {
         ReactTestUtil.noCheckInvariants();
         try {
             lifecycle(container);
-            statePayloads(container);
             keyedList(container);
             keyedAndImplicitSlots(container);
             fragmentIdentity(container);
@@ -70,7 +68,7 @@ public final class RuntimeParityBrowserTest {
             rootUpdates(container);
             nestedRoots(container, target);
             mountWithinBatch(container, target);
-            batchedRootState(container, target);
+            batchedRootUpdates(container, target);
             nestedUpdateLimit(container, target, production);
             skippedUpdates(container);
             committedChildren(container);
@@ -103,7 +101,7 @@ public final class RuntimeParityBrowserTest {
                 .then(ignored -> errorLoggerRecovery(true, true))
                 .then(ignored -> concurrentRootErrorIsolation())
                 .then(ignored -> contextUnwindsOnRenderError())
-                .then(ignored -> concurrentErrorWithPendingState())
+                .then(ignored -> concurrentErrorWithPendingInputs())
                 .then(ignored -> laterSuspense(false))
                 .then(ignored -> laterSuspense(true))
                 .then(ignored -> updateDuringConcurrentFallback())
@@ -142,12 +140,12 @@ public final class RuntimeParityBrowserTest {
 
         trace.setLength(0);
         ReactDOM.batchedUpdates(() -> {
-            instance.setState(JsPropertyMap.of("count", 1));
-            instance.setState(JsPropertyMap.of("count", 2));
+            instance.setCount(1);
+            instance.setCount(2);
             equal("A0", container.getTextContent());
         });
         equal("render:A2,snapshot:A:A0,update:A:A2,", trace.toString());
-        check(host == container.getFirstElementChild(), "State updates reuse the host node");
+        check(host == container.getFirstElementChild(), "Batched view updates reuse the host node");
 
         trace.setLength(0);
         ReactDOM.render(counter(counter, trace, container, ref, "B"), container, () -> trace.append("callback,"));
@@ -158,75 +156,6 @@ public final class RuntimeParityBrowserTest {
         check(ReactDOM.unmountComponentAtNode(container), "Mounted root unmounts");
         equal("unmount:B2,ref:null,", trace.toString());
     }
-
-    private static void statePayloads(Browser.Element container) {
-        final var trace = new StringBuilder();
-        final var mounted = new Counter[1];
-        final ViewConstructorFunction type = inputs -> {
-            final var view = new Counter(inputs);
-            mounted[0] = view;
-            return view;
-        };
-        final var errors = new StringBuilder();
-        final var getterOrder = new StringBuilder();
-        final ViewConstructorFunction boundary = CommitBoundary::new;
-        final var child =
-                counter(type, trace, container, ignored -> {}, "state").input("getterOrder", getterOrder);
-        ReactDOM.render(
-                commitBoundary(boundary, errors, "outer", commitBoundary(boundary, errors, "inner", child)), container);
-        trace.setLength(0);
-        final var instance = Objects.requireNonNull(mounted[0]);
-        final var patch = ownState(JsPropertyMap.of("inherited", true));
-        patch.set("count", 1);
-        final var symbol = stateSymbol("react4j.test.state");
-        setStateKey(patch, symbol, "symbol value");
-        ReactDOM.batchedUpdates(() -> {
-            instance.setState(patch);
-            instance.setState(withStateGetter(() -> {
-                getterOrder.append("getter,");
-                return "second patch";
-            }));
-            patch.set("count", 2);
-            equal("state0", container.getTextContent());
-        });
-        final var state = Objects.requireNonNull(instance.state());
-        equal(
-                "state2|render:state2,snapshot:state:state0,update:state:state2,|null|symbol value",
-                container.getTextContent() + "|" + trace + "|" + (null == state.get("inherited") ? "null" : "inherited")
-                        + "|" + String.valueOf(getStateKey(state, symbol)));
-        equal("getter,predicate:previous,", getterOrder.toString());
-        equal("second patch", String.valueOf(state.get("marker")));
-        ReactDOM.batchedUpdates(() -> {
-            instance.setState(withStateGetter(() -> {
-                throw new IllegalStateException("A descendant failed");
-            }));
-            errors.append("queued,");
-            equal("state2", container.getTextContent());
-        });
-        equal("queued,catch:inner,", errors.toString());
-        equal("inner", container.getTextContent());
-        ReactDOM.unmountComponentAtNode(container);
-    }
-
-    @JsMethod
-    private static native JsPropertyMap<@Nullable Object> withStateGetter(StateGetter getter);
-
-    @JsFunction
-    private interface StateGetter {
-        String get();
-    }
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.create")
-    private static native JsPropertyMap<@Nullable Object> ownState(Object prototype);
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Symbol.for")
-    private static native Object stateSymbol(String name);
-
-    @JsMethod
-    private static native void setStateKey(Object target, Object key, Object value);
-
-    @JsMethod
-    private static native @Nullable Object getStateKey(Object target, Object key);
 
     private static ReactElement counter(
             ViewConstructorFunction type,
@@ -1249,25 +1178,24 @@ public final class RuntimeParityBrowserTest {
         ReactDOM.unmountComponentAtNode(container);
     }
 
-    private static void batchedRootState(Browser.Element container, Browser.Element target) {
+    private static void batchedRootUpdates(Browser.Element container, Browser.Element target) {
         final var trace = new StringBuilder();
         final ViewConstructorFunction type = Counter::new;
         final RefConsumer ref = node -> {};
         final var firstElement = counter(type, trace, container, ref, "A");
         final var secondElement = counter(type, trace, target, ref, "B");
-        final var first =
-                Js.<NativeView>uncheckedCast(Objects.requireNonNull(ReactDOM.render(firstElement, container)));
-        final var second = Js.<NativeView>uncheckedCast(Objects.requireNonNull(ReactDOM.render(secondElement, target)));
+        final var first = Js.<Counter>uncheckedCast(Objects.requireNonNull(ReactDOM.render(firstElement, container)));
+        final var second = Js.<Counter>uncheckedCast(Objects.requireNonNull(ReactDOM.render(secondElement, target)));
         trace.setLength(0);
 
         ReactDOM.batchedUpdates(() -> {
-            first.setState(JsPropertyMap.of("count", 1));
-            second.setState(JsPropertyMap.of("count", 2));
+            first.setCount(1);
+            second.setCount(2);
             second.forceUpdate();
             ReactDOM.render(firstElement, container, () -> {
                 equal("A1", container.getTextContent());
                 equal("B0", target.getTextContent());
-                second.setState(JsPropertyMap.of("count", 3));
+                second.setCount(3);
                 trace.append("first,");
             });
             equal("A0", container.getTextContent());
@@ -1277,11 +1205,11 @@ public final class RuntimeParityBrowserTest {
 
         trace.setLength(0);
         ReactDOM.batchedUpdates(() -> {
-            first.setState(JsPropertyMap.of("count", 4));
-            second.setState(JsPropertyMap.of("count", 5));
+            first.setCount(4);
+            second.setCount(5);
             ReactDOM.render(secondElement, target, () -> {
                 equal("", target.getTextContent());
-                first.setState(JsPropertyMap.of("count", 6));
+                first.setCount(6);
                 trace.append("removed,");
             });
             check(ReactDOM.unmountComponentAtNode(target), "An unmount drains the second root's queued callbacks");
@@ -1340,7 +1268,7 @@ public final class RuntimeParityBrowserTest {
                 Js.isTripleEqual(secondHandler, probe.requireInputs().get("handler")),
                 "A skipped view receives new inputs");
         equal("attach:first,detach:first,attach:second,", refTrace.toString());
-        probe.setState(JsPropertyMap.of("count", 2));
+        probe.setCount(2);
         equal("first:0", container.getTextContent());
         probe.forceUpdate();
         equal("second:2", container.getTextContent());
@@ -1708,11 +1636,11 @@ public final class RuntimeParityBrowserTest {
                         final var instance = Objects.requireNonNull(mounted[0]);
                         final var host = Browser.query(container, "span");
                         final var renders = attempts[0];
-                        instance.setState(JsPropertyMap.of("count", 1));
+                        instance.setCount(1);
                         equal("waiting1", container.getTextContent());
-                        check(instance == mounted[0], "Fallback state update keeps its view");
-                        check(host == Browser.query(container, "span"), "Fallback state update keeps its host node");
-                        check(renders == attempts[0], "Fallback state update skips the suspended primary");
+                        check(instance == mounted[0], "Fallback update keeps its view");
+                        check(host == Browser.query(container, "span"), "Fallback update keeps its host node");
+                        check(renders == attempts[0], "Fallback update skips the suspended primary");
                         ready[0] = true;
                         Objects.requireNonNull(resolve[0]).run();
                         return Browser.until(
@@ -2023,15 +1951,15 @@ public final class RuntimeParityBrowserTest {
         final var container = Browser.append("div");
         final var root = concurrent ? ReactDOM.createRoot(container) : null;
         final var trace = new StringBuilder();
-        final var childType = constructible(FailedStateProbe::new);
-        Js.<JsPropertyMap<String>>uncheckedCast(childType).set("displayName", "FailedStateProbe");
+        final var childType = constructible(FailedRenderProbe::new);
+        Js.<JsPropertyMap<String>>uncheckedCast(childType).set("displayName", "FailedRenderProbe");
         Js.<JsPropertyMap<String>>uncheckedCast(OBSERVED_BOUNDARY).set("displayName", "TeardownBoundary");
         final var child = ReactElement.createViewElement(childType).input("trace", trace);
         final var caught = new JsError[1];
         final var boundary = observedBoundary(child, ReactNode.of("recovered"), error -> caught[0] = error);
         final Runnable cleanup = null == root ? () -> remove(container) : () -> root.unmount(container::remove);
         final var logs = new ArrayList<@Nullable Object>();
-        final var restore = observeCaughtErrorLogs("Failed state teardown parity failure", logs::add);
+        final var restore = observeCaughtErrorLogs("Failed render teardown parity failure", logs::add);
         try {
             if (null == root) {
                 ReactDOM.render(boundary, container);
@@ -2039,17 +1967,17 @@ public final class RuntimeParityBrowserTest {
                 root.render(boundary);
             }
             return Browser.until(
-                            () -> "recovered".equals(container.getTextContent()), 5000, 25, "Failed state recovery")
+                            () -> "recovered".equals(container.getTextContent()), 5000, 25, "Failed render recovery")
                     .then(ignored -> {
-                        equal(production ? "attempted,unmount:0," : "attempted,attempted,unmount:0,", trace.toString());
+                        equal(production ? "attempted,unmount," : "attempted,attempted,unmount,", trace.toString());
                         check(1 == logs.size(), "One caught error is logged after recovery");
                         final var error = Objects.requireNonNull(caught[0]);
                         if (production) {
                             check(Browser.same(error, logs.get(0)), "Production logs the caught Error object");
                         } else {
                             equal(
-                                    "The above error occurred in the <FailedStateProbe> component:"
-                                            + "\n    in FailedStateProbe\n    in TeardownBoundary"
+                                    "The above error occurred in the <FailedRenderProbe> component:"
+                                            + "\n    in FailedRenderProbe\n    in TeardownBoundary"
                                             + (concurrent ? "" : "\n    in StrictMode")
                                             + "\n\nReact will try to recreate this component tree from scratch"
                                             + " using the error boundary you provided, TeardownBoundary.",
@@ -2181,7 +2109,7 @@ public final class RuntimeParityBrowserTest {
                 .finallyDo(() -> root.unmount(container::remove));
     }
 
-    private static BrowserPromise concurrentErrorWithPendingState() {
+    private static BrowserPromise concurrentErrorWithPendingInputs() {
         final var container = Browser.append("div");
         final var trigger = Browser.append("div");
         final var root = ReactDOM.createRoot(container);
@@ -2198,12 +2126,13 @@ public final class RuntimeParityBrowserTest {
             return instance;
         });
         final var initial = ReactElement.createViewElement(type).input("child", ReactNode.of("before"));
-        final ReactEventHandler onClick = event -> root.render(initial.dup().input("child", failure));
+        final ReactEventHandler onClick =
+                event -> Objects.requireNonNull(parent[0]).fail(failure);
         ReactDOM.render(
                 ReactElement.createHostElement("button", null, null, JsPropertyMap.of("onClick", onClick)), trigger);
         return Browser.callback(done -> root.render(initial, done::run))
                 .then(ignored -> {
-                    Objects.requireNonNull(parent[0]).setState(JsPropertyMap.of("hide", true));
+                    root.render(initial.dup().input("hidden", true));
                     Browser.query(trigger, "button").click();
                     return Browser.until(
                             () -> "hidden".equals(container.getTextContent()), 5000, 25, "Lower priority recovery");
@@ -2211,7 +2140,7 @@ public final class RuntimeParityBrowserTest {
                 .then(ignored -> {
                     check(
                             0 < attempts[0],
-                            "The urgent render attempts the failing child before replaying pending state");
+                            "The urgent render attempts the failing child before processing deferred inputs");
                     return null;
                 })
                 .finallyDo(() -> {
@@ -2260,12 +2189,12 @@ public final class RuntimeParityBrowserTest {
                     child));
             return Browser.until(() -> "A0staticready".equals(container.getTextContent()), 5000, 25, "Primary mounts")
                     .then(ignored -> {
-                        Objects.requireNonNull(mounted[0]).setState(JsPropertyMap.of("count", 7));
+                        Objects.requireNonNull(mounted[0]).setCount(7);
                         return Browser.until(
                                 () -> "A7staticready".equals(container.getTextContent()),
                                 5000,
                                 25,
-                                "Primary state updates");
+                                "Primary view updates");
                     })
                     .then(ignored -> {
                         final var counter = Objects.requireNonNull(mounted[0]);
@@ -2352,9 +2281,7 @@ public final class RuntimeParityBrowserTest {
             return instance;
         });
         final var child = ReactElement.createViewElement(type).input("output", (Supplier<ReactNode>) () -> {
-            final var state = Objects.requireNonNull(mounted[0]).state();
-            final var value = null == state ? null : state.get("step");
-            final int step = null == value ? 1 : Js.asInt(value);
+            final int step = Objects.requireNonNull(mounted[0])._step;
             if (2 == step) {
                 return throwPending(second);
             }
@@ -2368,7 +2295,7 @@ public final class RuntimeParityBrowserTest {
                 .input("maxDuration", 0));
         return Browser.until(() -> "step:1".equals(container.getTextContent()), 5000, 25, "Primary mounts")
                 .then(ignored -> {
-                    Objects.requireNonNull(mounted[0]).setState(JsPropertyMap.of("step", 2));
+                    Objects.requireNonNull(mounted[0]).setStep(2);
                     return Browser.until(
                             () -> Browser.exists(container, "strong"), 5000, 25, "Concurrent fallback mounts");
                 })
@@ -2376,7 +2303,7 @@ public final class RuntimeParityBrowserTest {
                     final var view = Objects.requireNonNull(mounted[0]);
                     final var host = Browser.query(container, "span");
                     final var fallback = Browser.query(container, "strong");
-                    view.setState(JsPropertyMap.of("step", 3));
+                    view.setStep(3);
                     return Browser.until(() -> 0 < thirdAttempts[0], 5000, 25, "Update retries the hidden primary")
                             .then(value -> {
                                 check(
@@ -2390,7 +2317,7 @@ public final class RuntimeParityBrowserTest {
                                         () -> "step:3".equals(container.getTextContent()),
                                         5000,
                                         25,
-                                        "The latest pending state commits");
+                                        "The latest pending update commits");
                             })
                             .then(value -> {
                                 check(view == mounted[0], "Suspense retains the view instance");
@@ -2469,7 +2396,7 @@ public final class RuntimeParityBrowserTest {
                 final var first = 0 == cycle;
                 final var count = 10 * (cycle + 1);
                 final var retriesForce = initiallySuspended && (!nested || first);
-                final var retriesState = initiallySuspended && nested && first;
+                final var retriesInvalidation = initiallySuspended && nested && first;
                 next = next.then(ignored -> {
                             render.accept(true);
                             final var originalFallback = Objects.requireNonNull(fallback[0]);
@@ -2490,20 +2417,20 @@ public final class RuntimeParityBrowserTest {
                             final var forcedFallbackHost = Browser.query(container, "b");
                             primaryTrace.setLength(0);
                             fallbackTrace.setLength(0);
-                            instance.setState(JsPropertyMap.of("count", count + 2));
-                            equal(retriesState ? "update," : "", primaryTrace.toString());
-                            equal(retriesState ? "unmount,mount," : "", fallbackTrace.toString());
+                            instance.setCount(count + 2);
+                            equal(retriesInvalidation ? "update," : "", primaryTrace.toString());
+                            equal(retriesInvalidation ? "unmount,mount," : "", fallbackTrace.toString());
                             check(
-                                    retriesState == (forcedFallback != fallback[0]),
-                                    "Fallback instance after hidden setState");
+                                    retriesInvalidation == (forcedFallback != fallback[0]),
+                                    "Fallback instance after hidden view update");
                             check(
-                                    retriesState == (forcedFallbackHost != Browser.query(container, "b")),
-                                    "Fallback host after hidden setState");
+                                    retriesInvalidation == (forcedFallbackHost != Browser.query(container, "b")),
+                                    "Fallback host after hidden view update");
 
                             final var liveFallback = Objects.requireNonNull(fallback[0]);
                             final var liveFallbackHost = Browser.query(container, "b");
                             fallbackTrace.setLength(0);
-                            liveFallback.setState(JsPropertyMap.of("count", 7));
+                            liveFallback.setCount(7);
                             equal("update,", fallbackTrace.toString());
                             check(liveFallback == fallback[0], "Fallback updates preserve its instance");
                             check(
@@ -2513,16 +2440,16 @@ public final class RuntimeParityBrowserTest {
 
                             primaryTrace.setLength(0);
                             fallbackTrace.setLength(0);
-                            instance.setState(JsPropertyMap.of("count", count + 3));
+                            instance.setCount(count + 3);
                             equal("", primaryTrace.toString());
                             equal("", fallbackTrace.toString());
-                            equal(retriesState ? String.valueOf(count + 2) : first ? "0" : "13", host.getTextContent());
+                            equal(retriesInvalidation ? String.valueOf(count + 2) : first ? "0" : "13", host.getTextContent());
                             Objects.requireNonNull(reveal[0]).run();
                             return Browser.callback(RuntimeParityBrowserTest::nextBrowserTask);
                         })
                         .then(ignored -> {
                             final var expectedRenders =
-                                    gateRendersPerRetry * (1 + (retriesForce ? 1 : 0) + (retriesState ? 1 : 0));
+                                    gateRendersPerRetry * (1 + (retriesForce ? 1 : 0) + (retriesInvalidation ? 1 : 0));
                             check(
                                     expectedRenders == gateRenders[0],
                                     "Expected " + expectedRenders + " gate renders, got " + gateRenders[0]
@@ -2810,6 +2737,13 @@ public final class RuntimeParityBrowserTest {
                     OnComponentDidUpdate,
                     OnComponentWillUnmount,
                     OnShouldComponentUpdate {
+        private int _count;
+
+        private void setCount(int count) {
+            _count = count;
+            invalidate();
+        }
+
         @JsConstructor
         Counter(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -2825,8 +2759,7 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            final var state = state();
-            final var value = requireInputs().get("label") + (null == state ? "0" : String.valueOf(state.get("count")));
+            final var value = String.valueOf(requireInputs().get("label")) + _count;
             trace().append("render:").append(value).append(',');
             return ReactElement.createHostElement(
                     "span",
@@ -2837,9 +2770,6 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public boolean shouldComponentUpdate(JsPropertyMap<@Nullable Object> nextInputs) {
-            if (nextInputs.get("getterOrder") instanceof StringBuilder order) {
-                order.append(null == state() ? "predicate:previous," : "predicate:updated,");
-            }
             return true;
         }
 
@@ -2848,13 +2778,12 @@ public final class RuntimeParityBrowserTest {
             trace().append("mount:").append(text()).append(',');
             final var count = requireInputs().get("countOnMount");
             if (null != count) {
-                setState(JsPropertyMap.of("count", count));
+                setCount(Js.asInt(count));
             }
         }
 
         @Override
-        public @Nullable Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> previousInputs, JsPropertyMap<@Nullable Object> previousState) {
+        public @Nullable Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> previousInputs) {
             trace().append("snapshot:")
                     .append(previousInputs.get("label"))
                     .append(':')
@@ -2879,6 +2808,8 @@ public final class RuntimeParityBrowserTest {
     }
 
     private static final class Boundary extends NativeView implements OnComponentDidCatch {
+        private boolean _caught;
+
         @JsConstructor
         Boundary(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -2886,15 +2817,14 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            final var state = state();
             final Supplier<ReactNode> child = Js.uncheckedCast(requireInputs().get("child"));
-            return null != state && state.has("caught") ? ReactNode.of("fallback") : child.get();
+            return _caught ? ReactNode.of("fallback") : child.get();
         }
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             equal((String) Objects.requireNonNull(requireInputs().get("stack")), info.componentStack);
-            setState(JsPropertyMap.of("caught", true));
+            _caught = true;
             forceUpdate();
         }
     }
@@ -2912,6 +2842,8 @@ public final class RuntimeParityBrowserTest {
     }
 
     private static final class CommitBoundary extends NativeView implements OnComponentDidCatch {
+        private boolean _caught;
+
         @JsConstructor
         CommitBoundary(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -2919,7 +2851,7 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            return null == state()
+            return !_caught
                     ? (ReactNode) Objects.requireNonNull(requireInputs().get("child"))
                     : ReactNode.of(
                             (String) Objects.requireNonNull(requireInputs().get("name")));
@@ -2933,11 +2865,14 @@ public final class RuntimeParityBrowserTest {
             if (Boolean.TRUE.equals(requireInputs().get("failCatch"))) {
                 throw new IllegalStateException("Boundary parity failure");
             }
-            setState(JsPropertyMap.of("caught", true));
+            _caught = true;
+            forceUpdate();
         }
     }
 
     private static final class ObservedBoundary extends NativeView implements OnComponentDidCatch {
+        private boolean _caught;
+
         @JsConstructor
         ObservedBoundary(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -2945,7 +2880,7 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            return (ReactNode) Objects.requireNonNull(requireInputs().get(null == state() ? "child" : "fallback"));
+            return (ReactNode) Objects.requireNonNull(requireInputs().get(_caught ? "fallback" : "child"));
         }
 
         @Override
@@ -2953,7 +2888,8 @@ public final class RuntimeParityBrowserTest {
             final var report = Js.<Consumer<JsError>>uncheckedCast(
                     Objects.requireNonNull(requireInputs().get("onError")));
             report.accept(error);
-            setState(JsPropertyMap.of("caught", true));
+            _caught = true;
+            forceUpdate();
         }
     }
 
@@ -2981,33 +2917,33 @@ public final class RuntimeParityBrowserTest {
         }
     }
 
-    private static final class FailedStateProbe extends NativeView
+    private static final class FailedRenderProbe extends NativeView
             implements OnComponentDidMount, OnComponentWillUnmount {
+        private boolean _failed;
+
         @JsConstructor
-        FailedStateProbe(@Nullable JsPropertyMap<@Nullable Object> inputs) {
+        FailedRenderProbe(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
         }
 
         @Override
         public ReactNode render() {
-            if (null != state()) {
+            if (_failed) {
                 trace().append("attempted,");
-                throw new IllegalStateException("Failed state teardown parity failure");
+                throw new IllegalStateException("Failed render teardown parity failure");
             }
             return ReactNode.of("initial");
         }
 
         @Override
         public void componentDidMount() {
-            setState(JsPropertyMap.of("step", 1));
+            _failed = true;
+            forceUpdate();
         }
 
         @Override
         public void componentWillUnmount() {
-            final var state = state();
-            trace().append("unmount:")
-                    .append(null == state ? "0" : String.valueOf(state.get("step")))
-                    .append(',');
+            trace().append("unmount,");
         }
 
         private StringBuilder trace() {
@@ -3016,6 +2952,13 @@ public final class RuntimeParityBrowserTest {
     }
 
     private static final class PriorityParent extends NativeView {
+        private @Nullable ReactNode _failure;
+
+        private void fail(ReactNode failure) {
+            _failure = failure;
+            forceUpdate();
+        }
+
         @JsConstructor
         PriorityParent(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -3023,9 +2966,11 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            return null != state()
+            return Boolean.TRUE.equals(requireInputs().get("hidden"))
                     ? ReactNode.of("hidden")
-                    : (ReactNode) Objects.requireNonNull(requireInputs().get("child"));
+                    : null != _failure
+                            ? _failure
+                            : (ReactNode) Objects.requireNonNull(requireInputs().get("child"));
         }
     }
 
@@ -3047,8 +2992,7 @@ public final class RuntimeParityBrowserTest {
         }
 
         @Override
-        public @Nullable Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> previousInputs, JsPropertyMap<@Nullable Object> previousState) {
+        public @Nullable Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> previousInputs) {
             mark("snapshot:", "failSnapshot");
             return null;
         }
@@ -3075,6 +3019,13 @@ public final class RuntimeParityBrowserTest {
 
     private static final class SuspenseCounter extends NativeView
             implements OnComponentDidMount, OnComponentDidUpdate, OnComponentWillUnmount {
+        private int _count;
+
+        private void setCount(int count) {
+            _count = count;
+            invalidate();
+        }
+
         @JsConstructor
         SuspenseCounter(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -3082,13 +3033,11 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            final var state = state();
             return ReactElement.createHostElement(
                     (String) Objects.requireNonNull(requireInputs().get("tag")),
                     null,
                     null,
-                    JsPropertyMap.of(
-                            "children", ReactNode.of(null == state ? "0" : String.valueOf(state.get("count")))));
+                    JsPropertyMap.of("children", ReactNode.of(String.valueOf(_count))));
         }
 
         @Override
@@ -3112,6 +3061,13 @@ public final class RuntimeParityBrowserTest {
     }
 
     private static final class OutputProbe extends NativeView {
+        private int _step = 1;
+
+        private void setStep(int step) {
+            _step = step;
+            forceUpdate();
+        }
+
         @JsConstructor
         OutputProbe(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -3126,6 +3082,8 @@ public final class RuntimeParityBrowserTest {
     }
 
     private static final class NestedUpdateProbe extends NativeView implements OnComponentDidUpdate {
+        private int _count;
+
         @JsConstructor
         NestedUpdateProbe(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -3133,20 +3091,27 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            final var state = state();
-            return ReactNode.of(null == state ? "initial" : String.valueOf(state.get("count")));
+            return ReactNode.of(0 == _count ? "initial" : String.valueOf(_count));
         }
 
         @Override
         public void componentDidUpdate(JsPropertyMap<@Nullable Object> previousInputs) {
             final var visits = (int[]) Objects.requireNonNull(requireInputs().get("visits"));
             if (60 > ++visits[0]) {
-                setState(JsPropertyMap.of("count", visits[0]));
+                _count = visits[0];
+                forceUpdate();
             }
         }
     }
 
     private static final class PredicateProbe extends NativeView implements OnShouldComponentUpdate {
+        private int _count;
+
+        private void setCount(int count) {
+            _count = count;
+            invalidate();
+        }
+
         @JsConstructor
         PredicateProbe(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -3155,8 +3120,7 @@ public final class RuntimeParityBrowserTest {
         @Override
         public ReactNode render() {
             trace().append("render,");
-            final var state = state();
-            final var count = null == state ? "0" : String.valueOf(state.get("count"));
+            final var count = _count;
             return ReactNode.of(requireInputs().get("text") + ":" + count);
         }
 

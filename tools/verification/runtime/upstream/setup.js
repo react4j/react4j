@@ -210,7 +210,6 @@ function createRenderer(moduleFor, sourceReact) {
   function Component(props, context) {
     const view = Object.assign(this, new View(props));
     view.context = context;
-    view.state = undefined;
     return view;
   }
   Object.setPrototypeOf(Component.prototype, View.prototype);
@@ -227,35 +226,27 @@ function createRenderer(moduleFor, sourceReact) {
     }
     return () => callback.call(component);
   }
-  const warnedConstructorState = new WeakSet();
   const warnedConstructorForce = new WeakSet();
   let constructingFixture = false;
   function warnConstructorUpdate(instance, method, warned) {
     if (process.env.NODE_ENV !== 'production' && constructingFixture && !warned.has(instance.constructor)) {
       warned.add(instance.constructor);
-      const name = instance.constructor.displayName || instance.constructor.name || 'Component';
       console.error("Warning: Can't call " + method + " on a component that is not yet mounted. " +
-        'This is a no-op, but it might indicate a bug in your application. ' +
-        'Instead, assign to `this.state` directly or define a `state = {};` ' +
-        'class property with the desired state in the ' + name + ' component.');
+        'This is a no-op, but it might indicate a bug in your application.');
     }
   }
-  Component.prototype.setState = function(patch, callback) {
-    warnConstructorUpdate(this, 'setState', warnedConstructorState);
-    const done = updateCallback(this, callback);
-    const update = typeof patch === 'function' ? (state, props) => patch.call(this, state, props) : patch;
-    View.prototype.setStateWithCallback.call(this, update, done);
-  };
+  function unsupportedClassState() {
+    adaptations.add('unsupported React class state');
+    unsupported('React class state');
+  }
+  Component.prototype.setState = unsupportedClassState;
   Component.prototype.forceUpdate = function(callback) {
     warnConstructorUpdate(this, 'forceUpdate', warnedConstructorForce);
     View.prototype.forceUpdateWithCallback.call(this, updateCallback(this, callback));
   };
   Component.prototype.updater = {
     isMounted: component => isMounted(component),
-    enqueueReplaceState(instance, patch, callback) {
-      const update = typeof patch === 'function' ? (state, props) => patch.call(instance, state, props) : patch;
-      View.prototype.replaceStateWithCallback.call(instance, update, updateCallback(instance, callback));
-    },
+    enqueueReplaceState: unsupportedClassState,
   };
 
   const constructors = new WeakMap();
@@ -370,6 +361,10 @@ function createRenderer(moduleFor, sourceReact) {
       Object.setPrototypeOf(base, Component.prototype);
     }
     function create(inputs, context) {
+      if (typeof type.getDerivedStateFromProps === 'function' ||
+          typeof type.getDerivedStateFromError === 'function') {
+        unsupportedClassState();
+      }
       if (type.prototype?.isReactComponent) {
         let instance = renderFixture(undefined, () => {
           if (!legacyClass) return new type(inputs, context);
@@ -411,6 +406,10 @@ function createRenderer(moduleFor, sourceReact) {
         }
         const result = renderFixture(undefined, type, [this.props, this.context]);
         if (result && typeof result.render === 'function') {
+          if (typeof result.getDerivedStateFromProps === 'function' ||
+              typeof result.getDerivedStateFromError === 'function') {
+            unsupportedClassState();
+          }
           Object.assign(this, result);
           installLifecycleHooks(this);
           constructedClasses.add(this);

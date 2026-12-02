@@ -146,7 +146,9 @@ public final class IsolatedWrappedViewsTest {
                 scenario.harness.flush();
                 scenario.yields("Lazy", "Sibling", "A");
                 rootShape(scenario.root, "text(Sibling),text(A)");
-                Js.<NativeView>uncheckedCast(ref.get("current")).setState(FixtureValues.of("text", "B"));
+                final var instance = Js.<UpdatingText>uncheckedCast(ref.get("current"));
+                instance.text = "B";
+                instance.invalidate();
                 scenario.harness.flush();
                 scenario.yields("B");
                 rootShape(scenario.root, "text(Sibling),text(B)");
@@ -240,7 +242,9 @@ public final class IsolatedWrappedViewsTest {
         rootShape(scenario.root, "span[" + RuntimeValues.text(initialValue) + "]()");
 
         if (1 == number) {
-            Objects.requireNonNull(parent[0]).setState(FixtureValues.of("count", 1));
+            final var view = Objects.requireNonNull(parent[0]);
+            view.count = 1;
+            view.invalidate();
             scenario.harness.flush();
         } else {
             scenario.render(suspense(null, element(lazy).input("count", 1)));
@@ -449,21 +453,22 @@ public final class IsolatedWrappedViewsTest {
     }
 
     private static final class UpdatingText extends NativeView {
+        private String text = "A";
+
         @JsConstructor
         UpdatingText(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("text", "A"));
         }
 
         @Override
         public ReactNode render() {
-            final var value = Objects.requireNonNull(state()).get("text");
-            Js.<List<@Nullable Object>>uncheckedCast(requireInputs().get("log")).add(value);
-            return RuntimeValues.node(value);
+            Js.<List<@Nullable Object>>uncheckedCast(requireInputs().get("log")).add(text);
+            return ReactNode.of(text);
         }
     }
 
     private static final class Count extends NativeView {
+        private int count;
         private @Nullable Context<Integer> _context;
         private @Nullable Object _lazy;
         private @Nullable Scenario _scenario;
@@ -471,7 +476,6 @@ public final class IsolatedWrappedViewsTest {
         @JsConstructor
         Count(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("count", 0));
         }
 
         Count provider(Context<Integer> context, Object lazy, Scenario scenario) {
@@ -485,8 +489,6 @@ public final class IsolatedWrappedViewsTest {
         public ReactNode render() {
             final var context = Objects.requireNonNull(_context);
             final var lazy = Objects.requireNonNull(_lazy);
-            final var count =
-                    RuntimeValues.coerceToInt(Objects.requireNonNull(state()).get("count"));
             return Objects.requireNonNull(_scenario)
                     .suspense(context.provide(count, element(lazy).input("label", "Count")));
         }

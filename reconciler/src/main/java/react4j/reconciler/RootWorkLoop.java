@@ -129,8 +129,8 @@ final class RootWorkLoop {
         if (DEVELOPMENT && _renderPhase && !_warnedNestedRender && null != currentFiber()) {
             final var owner = Objects.requireNonNull(currentFiber());
             _warnedNestedRender = true;
-            consoleError("Warning: Render methods should be a pure function of props and state; triggering"
-                    + " nested component updates from render is not allowed. If necessary, trigger nested updates"
+            consoleError("Warning: Render methods should be pure. Triggering nested component updates from render is"
+                    + " not allowed. If necessary, trigger nested updates"
                     + " in componentDidUpdate.\n\nCheck the render method of "
                     + Objects.requireNonNullElse(RenderFailure.frameName(owner.type), "Unknown") + ".");
         }

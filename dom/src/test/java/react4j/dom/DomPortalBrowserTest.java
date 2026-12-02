@@ -87,7 +87,8 @@ public final class DomPortalBrowserTest {
         final var mounted = (Provider) Objects.requireNonNull(ReactDOM.render(provider, root));
         equal("<div>initial-initial</div>", markup(target));
         equal("", markup(root));
-        mounted.setState(JsPropertyMap.of("value", "changed"));
+        mounted._value = "changed";
+        mounted.forceUpdate();
         equal("<div>changed-changed</div>", markup(target));
         equal("", markup(root));
         ReactDOM.unmountComponentAtNode(root);
@@ -160,11 +161,12 @@ public final class DomPortalBrowserTest {
         node.click();
         check(trace.equals(List.of("A")), trace.toString());
         trace.clear();
-        mounted.setState(JsPropertyMap.of("flip", true, "count", 1));
+        mounted._flip = true;
+        mounted.forceUpdate();
         node.click();
         check(trace.equals(List.of("B")), trace.toString());
         trace.clear();
-        mounted.setState(JsPropertyMap.of("count", 2));
+        mounted.forceUpdate();
         node.click();
         check(trace.equals(List.of("B")), trace.toString());
         trace.clear();
@@ -246,6 +248,8 @@ public final class DomPortalBrowserTest {
     }
 
     private static final class Provider extends NativeView {
+        private @Nullable String _value;
+
         @JsConstructor
         private Provider(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -254,15 +258,15 @@ public final class DomPortalBrowserTest {
         @Override
         public ReactNode render() {
             final var props = requireInputs();
-            final var value = null == state()
-                    ? props.get("value")
-                    : Objects.requireNonNull(state()).get("value");
+            final var value = null == _value ? props.get("value") : _value;
             return Js.<Context<String>>uncheckedCast(props.get("context"))
                     .provide(null == value ? "initial" : (String) value, Js.uncheckedCast(props.get("portal")));
         }
     }
 
     private static final class ClickTarget extends NativeView {
+        private boolean _flip;
+
         @JsConstructor
         private ClickTarget(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -270,8 +274,7 @@ public final class DomPortalBrowserTest {
 
         @Override
         public ReactNode render() {
-            final var pending = state();
-            final boolean flip = null != pending && Js.isTruthy(pending.get("flip"));
+            final boolean flip = _flip;
             final var props = requireInputs();
             return host("div").input("onClick", props.get(!Js.isTruthy(props.get("forceA")) && flip ? "b" : "a"));
         }
@@ -291,7 +294,7 @@ public final class DomPortalBrowserTest {
     }
 
     private static final class CaptureUpdate extends NativeView implements OnComponentDidMount, OnComponentWillUnmount {
-        private final BrowserPromise.Action _update = () -> setState(JsPropertyMap.of());
+        private final BrowserPromise.Action _update = this::forceUpdate;
 
         @JsConstructor
         private CaptureUpdate(JsPropertyMap<@Nullable Object> inputs) {

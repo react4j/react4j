@@ -51,7 +51,6 @@ public final class IsolatedLegacyContextTest {
             case 37, 38 -> stateProvider(f, 38 == number);
             case 39 -> providerBailout(f);
             case 40 -> unwind(f);
-            case 41 -> stableMask(f);
             case 43, 44, 45, 46 -> descendants(f, number);
             default -> throw new AssertionError(number);
         }
@@ -191,16 +190,13 @@ public final class IsolatedLegacyContextTest {
                 null,
                 null,
                 false,
-                view -> above
-                        ? child(intl, view.children())
-                                .input("locale", view.getState().get("locale"))
-                        : view.children(),
+                view -> above ? child(intl, view.children()).input("locale", view.locale) : view.children(),
                 null);
         final var leaves = array(child(localeClass, null), child(localeFunction, null));
         final var inner = above ? leaves : f.attach(child(stateful, leaves), f.first);
         final var indirect = child(indirectFunction, child(indirectClass, inner));
         final var tree = above
-                ? f.attach(child(stateful, indirect).input("initial", FixtureValues.of("locale", "fr")), f.first)
+                ? f.attach(child(stateful, indirect).input("locale", "fr"), f.first)
                 : child(intl, indirect).input("locale", "fr");
         f.initial(tree, "Intl", "ShowLocaleClass", "ShowLocaleFn");
         f.trace(
@@ -210,7 +206,9 @@ public final class IsolatedLegacyContextTest {
                 "IndirectionClass",
                 "ShowLocaleClass:read locale=fr",
                 "ShowLocaleFn:read locale=fr");
-        f.instance(f.first).setState(above ? FixtureValues.of("locale", "gr") : FixtureValues.of("x", 1));
+        final var instance = f.instance(f.first);
+        instance.locale = "gr";
+        instance.invalidate();
         f.harness.flush();
         if (above) {
             f.trace(
@@ -243,7 +241,7 @@ public final class IsolatedLegacyContextTest {
                                         .input("predicate", (Predicate<LegacyView>) view -> false),
                                 f.first)),
                 "Child");
-        f.instance(f.first).setState(FixtureValues.of());
+        f.instance(f.first).invalidate();
         f.harness.flush();
         rootShape(f.root, "div()");
     }
@@ -256,7 +254,7 @@ public final class IsolatedLegacyContextTest {
                 new String[0],
                 false,
                 view -> {
-                    if (Boolean.TRUE.equals(view.getState().get("throwError"))) {
+                    if (view.throwError) {
                         throw new IllegalStateException("intentional provider failure");
                     }
                     final int depth =
@@ -271,62 +269,11 @@ public final class IsolatedLegacyContextTest {
                         .input("trace", f.trace),
                 "ContextProvider");
         rootShape(f.root, "div()");
-        f.instance(f.first).setState(FixtureValues.of("throwError", true));
-        final var log = captureWarnings(f.harness::flush);
-        if (f.development) {
-            check(
-                    log.contains("Error boundaries should implement getDerivedStateFromError"),
-                    "Missing boundary warning");
-        }
+        final var instance = f.instance(f.first);
+        instance.throwError = true;
+        instance.invalidate();
+        captureWarnings(f.harness::flush);
         f.trace("caught");
-    }
-
-    private static void stableMask(Fixture f) {
-        final var type = f.type(
-                "MyComponent",
-                new String[0],
-                null,
-                false,
-                v -> {
-                    f.trace.add("render");
-                    return null;
-                },
-                null);
-        final var element = child(type, null)
-                .input("mount", (Consumer<LegacyView>) view -> {
-                    f.trace.add("componentDidMount");
-                    view.setState(FixtureValues.of("setStateInCDU", true));
-                })
-                .input("update", (Consumer<LegacyView>) view -> {
-                    f.trace.add("componentDidUpdate");
-                    if (Boolean.TRUE.equals(view.getState().get("setStateInCDU"))) {
-                        view.setState(FixtureValues.of("setStateInCDU", false));
-                    }
-                })
-                .input("receive", (Consumer<LegacyView>) view -> {
-                    f.trace.add("componentWillReceiveProps");
-                    view.setState(FixtureValues.of("setStateInCDU", true));
-                })
-                .input("predicate", (Predicate<LegacyView>) view -> {
-                    f.trace.add("shouldComponentUpdate");
-                    return f.trace.size() < 16;
-                });
-        final var logs = captureWarnings(() -> f.render(element));
-        f.warnings(logs, "MyComponent");
-        if (f.development) {
-            check(
-                    logs.contains("componentWillReceiveProps") && logs.contains("instead: MyComponent"),
-                    "Expected deprecated receive hook warning");
-        }
-        f.trace(
-                "render",
-                "componentDidMount",
-                "shouldComponentUpdate",
-                "render",
-                "componentDidUpdate",
-                "shouldComponentUpdate",
-                "render",
-                "componentDidUpdate");
     }
 
     private static void descendants(Fixture f, int number) {
@@ -336,8 +283,7 @@ public final class IsolatedLegacyContextTest {
                 new String[] {"count"},
                 false,
                 LegacyView::children,
-                view -> FixtureValues.<@Nullable Object>of(
-                        "count", view.getState().get("count")));
+                view -> FixtureValues.<@Nullable Object>of("count", view.count));
         final var hasName = 46 == number;
         final var child = f.type(
                 "Child",
@@ -355,18 +301,15 @@ public final class IsolatedLegacyContextTest {
                 new String[] {"name"},
                 false,
                 LegacyView::children,
-                view -> FixtureValues.<@Nullable Object>of(
-                        "name", view.getState().get("name")));
+                view -> FixtureValues.<@Nullable Object>of("name", view.name));
         final var plain = f.type("MiddleScu", null, null, false, LegacyView::children, null);
         final var topChild = 43 == number
                 ? child(plain, child(child, null))
-                : f.attach(
-                        child(middle, child(child, null)).input("initial", FixtureValues.of("name", "brian")),
-                        f.second);
+                : f.attach(child(middle, child(child, null)).input("name", "brian"), f.second);
         final var middleChild = 45 <= number
                 ? child(plain, topChild).input("predicate", (Predicate<LegacyView>) view -> false)
                 : topChild;
-        final var element = f.attach(child(top, middleChild).input("initial", FixtureValues.of("count", 0)), f.first);
+        final var element = f.attach(child(top, middleChild), f.first);
         if (43 == number) {
             f.initial(element, "Child", "TopContextProvider");
         } else {
@@ -374,7 +317,9 @@ public final class IsolatedLegacyContextTest {
         }
         final var before = hasName ? "Child count=0 name=brian" : "Child count=0";
         equal(List.of(before), f.trace);
-        f.instance(f.first).setState(FixtureValues.of("count", 1));
+        final var provider = f.instance(f.first);
+        provider.count = 1;
+        provider.invalidate();
         f.harness.flush();
         if (45 <= number) {
             equal(List.of(before), f.trace);
@@ -382,7 +327,9 @@ public final class IsolatedLegacyContextTest {
             f.trace(before, "Child count=1");
         }
         if (hasName) {
-            f.instance(f.second).setState(FixtureValues.of("name", "not brian"));
+            final var inner = f.instance(f.second);
+            inner.name = "not brian";
+            inner.invalidate();
             f.harness.flush();
             f.trace(before, "Child count=1 name=not brian");
         }
@@ -550,6 +497,10 @@ public final class IsolatedLegacyContextTest {
     }
 
     private static final class LegacyView extends NativeView implements OnComponentDidMount, OnComponentDidUpdate {
+        private @Nullable Object locale;
+        private @Nullable Object name;
+        private int count;
+        private boolean throwError;
         final Render output;
         final @Nullable Object constructorContext;
         final boolean useConstructorContext;
@@ -565,8 +516,8 @@ public final class IsolatedLegacyContextTest {
             this.output = output;
             constructorContext = context;
             useConstructorContext = function && null != provide;
-            final var initial = inputs.get("initial");
-            applyState(null == initial ? FixtureValues.of() : Js.uncheckedCast(initial));
+            locale = inputs.get("locale");
+            name = inputs.get("name");
             if (null != provide) {
                 props(this).set("getChildContext", (LegacyProvide) () -> provide.apply(this));
             }
@@ -591,10 +542,6 @@ public final class IsolatedLegacyContextTest {
         JsPropertyMap<@Nullable Object> context() {
             return Js.uncheckedCast(Objects.requireNonNull(
                     useConstructorContext ? constructorContext : props(this).get("context")));
-        }
-
-        JsPropertyMap<@Nullable Object> getState() {
-            return Objects.requireNonNull(state());
         }
 
         @Override

@@ -303,7 +303,7 @@ final class WorkScheduler {
             _flushing = false;
             _lastCommittedRoot = null;
             _nestedUpdateCount = 0;
-            Reconciler.FAILED_LEGACY_BOUNDARIES.clear();
+            Reconciler.FAILED_ERROR_BOUNDARIES.clear();
         }
     }
 

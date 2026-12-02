@@ -116,7 +116,8 @@ public final class DomRefsBrowserTest {
                 check(hosts[index] == refs.get(name), "The " + name + " points to host at index " + index);
             }
             if (hop < 3) {
-                view.setState(JsPropertyMap.of("hop", hop + 1));
+                view._hop++;
+                view.forceUpdate();
             }
         }
         ReactDOM.unmountComponentAtNode(root);
@@ -276,11 +277,6 @@ public final class DomRefsBrowserTest {
         return host(tag, null, null).input("children", ReactNode.of(children));
     }
 
-    private static int integer(@Nullable JsPropertyMap<@Nullable Object> values, String key, int defaultValue) {
-        final var value = null == values ? null : values.get(key);
-        return null == value ? defaultValue : Js.asInt(value);
-    }
-
     @JsFunction
     private interface Ref {
         void accept(@Nullable Object value);
@@ -293,6 +289,8 @@ public final class DomRefsBrowserTest {
     private static native boolean isFrozen(Object value);
 
     private static final class RefHop extends NativeView {
+        private int _hop;
+
         @JsConstructor
         private RefHop(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -300,7 +298,7 @@ public final class DomRefsBrowserTest {
 
         @Override
         public ReactNode render() {
-            final int hop = integer(state(), "hop", 0) % 3;
+            final int hop = _hop % 3;
             final var children = new ReactElement[3];
             final String[] names = {"divOneRef", "divTwoRef", "divThreeRef"};
             for (int i = 0; i < children.length; i++) {
@@ -333,7 +331,12 @@ public final class DomRefsBrowserTest {
     }
 
     private static final class Counter extends NativeView {
-        private final ReactEventHandler _increment = event -> setState(JsPropertyMap.of("count", count() + 1));
+        private int _count = 1;
+
+        private final ReactEventHandler _increment = event -> {
+            _count++;
+            forceUpdate();
+        };
 
         @JsConstructor
         private Counter(JsPropertyMap<@Nullable Object> inputs) {
@@ -341,11 +344,12 @@ public final class DomRefsBrowserTest {
         }
 
         void reset() {
-            setState(JsPropertyMap.of("count", 1));
+            _count = 1;
+            forceUpdate();
         }
 
         private int count() {
-            return integer(state(), "count", 1);
+            return _count;
         }
 
         @Override
@@ -386,7 +390,7 @@ public final class DomRefsBrowserTest {
 
         @Override
         public void componentDidMount() {
-            setState(JsPropertyMap.of());
+            forceUpdate();
         }
 
         @Override

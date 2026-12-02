@@ -789,14 +789,11 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         }
     }
 
-    private boolean shouldUpdateClass(
-            NativeView component,
-            Object method,
-            JsPropertyMap<@Nullable Object> inputs,
-            @Nullable JsPropertyMap<@Nullable Object> state) {
+    private boolean shouldUpdateClass(NativeView component, Object method, JsPropertyMap<@Nullable Object> inputs) {
         final var phase = startPhase("shouldComponentUpdate");
         try {
-            final var result = ClassComponent.apply(method, component, new Object[] {inputs, state, _maskedContext});
+            // Raw JavaScript lifecycle hooks keep context and snapshots in their existing argument slots.
+            final var result = ClassComponent.apply(method, component, new Object[] {inputs, null, _maskedContext});
             if (DEVELOPMENT && "undefined".equals(RuntimeValues.typeof(result))) {
                 consoleError("Warning: " + ClassComponent.name(Objects.requireNonNull(_classType))
                         + ".shouldComponentUpdate(): Returned undefined instead of a boolean value."
@@ -1097,11 +1094,9 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             _viewPredicate = component instanceof OnShouldComponentUpdate shouldUpdate ? shouldUpdate : null;
             attachUpdater(component);
         }
-        final var derive = null == classType ? null : ClassComponent.method(classType, "getDerivedStateFromProps");
-        final boolean oldHooks =
-                null != classType && null == derive && !(component instanceof OnGetSnapshotBeforeUpdate);
+        final boolean oldHooks = null != classType && !(component instanceof OnGetSnapshotBeforeUpdate);
         if (DEVELOPMENT && null != classType && null == existing) {
-            ClassComponent.warnMount(classType, type, component, inputs, null != derive);
+            ClassComponent.warnMount(classType, component, inputs);
             ClassComponent.warnContextType(
                     classType,
                     contextType,
@@ -1131,9 +1126,9 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             _preparingClass = true;
             try {
                 if (null == existing) {
-                    ClassComponent.beforeState(this, classType, component, true);
+                    ClassComponent.before(this, component, "componentWillMount");
                 } else {
-                    ClassComponent.beforeState(this, classType, component, false, inputs, _maskedContext);
+                    ClassComponent.before(this, component, "componentWillReceiveProps", inputs, _maskedContext);
                 }
             } finally {
                 _preparingClass = false;
@@ -1141,69 +1136,43 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         }
         final var readQueue = dirty || oldHooks && (null == existing || receive);
         final var prepared = readQueue && concurrentUpdates && asynchronousRender()
-                ? component.prepareConcurrentState(inputs, root._activeExpiration, replayClass)
+                ? component.prepareConcurrentUpdate(root._activeExpiration)
                 : null;
-        final boolean force =
-                contextChanged || (null != prepared ? prepared.force() : dirty && component.consumeForceUpdate());
-        final boolean retry = _retrySuspendedView;
-        _retrySuspendedView = false;
-        final var callbacks = null != prepared ? prepared.callbacks() : readQueue ? component.takeCallbacks() : null;
-        final var legacyState =
-                null == prepared && readQueue ? component.preparePendingState(inputs, replayClass) : null;
-        var pendingState = null != prepared ? prepared.state() : null == legacyState ? null : legacyState.state();
-        final boolean stateChanged = null != prepared ? prepared.changed() : null != legacyState;
+        final var update = null != prepared ? prepared.update() : readQueue ? component.takeLegacyUpdate() : null;
         if (null != prepared) {
             root.effects.mutations.add(new Effect(this, prepared.commit()::run));
         }
+        final boolean invalidated = null != update && update.invalidated();
+        final boolean force = contextChanged || null != update && update.force();
+        final boolean retry = _retrySuspendedView;
+        _retrySuspendedView = false;
+        final var callbacks = null == update ? null : update.callbacks();
         final boolean changed =
-                null == existing || oldNode != element || stateChanged || force || retry || legacyChanged;
-        final var previousState = component.state();
-        if (!stateChanged) {
-            pendingState = previousState;
-        }
-        if (changed
-                && null != derive
-                && null != classType
-                && (!function || null != existing && !isFunctionComponent(component))) {
-            pendingState = ClassComponent.derive(derive, classType, inputs, pendingState, false, replayClass);
-        }
+                null == existing || oldNode != element || invalidated || force || retry || legacyChanged;
         final var commitErrors = _commitErrors;
-        final var deriveError = null == commitErrors ? null : errorHandler();
-        final var legacyCapture = null != commitErrors && null == deriveError;
-        if (null != commitErrors) {
-            _commitErrors = null;
-            if (null != deriveError) {
-                for (final var error : commitErrors) {
-                    pendingState = deriveErrorState(deriveError, pendingState, error);
-                }
-            }
-        }
+        _commitErrors = null;
         if (changed) {
             startViewTiming(mounting);
         }
         final var shouldUpdate = null == classType ? null : ClassComponent.method(component, "shouldComponentUpdate");
         final boolean render = changed
-                && (!legacyCapture || stateChanged || oldNode != element || contextChanged)
+                && (null == commitErrors || invalidated || oldNode != element || contextChanged)
                 && (null == existing
                         || force
                         || retry
                         || (null != shouldUpdate
-                                ? shouldUpdateClass(component, shouldUpdate, inputs, pendingState)
+                                ? shouldUpdateClass(component, shouldUpdate, inputs)
                                 : null != classType && ClassComponent.isPure(classType)
-                                        ? !shallowEqual(previousInputs, inputs)
-                                                || !shallowEqual(previousState, pendingState)
+                                        ? invalidated || !shallowEqual(previousInputs, inputs)
                                         : clean || null == predicate || shouldUpdate(predicate, inputs)));
         if (render && oldHooks && null != existing) {
-            ClassComponent.before(this, component, "componentWillUpdate", inputs, pendingState, _maskedContext);
+            ClassComponent.before(this, component, "componentWillUpdate", inputs, null, _maskedContext);
         }
         component.updateInputs(inputs);
         if (null != classType) {
             ClassComponent.properties(component).set("context", _maskedContext);
         }
-        if (pendingState != previousState) {
-            component.applyState(pendingState);
-        }
-        if (legacyCapture) {
+        if (null != commitErrors) {
             queueDeletions(children);
             children = NO_CHILDREN;
             output = null;
@@ -1211,10 +1180,6 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             final var replay = DEVELOPMENT && root.host.replayFailedRender() ? component.checkpoint() : null;
             try {
                 renderView(component, classContext);
-                if (null != commitErrors) {
-                    queueDeletions(children);
-                    children = NO_CHILDREN;
-                }
             } catch (Throwable error) {
                 final var failure = new RenderFailure(this, error);
                 updateDurations(elapsedTime());
@@ -1225,13 +1190,12 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                 if (null != existing
                         && (!(root._concurrentSuspense || null != root._legacySuspense) || !failure.isSuspension())) {
                     component.updateInputs(Objects.requireNonNull(previousInputs));
-                    component.applyState(previousState);
                 }
                 finishUpdate(failure, scope, complete);
                 return;
             }
         } else if (_captured || !refreshChildren || legacyChanged && !dirty && !contextChanged) {
-            queueStateCallbacks(callbacks);
+            queueUpdateCallbacks(callbacks);
             finishSkippedView(element, component, complete);
             return;
         }
@@ -1282,9 +1246,8 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                 component,
                 null == existing,
                 render,
-                walkChildren && !changed && !legacyCapture,
+                walkChildren && !changed && null == commitErrors,
                 previousInputs,
-                previousState,
                 null != _legacyChildren ? _legacyChildren : scope,
                 mounting,
                 callbacks,
@@ -1292,9 +1255,9 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                 complete);
     }
 
-    private void queueStateCallbacks(@Nullable List<NativeView.StateCallback> callbacks) {
+    private void queueUpdateCallbacks(@Nullable List<NativeView.UpdateCallback> callbacks) {
         if (null != callbacks) {
-            root.effects.layout.add(new Effect(this, () -> callbacks.forEach(NativeView.StateCallback::run)));
+            root.effects.layout.add(new Effect(this, () -> callbacks.forEach(NativeView.UpdateCallback::run)));
         }
     }
 
@@ -1306,34 +1269,15 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
 
     void initializeModuleComponent(NativeView component) {
         ClassComponent.properties(component).set("moduleComponent", true);
-        final var classType = Objects.requireNonNull(_classType);
-        final var previousPhase = swapRenderPhase(false);
-        try {
-            final var derive = ClassComponent.method(classType, "getDerivedStateFromProps");
-            if (null != derive) {
-                final var inputs = component.requireInputs();
-                // React 16.6 derives state when adopting the returned module instance and again when mounting it.
-                final var replay = replayRenderPhase();
-                final var initial = ClassComponent.derive(derive, classType, inputs, component.state(), false, replay);
-                component.applyState(ClassComponent.derive(derive, classType, inputs, initial, false, replay));
-            } else if (!(component instanceof OnGetSnapshotBeforeUpdate)) {
-                runMountLifecycle(component);
+        if (!(component instanceof OnGetSnapshotBeforeUpdate)) {
+            final var previousPhase = swapRenderPhase(false);
+            _preparingClass = true;
+            try {
+                ClassComponent.before(this, component, "componentWillMount");
+            } finally {
+                _preparingClass = false;
+                swapRenderPhase(previousPhase);
             }
-        } finally {
-            swapRenderPhase(previousPhase);
-        }
-    }
-
-    private void runMountLifecycle(NativeView component) {
-        _preparingClass = true;
-        try {
-            ClassComponent.beforeState(this, Objects.requireNonNull(_classType), component, true);
-            final var state = component.preparePendingState(component.requireInputs(), replayRenderPhase());
-            if (null != state) {
-                component.applyState(state.state());
-            }
-        } finally {
-            _preparingClass = false;
         }
     }
 
@@ -1380,10 +1324,9 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             boolean render,
             boolean walkChildren,
             @Nullable JsPropertyMap<@Nullable Object> previousInputs,
-            @Nullable JsPropertyMap<@Nullable Object> previousState,
             @Nullable Scope scope,
             boolean mounting,
-            @Nullable List<NativeView.StateCallback> callbacks,
+            @Nullable List<NativeView.UpdateCallback> callbacks,
             @Nullable List<RenderFailure> commitErrors,
             Completion complete) {
         recordDurations(mounting, render ? elapsedTime() : 0);
@@ -1398,7 +1341,6 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                         newView,
                         render,
                         previousInputs,
-                        previousState,
                         scope,
                         callbacks,
                         complete,
@@ -1406,11 +1348,8 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                         null);
                 return;
             }
-            final var derived = errorHandler();
             final var catcher = component instanceof OnComponentDidCatch hook ? hook : null;
-            if (_captured
-                    || failure.isSuspension()
-                    || (null == derived && (null == catcher || FAILED_LEGACY_BOUNDARIES.contains(this)))) {
+            if (_captured || failure.isSuspension() || null == catcher || FAILED_ERROR_BOUNDARIES.contains(this)) {
                 finishUpdate(failure, scope, complete);
                 return;
             }
@@ -1432,70 +1371,17 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             // Dispose the remaining children before their queued mutations can run.
             queueDeletions(children, mutations);
             children = NO_CHILDREN;
-            final Task report = () -> reportCapture(failure, catcher);
-            if (null == derived) {
-                completeView(
-                        element,
-                        component,
-                        newView,
-                        render,
-                        previousInputs,
-                        previousState,
-                        scope,
-                        callbacks,
-                        complete,
-                        commitErrors,
-                        report);
-                return;
-            }
-            try {
-                _discardedDuration += _selfDuration;
-                final var recoveryStart = profileTime();
-                final var previousRecoveryState = component.state();
-                final var recoveryState = deriveErrorState(derived, previousRecoveryState, failure);
-                component.applyState(recoveryState);
-                final var classType = _classType;
-                if (null != classType
-                        && null == ClassComponent.method(classType, "getDerivedStateFromProps")
-                        && !(component instanceof OnGetSnapshotBeforeUpdate)) {
-                    if (newView && recoveryState != previousRecoveryState) {
-                        runMountLifecycle(component);
-                    } else if (!newView) {
-                        final var nextState = component.state();
-                        component.applyState(previousRecoveryState);
-                        ClassComponent.before(
-                                this,
-                                component,
-                                "componentWillUpdate",
-                                component.requireInputs(),
-                                nextState,
-                                _maskedContext);
-                        component.applyState(nextState);
-                    }
-                }
-                output = renderOwned(component);
-                recordDurations(mounting, profileTime() - recoveryStart);
-                reconcileChildren(output, scope, fallbackFailure -> {
-                    if (null == fallbackFailure) {
-                        completeView(
-                                element,
-                                component,
-                                newView,
-                                true,
-                                previousInputs,
-                                previousState,
-                                scope,
-                                callbacks,
-                                complete,
-                                commitErrors,
-                                report);
-                    } else {
-                        finishUpdate(fallbackFailure, scope, complete);
-                    }
-                });
-            } catch (Throwable error) {
-                finishUpdate(new RenderFailure(this, error), scope, complete);
-            }
+            completeView(
+                    element,
+                    component,
+                    newView,
+                    render,
+                    previousInputs,
+                    scope,
+                    callbacks,
+                    complete,
+                    commitErrors,
+                    () -> reportCapture(failure, catcher));
         };
         if (walkChildren) {
             visitCommittedChildren(scope);
@@ -1505,10 +1391,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         }
     }
 
-    private void queueUpdateEffects(
-            NativeView component,
-            JsPropertyMap<@Nullable Object> previousInputs,
-            @Nullable JsPropertyMap<@Nullable Object> previousState) {
+    private void queueUpdateEffects(NativeView component, JsPropertyMap<@Nullable Object> previousInputs) {
         final var classType = _classType;
         final var didUpdate = null == classType ? null : ClassComponent.method(component, "componentDidUpdate");
         final var snapshot = component instanceof OnGetSnapshotBeforeUpdate hook ? hook : null;
@@ -1520,11 +1403,8 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                     this,
                     () -> runPhase("getSnapshotBeforeUpdate", () -> {
                         final var result = null != classSnapshot
-                                ? ClassComponent.apply(
-                                        classSnapshot, component, new Object[] {previousInputs, previousState})
-                                : snapshot.getSnapshotBeforeUpdate(
-                                        previousInputs,
-                                        null == previousState ? RuntimeValues.properties() : previousState);
+                                ? ClassComponent.apply(classSnapshot, component, new Object[] {previousInputs, null})
+                                : snapshot.getSnapshotBeforeUpdate(previousInputs);
                         if (null != captured) {
                             captured.value = result;
                         }
@@ -1539,9 +1419,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                     () -> runPhase(
                             "componentDidUpdate",
                             () -> ClassComponent.apply(didUpdate, component, new Object[] {
-                                previousInputs,
-                                previousState,
-                                null == captured ? RuntimeValues.undefined() : captured.value
+                                previousInputs, null, null == captured ? RuntimeValues.undefined() : captured.value
                             }))));
         } else if (component instanceof OnComponentDidUpdate lifecycle) {
             root.effects.layout.add(new Effect(
@@ -1559,9 +1437,8 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             boolean newView,
             boolean render,
             @Nullable JsPropertyMap<@Nullable Object> previousInputs,
-            @Nullable JsPropertyMap<@Nullable Object> previousState,
             @Nullable Scope scope,
-            @Nullable List<NativeView.StateCallback> callbacks,
+            @Nullable List<NativeView.UpdateCallback> callbacks,
             Completion complete,
             @Nullable List<RenderFailure> commitErrors,
             @Nullable Task onError) {
@@ -1572,7 +1449,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                         new Effect(this, () -> runPhase("componentDidMount", lifecycle::componentDidMount)));
             }
         } else if (render) {
-            queueUpdateEffects(component, Objects.requireNonNull(previousInputs), previousState);
+            queueUpdateEffects(component, Objects.requireNonNull(previousInputs));
         }
         if (null != commitErrors) {
             final var catcher = component instanceof OnComponentDidCatch hook ? hook : null;
@@ -1583,7 +1460,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         if (null != onError) {
             root.effects.layout.add(new Effect(this, onError));
         }
-        queueStateCallbacks(callbacks);
+        queueUpdateCallbacks(callbacks);
         reconcileRef(elementRef(element), component);
         finishUpdate(null, scope, complete);
     }
@@ -1629,12 +1506,11 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         if (DEVELOPMENT && _readingChildContext) {
             if (!_warnedChildContextUpdate) {
                 _warnedChildContextUpdate = true;
-                consoleError("Warning: setState(...): Cannot call setState() inside getChildContext()");
+                consoleError("Warning: Cannot request a render inside getChildContext()");
             }
         } else if (DEVELOPMENT && _renderPhase && !_warnedRenderUpdate && !isFunctionComponent(component)) {
             _warnedRenderUpdate = true;
-            consoleError("Warning: Cannot update during an existing state transition (such as within `render`)."
-                    + " Render methods should be a pure function of props and state.");
+            consoleError("Warning: Cannot request a render from within a render method.");
         }
     }
 
@@ -2083,30 +1959,8 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         }
     }
 
-    @Nullable
-    Object errorHandler() {
-        if (Kind.VIEW != kind || null == type) {
-            return null;
-        }
-        final var classType = _classType;
-        return ClassComponent.method(null == classType ? type : classType, "getDerivedStateFromError");
-    }
-
-    private @Nullable JsPropertyMap<@Nullable Object> deriveErrorState(
-            Object derive, @Nullable JsPropertyMap<@Nullable Object> state, RenderFailure failure) {
-        var result = ClassComponent.derive(derive, type, failure.thrown(), state, true, false);
-        if (null != failure._siblings) {
-            for (final var sibling : failure._siblings) {
-                result = deriveErrorState(derive, result, sibling);
-            }
-        }
-        return result;
-    }
-
     private void reportCapture(RenderFailure failure, @Nullable OnComponentDidCatch catcher) {
-        if (null == errorHandler()) {
-            FAILED_LEGACY_BOUNDARIES.add(this);
-        }
+        FAILED_ERROR_BOUNDARIES.add(this);
         failure.report(this, catcher);
     }
 

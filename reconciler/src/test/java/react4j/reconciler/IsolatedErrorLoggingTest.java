@@ -57,7 +57,7 @@ public final class IsolatedErrorLoggingTest {
                     .input("child", child)
                     .input("caught", caught);
             observeLogs(() -> harness.render(root, boundary), messages::add);
-            equal(List.of("render: 0", "render: 1", "unmount: 0"), trace);
+            equal(List.of("render: initial", "render: failing", "unmount"), trace);
             rootShape(root, "");
             equal(1, messages.size());
             final var received = caught[0];
@@ -227,6 +227,8 @@ public final class IsolatedErrorLoggingTest {
     }
 
     private static final class Boundary extends NativeView implements OnComponentDidCatch {
+        private boolean caught;
+
         @JsConstructor
         Boundary(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -234,13 +236,14 @@ public final class IsolatedErrorLoggingTest {
 
         @Override
         public @Nullable ReactNode render() {
-            return null == state() ? Js.uncheckedCast(requireInputs().get("child")) : null;
+            return !caught ? Js.uncheckedCast(requireInputs().get("child")) : null;
         }
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
             Js.<JsError[]>uncheckedCast(requireInputs().get("caught"))[0] = error;
-            setState(FixtureValues.of("error", error));
+            caught = true;
+            invalidate();
         }
     }
 
@@ -253,16 +256,12 @@ public final class IsolatedErrorLoggingTest {
             trace = Js.uncheckedCast(inputs.get("trace"));
         }
 
-        private int step() {
-            final var state = state();
-            return null == state ? 0 : FixtureValues.intValue(state.get("step"));
-        }
+        private boolean fail;
 
         @Override
         public @Nullable ReactNode render() {
-            final int step = step();
-            trace.add("render: " + step);
-            if (0 < step) {
+            trace.add(fail ? "render: failing" : "render: initial");
+            if (fail) {
                 failWith("oops");
             }
             return null;
@@ -270,12 +269,13 @@ public final class IsolatedErrorLoggingTest {
 
         @Override
         public void componentDidMount() {
-            setState(FixtureValues.of("step", 1));
+            fail = true;
+            invalidate();
         }
 
         @Override
         public void componentWillUnmount() {
-            trace.add("unmount: " + step());
+            trace.add("unmount");
         }
     }
 }

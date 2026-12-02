@@ -184,7 +184,9 @@ public final class RuntimeBrowserTest {
         trace.setLength(0);
         final var nextChild = child.dup();
         final var nextParent = parent.dup().input("child", nextChild);
-        Js.<LifecycleView>uncheckedCast(mountedChild).setState(JsPropertyMap.of("label", "second"));
+        final var instance = Js.<LifecycleView>uncheckedCast(mountedChild);
+        instance._label = "second";
+        instance.forceUpdate();
         equal("child snapshot:ready,child update:second,", trace.toString());
         trace.setLength(0);
         ReactDOM.render(nextParent, container);
@@ -235,6 +237,8 @@ public final class RuntimeBrowserTest {
                     OnComponentDidUpdate,
                     OnComponentWillUnmount,
                     OnShouldComponentUpdate {
+        private @Nullable String _label;
+
         @JsConstructor
         LifecycleView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -247,8 +251,7 @@ public final class RuntimeBrowserTest {
             if (null != child) {
                 return child;
             }
-            final var state = state();
-            return DOM.span(String.valueOf(null == state ? requireInputs().get("label") : state.get("label")));
+            return DOM.span(String.valueOf(null == _label ? requireInputs().get("label") : _label));
         }
 
         @Override
@@ -257,7 +260,8 @@ public final class RuntimeBrowserTest {
             final var ref = Js.<@Nullable JsPropertyMap<@Nullable Object>>uncheckedCast(
                     requireInputs().get("childRef"));
             if (null == ref) {
-                setState(JsPropertyMap.of("label", "ready"));
+                _label = "ready";
+                forceUpdate();
             } else {
                 check(ref.get("current") instanceof LifecycleView, "The child ref is ready in its parent's mount hook");
             }
@@ -269,8 +273,7 @@ public final class RuntimeBrowserTest {
         }
 
         @Override
-        public @Nullable Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> previousInputs, JsPropertyMap<@Nullable Object> previousState) {
+        public @Nullable Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> previousInputs) {
             record("snapshot:" + text());
             return null;
         }

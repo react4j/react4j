@@ -4,9 +4,7 @@ import arez.Arez;
 import arez.Observer;
 import arez.spy.ObservableValueInfo;
 import arez.spy.ObserverInfo;
-import java.util.Objects;
 import java.util.stream.Stream;
-import jsinterop.base.Any;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
@@ -63,41 +61,5 @@ public final class IntrospectUtil {
     public static void collectDependencyDebugData(final Observer observer, final JsPropertyMap<@Nullable Object> data) {
         final ObserverInfo observerInfo = observer.getContext().getSpy().asObserverInfo(observer);
         observerInfo.getDependencies().forEach(d -> data.set(d.getName(), getValue(d)));
-    }
-
-    /**
-     * Prepare the newState value to be updated given specified current state.
-     * If no changes are required then return false.
-     *
-     * @param newState     the new "state" of the view.
-     * @param currentState the current "state" of the view.
-     * @return true if newState needs to be saved to native view, false otherwise.
-     */
-    public static boolean prepareStateUpdate(
-            final JsPropertyMap<@Nullable Object> newState,
-            @Nullable final JsPropertyMap<@Nullable Object> currentState) {
-        /*
-         * To determine whether we need to do a state update we do compare each key and value and make sure
-         * they match. In some cases keys can be removed (i.e. a dependency is no longer observed) but as state
-         * updates in react are merges, we need to implement this by putting undefined values into the state.
-         */
-        if (null != currentState) {
-            boolean[] needsSave = new boolean[1];
-            currentState.forEach(key -> {
-                if (!newState.has(key)) {
-                    newState.set(key, Js.undefined());
-                    needsSave[0] = true;
-                } else {
-                    final Any newValue = currentState.getAsAny(key);
-                    final Any existingValue = newState.getAsAny(key);
-                    if (!Objects.equals(newValue, existingValue)) {
-                        needsSave[0] = true;
-                    }
-                }
-            });
-            return needsSave[0];
-        } else {
-            return true;
-        }
     }
 }

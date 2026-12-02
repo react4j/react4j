@@ -463,9 +463,10 @@ public final class DomRootBrowserTest {
             final var parent = Browser.query(attached, "div");
             final var beforeA = childNode(parent, 0);
             final var beforeB = childNode(parent, 1);
-            instance.setState(JsPropertyMap.of("flipped", true));
-            check(beforeA == childNode(parent, 1), "The first element retains identity across a class state update");
-            check(beforeB == childNode(parent, 0), "The second element retains identity across a class state update");
+            instance._flipped = true;
+            instance.forceUpdate();
+            check(beforeA == childNode(parent, 1), "The first element retains identity across a keyed reorder");
+            check(beforeB == childNode(parent, 0), "The second element retains identity across a keyed reorder");
         } finally {
             close(attached);
             close(detached);
@@ -725,12 +726,11 @@ public final class DomRootBrowserTest {
                 final var none = new ReactElement[0];
                 ReactDOM.render(host("div").input("children", 0 == kind ? one : iterable(one, 2 == kind)), root);
                 final var original = Js.<StateRow>uncheckedCast(Objects.requireNonNull(ref.get("current")));
-                original.setState(JsPropertyMap.of("token", new Object()));
                 ReactDOM.render(host("div").input("children", 0 == kind ? none : iterable(none, 2 == kind)), root);
                 check(null == ref.get("current"), "Removing the keyed row clears its ref");
                 ReactDOM.render(host("div").input("children", 0 == kind ? one : iterable(one, 2 == kind)), root);
                 final var next = Js.<StateRow>uncheckedCast(Objects.requireNonNull(ref.get("current")));
-                check(original.state() != next.state(), "A remounted row gets new state");
+                check(original != next, "A remounted row gets a fresh component instance");
                 ReactDOM.unmountComponentAtNode(root);
             }
         } finally {
@@ -1476,6 +1476,8 @@ public final class DomRootBrowserTest {
     }
 
     private static final class Flip extends NativeView {
+        private boolean _flipped;
+
         @JsConstructor
         private Flip(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -1485,15 +1487,13 @@ public final class DomRootBrowserTest {
         public ReactNode render() {
             final var first = Js.<ReactElement>uncheckedCast(requireInputs().get("first"));
             final var second = Js.<ReactElement>uncheckedCast(requireInputs().get("second"));
-            final var state = state();
-            return output(
-                    null != state && Js.isTruthy(state.get("flipped"))
-                            ? tree("div", second, first)
-                            : tree("div", first, second));
+            return output(_flipped ? tree("div", second, first) : tree("div", first, second));
         }
     }
 
     private static final class NamespaceBoundary extends NativeView implements OnComponentDidCatch {
+        private boolean _failed;
+
         @JsConstructor
         private NamespaceBoundary(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -1501,12 +1501,13 @@ public final class DomRootBrowserTest {
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(JsPropertyMap.of("failed", true));
+            _failed = true;
+            forceUpdate();
         }
 
         @Override
         public ReactNode render() {
-            return Js.uncheckedCast(requireInputs().get(null == state() ? "children" : "fallback"));
+            return Js.uncheckedCast(requireInputs().get(_failed ? "fallback" : "children"));
         }
     }
 

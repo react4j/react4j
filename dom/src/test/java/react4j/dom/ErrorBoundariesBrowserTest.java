@@ -39,7 +39,7 @@ public final class ErrorBoundariesBrowserTest {
     @JsMethod
     public static void mountWithoutBoundary() {
         for (final var phase : List.of("render", "componentWillMount", "componentDidMount")) {
-            try (final var scenario = new Scenario(false)) {
+            try (final var scenario = new Scenario()) {
                 failure(() -> scenario.render(scenario.broken(phase)));
             }
         }
@@ -48,7 +48,7 @@ public final class ErrorBoundariesBrowserTest {
     @JsMethod
     public static void updateWithoutBoundary() {
         for (final var phase : List.of("componentWillUpdate", "componentWillReceiveProps", "componentDidUpdate")) {
-            try (final var scenario = new Scenario(false)) {
+            try (final var scenario = new Scenario()) {
                 final var broken = scenario.broken(phase);
                 scenario.render(broken);
                 failure(() -> scenario.render(broken.dup()));
@@ -58,17 +58,17 @@ public final class ErrorBoundariesBrowserTest {
 
     @JsMethod
     public static void unmountWithoutBoundary() {
-        try (final var scenario = new Scenario(false)) {
+        try (final var scenario = new Scenario()) {
             scenario.render(scenario.broken("componentWillUnmount"));
             failure(scenario::unmount);
         }
     }
 
     @JsMethod
-    public static void isolatedRoots(boolean derived) {
-        try (final var first = new Scenario(derived);
-                final var second = new Scenario(derived);
-                final var third = new Scenario(derived)) {
+    public static void isolatedRoots() {
+        try (final var first = new Scenario();
+                final var second = new Scenario();
+                final var third = new Scenario()) {
             first.render(host("span", ReactNode.of("Before 1")));
             failure(() -> second.render(second.broken("render")));
             final var boundary = third.boundary(third.broken("render"));
@@ -93,8 +93,8 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void recoverMountError(boolean derived, boolean production, String phase) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void recoverMountError(boolean production, String phase) {
+        try (final var scenario = new Scenario()) {
             scenario.render(scenario.boundary(scenario.broken(phase)));
             scenario.firstChildText("Caught an error: Hello.");
             final var entries = new ArrayList<>(List.of(
@@ -115,19 +115,12 @@ public final class ErrorBoundariesBrowserTest {
                 }
                 default -> throw new AssertionError(phase);
             }
-            entries.addAll(
-                    derived
-                            ? List.of(
-                                    "ErrorBoundary static getDerivedStateFromError",
-                                    "ErrorBoundary componentWillMount",
-                                    "ErrorBoundary render error",
-                                    "ErrorBoundary componentDidMount")
-                            : List.of(
-                                    "ErrorBoundary componentDidMount",
-                                    "ErrorBoundary componentDidCatch",
-                                    "ErrorBoundary componentWillUpdate",
-                                    "ErrorBoundary render error",
-                                    "ErrorBoundary componentDidUpdate"));
+            entries.addAll(List.of(
+                    "ErrorBoundary componentDidMount",
+                    "ErrorBoundary componentDidCatch",
+                    "ErrorBoundary componentWillUpdate",
+                    "ErrorBoundary render error",
+                    "ErrorBoundary componentDidUpdate"));
             scenario.trace(entries);
             scenario.unmount();
             scenario.trace(List.of("ErrorBoundary componentWillUnmount"));
@@ -135,8 +128,8 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void captureContextProviderMount(boolean derived, boolean modulePattern) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void captureContextProviderMount(boolean modulePattern) {
+        try (final var scenario = new Scenario()) {
             final ViewConstructorFunction provider = inputs -> new ContextProvider(inputs, modulePattern);
             final var descriptor = ReconcilerTestAccess.properties(provider);
             descriptor.set("childContextTypes", JsPropertyMap.of("foo", ANY_CONTEXT));
@@ -147,8 +140,8 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void mountErrorMessage(boolean derived, boolean production) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void mountErrorMessage(boolean production) {
+        try (final var scenario = new Scenario()) {
             final var boundary = scenario.boundary(scenario.broken("render"));
             scenario.render(boundary.input("fallback", scenario.component("ErrorMessage", "", ReactNode.of("Hello"))));
             final var entries = new ArrayList<>(List.of(
@@ -161,21 +154,17 @@ public final class ErrorBoundariesBrowserTest {
             if (!production) {
                 entries.add("BrokenRender render [!]");
             }
-            entries.addAll(
-                    derived
-                            ? List.of(
-                                    "ErrorBoundary static getDerivedStateFromError", "ErrorBoundary componentWillMount")
-                            : List.of(
-                                    "ErrorBoundary componentDidMount",
-                                    "ErrorBoundary componentDidCatch",
-                                    "ErrorBoundary componentWillUpdate"));
+            entries.addAll(List.of(
+                    "ErrorBoundary componentDidMount",
+                    "ErrorBoundary componentDidCatch",
+                    "ErrorBoundary componentWillUpdate"));
             entries.addAll(List.of(
                     "ErrorBoundary render error",
                     "ErrorMessage constructor",
                     "ErrorMessage componentWillMount",
                     "ErrorMessage render",
                     "ErrorMessage componentDidMount",
-                    derived ? "ErrorBoundary componentDidMount" : "ErrorBoundary componentDidUpdate"));
+                    "ErrorBoundary componentDidUpdate"));
             scenario.trace(entries);
             scenario.unmount();
             scenario.trace(List.of("ErrorBoundary componentWillUnmount", "ErrorMessage componentWillUnmount"));
@@ -183,8 +172,8 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void successfulMount(boolean derived) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void successfulMount() {
+        try (final var scenario = new Scenario()) {
             scenario.render(scenario.boundary(host("div", ReactNode.of("Mounted successfully."))));
             scenario.firstChildText("Mounted successfully.");
             scenario.trace(List.of(
@@ -198,8 +187,8 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void nestedMountError(boolean derived, boolean production, int number) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void nestedMountError(boolean production, int number) {
+        try (final var scenario = new Scenario()) {
             final var broken = scenario.broken("render");
             final var inner =
                     switch (number) {
@@ -217,15 +206,15 @@ public final class ErrorBoundariesBrowserTest {
                     };
             scenario.render(scenario.boundary(inner));
             scenario.firstChildText("Caught an error: Hello.");
-            scenario.verifyTrace(derived, production, number, 0);
+            scenario.verifyTrace(production, number, 0);
             scenario.unmount();
-            scenario.verifyTrace(derived, production, number, 1);
+            scenario.verifyTrace(production, number, 1);
         }
     }
 
     @JsMethod
-    public static void abortedRefs(boolean derived, boolean production, boolean objectRefs) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void abortedRefs(boolean production, boolean objectRefs) {
+        try (final var scenario = new Scenario()) {
             final Object childRef = objectRefs ? JsPropertyMap.of("current", null) : scenario.ref("Child");
             final Object fallbackRef = objectRefs ? JsPropertyMap.of("current", null) : scenario.ref("Error message");
             final var child = ReactElement.createHostElement("div", null, childRef, JsPropertyMap.of());
@@ -233,13 +222,13 @@ public final class ErrorBoundariesBrowserTest {
                     .input("fallbackRef", fallbackRef));
             scenario.text("Caught an error: Hello.");
             final int number = objectRefs ? 15 : 14;
-            scenario.verifyTrace(derived, production, number, 0);
+            scenario.verifyTrace(production, number, 0);
             if (objectRefs) {
                 final var current = ReconcilerTestAccess.properties(fallbackRef).get("current");
                 equal("[object HTMLDivElement]", nativeString(current));
             }
             scenario.unmount();
-            scenario.verifyTrace(derived, production, number, 1);
+            scenario.verifyTrace(production, number, 1);
             if (objectRefs) {
                 check(null == ReconcilerTestAccess.properties(fallbackRef).get("current"), "Fallback ref is cleared");
             }
@@ -247,8 +236,8 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void updateRenderError(boolean derived, boolean production, int number) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void updateRenderError(boolean production, int number) {
+        try (final var scenario = new Scenario()) {
             final var phase =
                     switch (number) {
                         case 17 -> "constructor";
@@ -268,32 +257,32 @@ public final class ErrorBoundariesBrowserTest {
                             ? ReactNode.of(normal.dup(), broken.dup())
                             : ReactNode.of(normal.dup(), scenario.component("Normal2", "", null), broken)));
             scenario.text("Caught an error: Hello.");
-            scenario.verifyTrace(derived, production, number, 0);
+            scenario.verifyTrace(production, number, 0);
             scenario.unmount();
-            scenario.verifyTrace(derived, production, number, 1);
+            scenario.verifyTrace(production, number, 1);
         }
     }
 
     @JsMethod
-    public static void updateRefs(boolean derived, boolean production) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void updateRefs(boolean production) {
+        try (final var scenario = new Scenario()) {
             final var first = ReactElement.createHostElement("div", null, scenario.ref("Child1"), JsPropertyMap.of());
             final var second = ReactElement.createHostElement("div", null, scenario.ref("Child2"), JsPropertyMap.of());
             final var fallbackRef = scenario.ref("Error message");
             scenario.render(scenario.boundary(first).input("fallbackRef", fallbackRef));
-            scenario.verifyTrace(derived, production, 22, 0);
+            scenario.verifyTrace(production, 22, 0);
             scenario.render(scenario.boundary(ReactNode.of(first.dup(), second, scenario.broken("render")))
                     .input("fallbackRef", fallbackRef));
             scenario.text("Caught an error: Hello.");
-            scenario.verifyTrace(derived, production, 22, 1);
+            scenario.verifyTrace(production, 22, 1);
             scenario.unmount();
-            scenario.verifyTrace(derived, production, 22, 2);
+            scenario.verifyTrace(production, 22, 2);
         }
     }
 
     @JsMethod
-    public static void unmountErrorDuringUpdate(boolean derived, boolean production, boolean nested) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void unmountErrorDuringUpdate(boolean production, boolean nested) {
+        try (final var scenario = new Scenario()) {
             final var first = scenario.broken("componentWillUnmount");
             final var second = scenario.broken("componentWillUnmount");
             final var normal = scenario.normal();
@@ -305,15 +294,15 @@ public final class ErrorBoundariesBrowserTest {
             scenario.render(scenario.boundary(nested ? normal.dup().input("children", first.dup()) : first.dup()));
             scenario.text("Caught an error: Hello.");
             final int number = nested ? 24 : 23;
-            scenario.verifyTrace(derived, production, number, 0);
+            scenario.verifyTrace(production, number, 0);
             scenario.unmount();
-            scenario.verifyTrace(derived, production, number, 1);
+            scenario.verifyTrace(production, number, 1);
         }
     }
 
     @JsMethod
-    public static void nestedUnmountBoundary(boolean derived, boolean production) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void nestedUnmountBoundary(boolean production) {
+        try (final var scenario = new Scenario()) {
             final var inner = scenario.boundary(scenario.broken("componentWillUnmount"))
                     .input("name", "InnerErrorBoundary")
                     .input("errorPrefix", "Caught an inner error: ");
@@ -324,15 +313,15 @@ public final class ErrorBoundariesBrowserTest {
             scenario.clearTrace();
             scenario.render(outer.dup().input("children", inner.dup().input("children", null)));
             scenario.text("Caught an inner error: Hello.");
-            scenario.verifyTrace(derived, production, 25, 0);
+            scenario.verifyTrace(production, 25, 0);
             scenario.unmount();
-            scenario.verifyTrace(derived, production, 25, 1);
+            scenario.verifyTrace(production, 25, 1);
         }
     }
 
     @JsMethod
-    public static void repeatAndRetry(boolean derived, boolean production, boolean retry) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void repeatAndRetry(boolean production, boolean retry) {
+        try (final var scenario = new Scenario()) {
             scenario.render(scenario.boundary(scenario.broken("render")));
             if (retry) {
                 scenario.render(scenario.boundary(scenario.normal()));
@@ -340,9 +329,9 @@ public final class ErrorBoundariesBrowserTest {
                 scenario.clearTrace();
                 scenario.render(scenario.boundary(scenario.normal()).input("forceRetry", true));
                 check(!scenario._host.getTextContent().contains("Caught an error"), "Retry clears the fallback");
-                scenario.verifyTrace(derived, production, 26, 0);
+                scenario.verifyTrace(production, 26, 0);
                 scenario.unmount();
-                scenario.verifyTrace(derived, production, 26, 1);
+                scenario.verifyTrace(production, 26, 1);
             } else {
                 scenario.text("Caught an error: Hello.");
                 scenario.render(scenario.boundary(scenario.broken("render")));
@@ -354,8 +343,8 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void consistentChildren(boolean derived, boolean production, int number) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void consistentChildren(boolean production, int number) {
+        try (final var scenario = new Scenario()) {
             switch (number) {
                 case 28 -> {
                     scenario.render(scenario.boundary(ReactNode.of(
@@ -390,13 +379,13 @@ public final class ErrorBoundariesBrowserTest {
             scenario.text("Caught an error: Hello.");
             scenario.clearTrace();
             scenario.unmount();
-            scenario.verifyTrace(derived, production, number, 0);
+            scenario.verifyTrace(production, number, 0);
         }
     }
 
     @JsMethod
-    public static void downstreamAndCommitError(boolean derived, boolean production, int number) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void downstreamAndCommitError(boolean production, int number) {
+        try (final var scenario = new Scenario()) {
             switch (number) {
                 case 31 -> {
                     final @Nullable NativeView[] current = {null};
@@ -461,9 +450,9 @@ public final class ErrorBoundariesBrowserTest {
                 }
                 default -> throw new AssertionError(number);
             }
-            scenario.verifyTrace(derived, production, number, 0);
+            scenario.verifyTrace(production, number, 0);
             scenario.unmount();
-            scenario.verifyTrace(derived, production, number, 1);
+            scenario.verifyTrace(production, number, 1);
         }
     }
 
@@ -501,7 +490,7 @@ public final class ErrorBoundariesBrowserTest {
 
     @JsMethod
     public static void rejectsBadRoot() {
-        try (final var scenario = new Scenario(true)) {
+        try (final var scenario = new Scenario()) {
             final var bad = host("div", null);
             ReconcilerTestAccess.properties(bad).set("type", null);
             check(caughtMessage(() -> scenario.render(bad)).contains("got: null"), "Runtime reports null type");
@@ -516,32 +505,25 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void unhandledBoundary(boolean derived, boolean production) {
-        try (final var scenario = new Scenario(derived)) {
+    public static void unhandledBoundary(boolean production) {
+        try (final var scenario = new Scenario()) {
             final var noop = scenario.specialBoundary("NoopErrorBoundary", scenario.broken("render"))
                     .input("ignoreError", true);
             final var root = host("div", ReactNode.of(ReactNode.of("Sibling"), noop));
-            if (derived) {
-                failure(() -> scenario.render(root));
-                scenario.empty();
-            } else {
-                final var warnings = captureWarnings(() -> scenario.render(root));
-                check(
-                        production || warnings.contains("should implement getDerivedStateFromError()"),
-                        "Legacy boundary without a state update warns");
-                scenario.firstChildText("Sibling");
-            }
-            scenario.verifyTrace(derived, production, 37, 0);
-            if (!derived) {
-                scenario.unmount();
-                scenario.verifyTrace(false, production, 37, 1);
-            }
+            final var warnings = captureWarnings(() -> scenario.render(root));
+            check(
+                    production || warnings.contains("Request a render in componentDidCatch()"),
+                    "A boundary that leaves the UI empty warns in development");
+            scenario.firstChildText("Sibling");
+            scenario.verifyTrace(production, 37, 0);
+            scenario.unmount();
+            scenario.verifyTrace(production, 37, 1);
         }
     }
 
     @JsMethod
     public static void firstCommitError(boolean snapshot) {
-        try (final var scenario = new Scenario(true)) {
+        try (final var scenario = new Scenario()) {
             if (snapshot) {
                 final ViewConstructorFunction type = inputs -> new SnapshotFailure(inputs);
                 final var child = ReactElement.createViewElement(type)
@@ -575,7 +557,7 @@ public final class ErrorBoundariesBrowserTest {
 
     @JsMethod
     public static void unbatchedInitialMountError() {
-        try (final var scenario = new Scenario(true)) {
+        try (final var scenario = new Scenario()) {
             final ViewConstructorFunction type = inputs -> new Downstream(inputs).withFailure(() -> fail("foo error"));
             equal(
                     "foo error",
@@ -585,32 +567,27 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     @JsMethod
-    public static void warnsLegacyWithoutState(boolean production) {
-        try (final var scenario = new Scenario(false)) {
+    public static void warnsWithoutFallbackRender(boolean production) {
+        try (final var scenario = new Scenario()) {
             final var boundary = scenario.specialBoundary("InvalidErrorBoundary", scenario.broken("render"))
                     .input("ignoreError", true)
                     .input("silentCatch", true);
             final var warnings = captureWarnings(() -> scenario.render(boundary));
             check(
                     production
-                            || warnings.contains("InvalidErrorBoundary: Error boundaries should implement"
-                                    + " getDerivedStateFromError(). In that method, return a state update to display an"
-                                    + " error message or fallback UI."),
-                    "Development warns when componentDidCatch does not update state");
+                            || warnings.contains("InvalidErrorBoundary: Request a render in componentDidCatch()"
+                                    + " to display fallback UI."),
+                    "Development warns when componentDidCatch does not request a render");
             scenario.text("");
         }
     }
 
     @JsMethod
-    public static void invokesBothCatchMethods() {
-        try (final var scenario = new Scenario(true)) {
+    public static void reportsThrownError() {
+        try (final var scenario = new Scenario()) {
             final var thrown = newError("expected");
-            final var errors = new JsError[2];
-            final ViewConstructorFunction type = inputs -> new CatchingProbe(inputs);
-            ReconcilerTestAccess.properties(type).set("getDerivedStateFromError", (Derive) error -> {
-                errors[0] = error;
-                return JsPropertyMap.<@Nullable Object>of("error", error);
-            });
+            final var errors = new JsError[1];
+            final ViewConstructorFunction type = CatchingProbe::new;
             final ViewConstructorFunction childType =
                     inputs -> new Downstream(inputs).withFailure(() -> throwError(thrown));
             final var boundary = ReactElement.createViewElement(type)
@@ -619,11 +596,10 @@ public final class ErrorBoundariesBrowserTest {
                     .input("boundary", true)
                     .input("children", ReactElement.createViewElement(childType))
                     .input("fallback", ReactNode.of("ErrorBoundary"))
-                    .input("observeCatch", (ObserveCatch) error -> errors[1] = error);
+                    .input("observeCatch", (ObserveCatch) error -> errors[0] = error);
             scenario.render(boundary);
             scenario.text("ErrorBoundary");
-            check(Js.isTripleEqual(errors[1], thrown), "componentDidCatch receives the thrown Error");
-            check(Js.isTripleEqual(errors[0], thrown), "getDerivedStateFromError receives the thrown Error");
+            check(Js.isTripleEqual(errors[0], thrown), "componentDidCatch receives the thrown Error");
         }
     }
 
@@ -687,8 +663,7 @@ public final class ErrorBoundariesBrowserTest {
         public void componentDidUpdate(JsPropertyMap<@Nullable Object> previous) {}
 
         @Override
-        public @Nullable Object getSnapshotBeforeUpdate(
-                JsPropertyMap<@Nullable Object> previous, JsPropertyMap<@Nullable Object> state) {
+        public @Nullable Object getSnapshotBeforeUpdate(JsPropertyMap<@Nullable Object> previous) {
             throwAtCommit();
             return null;
         }
@@ -720,47 +695,26 @@ public final class ErrorBoundariesBrowserTest {
         Object get();
     }
 
-    @JsFunction
-    private interface Derive {
-        @Nullable
-        JsPropertyMap<@Nullable Object> derive(JsError error);
-    }
-
     private static final class Scenario implements AutoCloseable {
         private final Browser.Element _host = Browser.append("div");
         private final ArrayList<String> _trace = new ArrayList<>();
         private final HashMap<String, ViewConstructorFunction> _components = new HashMap<>();
         private final ViewConstructorFunction _boundary;
-        private final boolean _derived;
 
-        Scenario(boolean derived) {
-            _derived = derived;
-            _boundary = boundaryType("ErrorBoundary", false);
+        Scenario() {
+            _boundary = boundaryType("ErrorBoundary");
         }
 
-        private ViewConstructorFunction boundaryType(String name, boolean ignoreError) {
-            final ViewConstructorFunction factory = _derived
-                    ? (JsPropertyMap<@Nullable Object> inputs) -> new Probe(inputs)
-                    : (JsPropertyMap<@Nullable Object> inputs) -> new CatchingProbe(inputs);
+        private ViewConstructorFunction boundaryType(String name) {
+            final ViewConstructorFunction factory = CatchingProbe::new;
             final var type = ReconcilerTestAccess.properties(factory);
             type.set("childContextTypes", JsPropertyMap.of());
             type.set("displayName", name);
-            if (_derived) {
-                type.set("getDerivedStateFromError", (Derive) error -> {
-                    _trace.add(name + " static getDerivedStateFromError"
-                            + ("RetryErrorBoundary".equals(name) ? " [!]" : ""));
-                    if ("RetryErrorBoundary".equals(name)) {
-                        return JsPropertyMap.<@Nullable Object>of();
-                    }
-                    return ignoreError ? null : JsPropertyMap.<@Nullable Object>of("error", error);
-                });
-            }
             return factory;
         }
 
         ReactElement specialBoundary(String name, @Nullable ReactNode children) {
-            return ReactElement.createViewElement(
-                            boundaryType(name, "RetryErrorBoundary".equals(name) || "NoopErrorBoundary".equals(name)))
+            return ReactElement.createViewElement(boundaryType(name))
                     .input("name", name)
                     .input("trace", _trace)
                     .input("children", children)
@@ -826,12 +780,12 @@ public final class ErrorBoundariesBrowserTest {
             _trace.clear();
         }
 
-        void verifyTrace(boolean derived, boolean production, int scenario, int assertion) {
-            final var expected = ErrorBoundaryTraces.expected(derived, scenario, assertion);
+        void verifyTrace(boolean production, int scenario, int assertion) {
+            final var expected = ErrorBoundaryTraces.expected(scenario, assertion);
             final var lines = new ArrayList<String>();
             for (final var line : expected.split("\n")) {
                 lines.add(line);
-                if (!production && (line.endsWith(" render [!]") || !derived && line.endsWith(" render error [!]"))) {
+                if (!production && (line.endsWith(" render [!]") || line.endsWith(" render error [!]"))) {
                     lines.add(line);
                 }
             }
@@ -859,6 +813,9 @@ public final class ErrorBoundariesBrowserTest {
 
     private static class Probe extends NativeView
             implements OnComponentDidMount, OnComponentDidUpdate, OnComponentWillUnmount {
+        @Nullable
+        JsError _caughtError;
+
         @JsConstructor
         Probe(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -890,8 +847,7 @@ public final class ErrorBoundariesBrowserTest {
                     event("render");
                     return children;
                 }
-                final var state = state();
-                final var error = null == state ? null : Js.<JsError>uncheckedCast(state.get("error"));
+                final var error = _caughtError;
                 if (null != error && !Boolean.TRUE.equals(inputs.get("forceRetry"))) {
                     event("render error");
                     final var fallback = inputs.get("fallback");
@@ -948,7 +904,6 @@ public final class ErrorBoundariesBrowserTest {
             final var observer = inputs.get("observeCatch");
             if (null != observer) {
                 Js.<ObserveCatch>uncheckedCast(observer).accept(error);
-                return;
             }
             if (Boolean.TRUE.equals(inputs.get("silentCatch"))) {
                 return;
@@ -959,11 +914,11 @@ public final class ErrorBoundariesBrowserTest {
             }
             if ("RetryErrorBoundary".equals(inputs.get("name"))) {
                 event("componentDidCatch [!]");
-                setState(JsPropertyMap.of());
             } else {
                 event("componentDidCatch");
-                setState(JsPropertyMap.of("error", error));
+                _caughtError = error;
             }
+            invalidate();
         }
     }
 

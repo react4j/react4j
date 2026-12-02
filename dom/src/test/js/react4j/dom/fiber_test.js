@@ -16,8 +16,7 @@ testSuite({
   testClassLifecycles() { Classes.run('production' === Mode.environment); },
   testFiberIdentity() { return Fiber.run(); },
   testInterruptedSuspense() { Fiber.interruptedSuspense(); },
-  testOrderedStateQueue() { return Fiber.orderedStateQueue(); },
-  testLegacyStateCallbacks() { Fiber.legacyStateCallbacks(); },
+  testOrderedInvalidations() { return Fiber.orderedInvalidations(); },
   testExpiredRoots() { Fiber.expiredRoots(); },
   testReconcilerDiagnostics() { ReconcilerDiagnostics.run('production' === Mode.environment); },
 });

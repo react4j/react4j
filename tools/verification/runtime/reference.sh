@@ -13,6 +13,11 @@ cp "$root/$tests"/{ChildReconciliationTest.java,CleanClientElementsBrowserTest.j
 cp "$root/$suite" "$destination/$suite"
 cp "$root/$(dirname "$suite")/forms_test.js" "$destination/$(dirname "$suite")/"
 cd "$destination"
+# React 16.6 expresses an ordinary invalidation as an empty patch. Its
+# snapshot hook also receives a previous-state argument that these fixtures ignore.
+for fixture in "$tests/RuntimeBrowserTest.java" "$tests/RuntimeParityBrowserTest.java"; do
+  sed -i 's/\binvalidate();/setState(JsPropertyMap.of());/g; /public @Nullable Object getSnapshotBeforeUpdate(/,+1s/previousInputs)/previousInputs, JsPropertyMap<@Nullable Object> unusedState)/' "$fixture"
+done
 core_tests=core/src/test/java/react4j
 cp "$root/$core_tests/ElementBrowserTest.java" "$core_tests/"
 # Read the same element records and active owner through the bindings shipped with React 16.6.

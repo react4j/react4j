@@ -119,8 +119,8 @@ public final class IsolatedTimingTest {
                 case 16 -> lazyTiming(f);
                 case 17 -> {
                     final var component = f.named("Component");
-                    final var node = f.view(component, null)
-                            .input("didMount", (Consumer<Probe>) view -> view.setState(FixtureValues.of("step", 2)));
+                    final var node =
+                            f.view(component, null).input("didMount", (Consumer<Probe>) view -> view.invalidate());
                     f.harness.memory.flushSync(() -> f.root.render(node, null));
                     f.measuredInOrder(
                             "Component [mount]",
@@ -176,15 +176,15 @@ public final class IsolatedTimingTest {
         final var b = FixtureElement.withRef(f.view(f.named("B"), null), refB);
         f.render(f.parent(array(f.parent(f.parent(a)), f.parent(b))));
         f.timeline.reset();
-        setState(refA);
-        setState(refB);
+        invalidate(refA);
+        invalidate(refB);
         f.harness.flush();
         f.measuredInOrder("A [update]", "B [update]", "(Committing Changes)");
         f.excludes("Parent [update]");
     }
 
-    private static void setState(JsPropertyMap<@Nullable Object> ref) {
-        Js.<Probe>uncheckedCast(Objects.requireNonNull(ref.get("current"))).setState(FixtureValues.of());
+    private static void invalidate(JsPropertyMap<@Nullable Object> ref) {
+        Js.<Probe>uncheckedCast(Objects.requireNonNull(ref.get("current"))).invalidate();
     }
 
     private static void cascading(Fixture f, boolean secondRoot) {
@@ -193,7 +193,7 @@ public final class IsolatedTimingTest {
             if (secondRoot) {
                 other.render(f.child(), null);
             } else {
-                view.setState(FixtureValues.of());
+                view.invalidate();
             }
         });
         f.render(secondRoot ? target : f.parent(target));
@@ -314,8 +314,9 @@ public final class IsolatedTimingTest {
         equal(1, f.count("B.componentDidUpdate"));
         f.timeline.reset();
         f.render(f.parent(array(a.dup(), b.dup(), a.dup(), b.dup().input("didUpdate", (Consumer<Probe>) view -> {
-            if (null == Objects.requireNonNull(view.state()).get("cascaded")) {
-                view.setState(FixtureValues.of("cascaded", true));
+            if (!view.cascaded) {
+                view.cascaded = true;
+                view.invalidate();
             }
         }))));
         f.measuredInOrder(
@@ -543,17 +544,14 @@ public final class IsolatedTimingTest {
 
     private static final class Probe extends NativeView
             implements OnComponentDidMount, OnComponentDidUpdate, OnComponentWillUnmount {
+        private boolean cascaded;
+
         @JsConstructor
         Probe(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of());
             final var hooks = inputs.get("hooks");
             if (null != hooks) {
-                final Hook initial = () -> {
-                    if ("state".equals(hooks)) {
-                        setState(FixtureValues.of());
-                    }
-                };
+                final Hook initial = () -> {};
                 final var record = props(this);
                 record.set("UNSAFE_componentWillMount", initial);
                 record.set("UNSAFE_componentWillReceiveProps", initial);
@@ -599,6 +597,8 @@ public final class IsolatedTimingTest {
     }
 
     private static final class Boundary extends NativeView implements OnComponentDidCatch {
+        private boolean caught;
+
         @JsConstructor
         Boundary(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -606,12 +606,13 @@ public final class IsolatedTimingTest {
 
         @Override
         public void componentDidCatch(JsError error, ReactErrorInfo info) {
-            setState(FixtureValues.of("error", error));
+            caught = true;
+            invalidate();
         }
 
         @Override
         public ReactNode render() {
-            return Js.uncheckedCast(requireInputs().get(null == state() ? "child" : "fallback"));
+            return Js.uncheckedCast(requireInputs().get(caught ? "fallback" : "child"));
         }
     }
 }

@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Objects;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
-import jsinterop.annotations.JsPackage;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -45,11 +43,6 @@ final class CompositeDiagnosticsBrowserTest {
         legacyContext(host);
         cleanModes(host);
         morphingChildren(host);
-        replacementState(host);
-        prototypeState(host);
-        receivePropsUpdates(host);
-        shallowUpdates(host);
-        stateCallbacks(host);
         stableClassElement(host);
         classDefaultInputs(host);
         refsOnBailout(host);
@@ -147,7 +140,7 @@ final class CompositeDiagnosticsBrowserTest {
             diagnostics(
                     production,
                     () -> render(wrapper, host),
-                    "triggering nested component updates from render is not allowed.");
+                    "Triggering nested component updates from render is not allowed.");
             equal("nested", nested.getTextContent());
             diagnostics(true, () -> render(wrapper.dup(), host));
         } finally {
@@ -166,13 +159,8 @@ final class CompositeDiagnosticsBrowserTest {
         diagnostics(
                 production,
                 () -> instance[0] = Js.uncheckedCast(Renderer.render(wrapper, Js.uncheckedCast(host), null)),
-                "Cannot call setState() inside getChildContext()");
+                "Cannot request a render inside getChildContext()");
         check(2 == renders[0], "Updating in getChildContext renders twice");
-        equal(
-                "updated",
-                Js.asString(Objects.requireNonNull(
-                                Objects.requireNonNull(instance[0]).state())
-                        .get("text")));
         equal("updated", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
         diagnostics(true, () -> render(wrapper, host));
@@ -184,7 +172,7 @@ final class CompositeDiagnosticsBrowserTest {
         for (final var force : List.of(true, false)) {
             final var child = new ClassView[1];
             final var renders = new int[1];
-            final var name = force ? "UnmountedForce" : "UnmountedState";
+            final var name = force ? "UnmountedForce" : "UnmountedInvalidation";
             final var element = ReactElement.createViewElement(type(name, ClassView::new))
                     .input("renders", renders)
                     .input("instance", child);
@@ -197,8 +185,8 @@ final class CompositeDiagnosticsBrowserTest {
             diagnostics(
                     production,
                     () -> performUpdate(instance, force),
-                    "Can't call setState (or forceUpdate) on an unmounted component.",
-                    force ? "    in UnmountedForce" : "    in UnmountedState\n    in span");
+                    "Can't request a render on an unmounted component.",
+                    force ? "    in UnmountedForce" : "    in UnmountedInvalidation\n    in span");
             check(2 == renders[0], "Updates after unmount leave the disposed component alone");
             diagnostics(true, () -> performUpdate(instance, force));
         }
@@ -208,7 +196,7 @@ final class CompositeDiagnosticsBrowserTest {
         if (force) {
             instance.forceUpdate();
         } else {
-            instance.setState(JsPropertyMap.of("value", "next"));
+            instance.invalidate();
         }
     }
 
@@ -434,187 +422,6 @@ final class CompositeDiagnosticsBrowserTest {
         check(node == refs.get("x"), "The string ref tracks the current host node");
     }
 
-    private static void replacementState(Browser.Element host) {
-        final var child = new ClassView[1];
-        final var element = ReactElement.createViewElement(type("ReplacementState", ClassView::new))
-                .input("instance", child);
-        render(element, host);
-        final var view = Objects.requireNonNull(child[0]);
-        view.setState(JsPropertyMap.of("x", "initial"));
-        final var replacement = JsPropertyMap.<@Nullable Object>of("y", "replacement");
-        final var called = new boolean[1];
-        view.replaceStateWithCallback(replacement, () -> {
-            called[0] = true;
-            check(view.state() == replacement, "The callback sees the exact replacement");
-        });
-        check(called[0], "The replacement callback is committed");
-        check(!Objects.requireNonNull(view.state()).has("x"), "Replacing state drops old keys");
-        equal("replacement", Js.asString(Objects.requireNonNull(view.state()).get("y")));
-        ReactDOM.unmountComponentAtNode(host);
-    }
-
-    private static void prototypeState(Browser.Element host) {
-        final var prototype = JsPropertyMap.of("marker", (Predicate) () -> Boolean.TRUE);
-        final var first = stateWithPrototype(prototype, "first");
-        final var type = type("StatePrototype", ClassView::new);
-        final var instance = new ClassView[1];
-        render(ReactElement.createViewElement(type).input("state", first).input("instance", instance), host);
-        final var view = Objects.requireNonNull(instance[0]);
-        assertStateValue(view, "first", true);
-        final var second = stateWithPrototype(prototype, "second");
-        view.replaceStateWithCallback(second, null);
-        assertStateValue(view, "second", true);
-        check(view.state() == second, "Replacement preserves the state object and its prototype");
-        view.setState(JsPropertyMap.of("value", "third"));
-        assertStateValue(view, "third", false);
-        final var fifth = stateWithPrototype(prototype, "fifth");
-        ReactDOM.batchedUpdates(() -> {
-            view.setState(JsPropertyMap.of("value", "fourth"));
-            view.replaceStateWithCallback(fifth, null);
-        });
-        check(view.state() == fifth, "The final replacement adopts its object when batched");
-        final var sixth = stateWithPrototype(prototype, "sixth");
-        ReactDOM.batchedUpdates(() -> {
-            view.replaceStateWithCallback(sixth, null);
-            view.setState(JsPropertyMap.of("value", "seventh"));
-        });
-        assertStateValue(view, "seventh", false);
-        ReactDOM.unmountComponentAtNode(host);
-    }
-
-    private static JsPropertyMap<@Nullable Object> stateWithPrototype(JsPropertyMap<?> prototype, String value) {
-        final var state = createObject(prototype);
-        state.set("value", value);
-        return state;
-    }
-
-    private static void assertStateValue(ClassView view, String value, boolean hasPrototypeMethod) {
-        final var state = Objects.requireNonNull(view.state());
-        equal(value, Js.asString(state.get("value")));
-        final var method = state.get("marker");
-        if (hasPrototypeMethod) {
-            check(
-                    Boolean.TRUE.equals(Js.<Predicate>uncheckedCast(Objects.requireNonNull(method))
-                            .shouldUpdate()),
-                    "The inherited state method is callable");
-        } else {
-            check(null == method, "Merging a new state into a plain object drops prototype methods");
-        }
-    }
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Object.create")
-    private static native JsPropertyMap<@Nullable Object> createObject(JsPropertyMap<?> prototype);
-
-    private static void receivePropsUpdates(Browser.Element host) {
-        for (final var batched : List.of(true, false)) {
-            final var captures = new ClassView[1];
-            final var renders = new int[1];
-            final var element = ReactElement.createViewElement(type("ReceivingClass", ClassView::new))
-                    .input("state", JsPropertyMap.of("updated", false))
-                    .input("instance", captures)
-                    .input("renders", renders)
-                    .input("next", "zero")
-                    .input("receive", (WillReceive) next -> {
-                        equal("one", Js.asString(properties(next).get("next")));
-                        check(1 == renders[0], "The receive hook precedes the next render");
-                        Objects.requireNonNull(captures[0]).setState(JsPropertyMap.of("updated", true));
-                        check(1 == renders[0], "Updating state inside the receive hook does not render eagerly");
-                    });
-            render(element, host);
-            check(1 == renders[0], "The mount renders once");
-            final var view = Objects.requireNonNull(captures[0]);
-            check(
-                    Boolean.FALSE.equals(Objects.requireNonNull(view.state()).get("updated")),
-                    "Mount uses initial state");
-            final Runnable update = () -> render(element.dup().input("next", "one"), host);
-            if (batched) {
-                ReactDOM.batchedUpdates(update::run);
-            } else {
-                update.run();
-            }
-            check(2 == renders[0], "The state update joins the prop-driven render");
-            check(
-                    Boolean.TRUE.equals(Objects.requireNonNull(view.state()).get("updated")),
-                    "Update state is committed");
-            ReactDOM.unmountComponentAtNode(host);
-        }
-    }
-
-    private static void shallowUpdates(Browser.Element host) {
-        final var captures = new ClassView[1];
-        final var renders = new int[1];
-        final var first = new Object[] {"one"};
-        final var element = ReactElement.createViewElement(type("ShallowClass", ClassView::new))
-                .input("state", JsPropertyMap.of("nested", first))
-                .input("instance", captures)
-                .input("renders", renders)
-                .input("label", "zero")
-                .input("predicate", (UpdateCheck) (next, state) -> {
-                    final var view = Objects.requireNonNull(captures[0]);
-                    return !Objects.equals(
-                                    view.requireInputs().get("label"),
-                                    properties(next).get("label"))
-                            || Objects.requireNonNull(view.state()).get("nested")
-                                    != properties(state).get("nested");
-                });
-        render(element, host);
-        check(1 == renders[0], "Initial mount renders once");
-        render(element.dup(), host);
-        check(1 == renders[0], "A new props map containing the same shallow values is skipped");
-        final var view = Objects.requireNonNull(captures[0]);
-        view.setState(JsPropertyMap.of("nested", first));
-        check(1 == renders[0], "Reusing the same state value bails out");
-        first[0] = "mutated";
-        view.setState(JsPropertyMap.of("nested", first));
-        check(1 == renders[0], "The same nested reference remains shallow-equal");
-        view.setState(JsPropertyMap.of("nested", new Object[] {"mutated"}));
-        check(2 == renders[0], "Replacing a nested value renders even when contents match");
-        render(element.dup().input("label", "new prop"), host);
-        check(3 == renders[0], "A changed prop forces a render");
-        render(element.dup().input("label", "new prop"), host);
-        check(3 == renders[0], "Repeating the changed prop skips the render");
-        view.setState(JsPropertyMap.of("nested", new Object[] {"new value"}));
-        check(4 == renders[0], "A changed state field renders again");
-        ReactDOM.unmountComponentAtNode(host);
-    }
-
-    private static void stateCallbacks(Browser.Element host) {
-        final var element = ReactElement.createViewElement(type("StateCallbackClass", ClassView::new));
-        final var captures = new ClassView[1];
-        final var callCount = new int[] {-1};
-        final var mounting = element.dup().input("instance", captures).input("willMountHook", (Visit) view ->
-                view.setStateWithCallback(JsPropertyMap.of("mounted", "updated"), () -> {
-                    equal(
-                            "updated",
-                            Js.asString(Objects.requireNonNull(view.state()).get("mounted")));
-                    callCount[0] = 0;
-                }));
-        render(mounting, host);
-        check(0 == callCount[0], "A mount-time update invokes its callback with current state");
-        ReactDOM.unmountComponentAtNode(host);
-
-        final var predicateCalls = new int[1];
-        final var renders = new int[1];
-        final var bailout = element.dup()
-                .input("instance", captures)
-                .input("renders", renders)
-                .input("predicate", (Predicate) () -> {
-                    predicateCalls[0]++;
-                    return Boolean.FALSE;
-                });
-        render(bailout, host);
-        check(0 == predicateCalls[0], "The predicate does not run on mount");
-        final var view = Objects.requireNonNull(captures[0]);
-        callCount[0] = -1;
-        view.setStateWithCallback(JsPropertyMap.of("updated", "committed"), observeArguments((Arguments) length -> {
-            callCount[0] = length;
-            equal("committed", Js.asString(Objects.requireNonNull(view.state()).get("updated")));
-        }));
-        check(1 == predicateCalls[0] && 1 == renders[0], "The state commits despite the render bailout");
-        check(0 == callCount[0], "The callback is called without arguments");
-        ReactDOM.unmountComponentAtNode(host);
-    }
-
     private static void stableClassElement(Browser.Element host) {
         final var renders = new int[1];
         final var type = type("StableClass", ClassView::new);
@@ -727,15 +534,15 @@ final class CompositeDiagnosticsBrowserTest {
             final var tree = ReactElement.createViewElement(provider)
                     .input("child", retained)
                     .input("instance", capture)
-                    .input("stateContext", true)
-                    .input("state", JsPropertyMap.of("theme", "outer"));
+                    .input("stateContext", true);
             render(tree, host);
             equal("outer|default|", host.getTextContent());
             final var committed = Objects.requireNonNull(host.getFirstElementChild());
             committed.setTextContent("external");
             properties(committed).set("id", "external");
             final var view = Objects.requireNonNull(capture[0]);
-            view.setState(JsPropertyMap.of("theme", "changed"));
+            view._theme = "changed";
+            view.invalidate();
             equal("changed|default|", host.getTextContent());
             check(committed == host.getFirstElementChild(), "Context updates preserve the committed child host");
             equal("external", committed.getId());
@@ -752,20 +559,15 @@ final class CompositeDiagnosticsBrowserTest {
             final var fixture = ReactElement.createViewElement(type("ConstructorUpdate", ClassView::new))
                     .input("instance", capture)
                     .input("renders", renders)
-                    .input("state", JsPropertyMap.of("count", "initial"))
                     .input("constructorUpdate", (Visit) view -> {
                         if (force) {
                             view.forceUpdateWithCallback(() -> callbacks[0]++);
                         } else {
-                            view.setStateWithCallback(JsPropertyMap.of("count", "queued"), () -> callbacks[0]++);
+                            view.invalidateWithCallback(() -> callbacks[0]++);
                         }
                     });
             for (int mount = 0; mount < 2; mount++) {
                 render(fixture, host);
-                final var view = Objects.requireNonNull(capture[0]);
-                equal(
-                        "initial",
-                        Js.asString(Objects.requireNonNull(view.state()).get("count")));
                 ReactDOM.unmountComponentAtNode(host);
             }
             check(2 == renders[0] && 0 == callbacks[0], "Constructor update requests are ignored on each mount");
@@ -784,7 +586,7 @@ final class CompositeDiagnosticsBrowserTest {
                             null != mounted[0] && mounted[0] == host.getFirstElementChild(),
                             "The old host remains attached during componentWillUnmount");
                     unmounts[0]++;
-                    view.setStateWithCallback(JsPropertyMap.of("value", "update"), () -> callbacks[0]++);
+                    view.invalidateWithCallback(() -> callbacks[0]++);
                 });
         render(element, host);
         diagnostics(true, () -> ReactDOM.unmountComponentAtNode(host));
@@ -832,7 +634,7 @@ final class CompositeDiagnosticsBrowserTest {
         final var unmounts = new int[1];
         final var leaf = ReactElement.createViewElement(type("FailingUnmount", ClassView::new))
                 .input("unmountHook", (Visit) view -> {
-                    Objects.requireNonNull(capture[0]).setState(JsPropertyMap.of("late", true));
+                    Objects.requireNonNull(capture[0]).invalidate();
                     unmounts[0]++;
                     throw new IllegalStateException("expected unmount failure");
                 });
@@ -882,8 +684,7 @@ final class CompositeDiagnosticsBrowserTest {
         final var tree = ReactElement.createViewElement(type)
                 .input("instance", views)
                 .input("renders", renders)
-                .input("pureText", first)
-                .input("state", JsPropertyMap.of("type", "mushrooms"));
+                .input("pureText", first);
         render(tree, host);
         final var view = Objects.requireNonNull(views[0]);
         check(
@@ -898,12 +699,9 @@ final class CompositeDiagnosticsBrowserTest {
         render(tree.dup().input("pureText", second), host);
         equal("morel", host.getTextContent());
         check(2 == renders[0], "An in-place item update retains its props identity");
-        view.setState(JsPropertyMap.of("type", "mushrooms"));
-        equal("morel", host.getTextContent());
-        check(2 == renders[0], "Equal state values preserve the bailout");
-        view.setState(JsPropertyMap.of("type", "portobello mushrooms"));
+        view.invalidate();
         equal("portobello", host.getTextContent());
-        check(3 == renders[0], "Changing a state value renders again");
+        check(3 == renders[0], "Explicit invalidation renders again");
         ReactDOM.unmountComponentAtNode(host);
 
         final var override = ReactElement.createViewElement(pureType("PureOverride"))
@@ -948,24 +746,6 @@ final class CompositeDiagnosticsBrowserTest {
         void read(Object value);
     }
 
-    @JsMethod
-    private static native NativeView.StateCallback observeArguments(Arguments observer);
-
-    @JsFunction
-    private interface Arguments {
-        void count(int length);
-    }
-
-    @JsFunction
-    private interface UpdateCheck {
-        boolean compare(Object inputs, Object state);
-    }
-
-    @JsFunction
-    private interface WillReceive {
-        void apply(Object inputs);
-    }
-
     @JsFunction
     private interface WillReceiveContext {
         void apply(Object inputs, Object context);
@@ -982,21 +762,21 @@ final class CompositeDiagnosticsBrowserTest {
     }
 
     private static final class MorphingView extends NativeView {
+        private boolean _alternate;
+
         @JsConstructor
         MorphingView(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(JsPropertyMap.of("alternate", false));
         }
 
         void toggle() {
-            final var previous =
-                    Boolean.TRUE.equals(Objects.requireNonNull(state()).get("alternate"));
-            setState(JsPropertyMap.of("alternate", !previous));
+            _alternate = !_alternate;
+            invalidate();
         }
 
         @Override
         public ReactNode render() {
-            final var tag = Boolean.TRUE.equals(Objects.requireNonNull(state()).get("alternate")) ? "b" : "a";
+            final var tag = _alternate ? "b" : "a";
             return ReactElement.createHostElement(
                     tag, null, "x", JsPropertyMap.of("onClick", (Click) ignored -> toggle()));
         }
@@ -1048,14 +828,13 @@ final class CompositeDiagnosticsBrowserTest {
     }
 
     private static final class ClassView extends NativeView implements OnComponentDidMount, OnComponentWillUnmount {
+        private String _theme = "outer";
+        private String _text = "initial";
+
         @JsConstructor
         ClassView(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
             final var instance = properties(this);
-            final var initial = inputs.get("state");
-            if (null != initial) {
-                applyState(Js.uncheckedCast(initial));
-            }
             if (inputs.has("instance")) {
                 ((ClassView[]) Objects.requireNonNull(inputs.get("instance")))[0] = this;
             }
@@ -1075,11 +854,8 @@ final class CompositeDiagnosticsBrowserTest {
                         (ignored, context) -> receive.read(context));
             }
             if (inputs.has("stateContext")) {
-                instance.set("getChildContext", (Provider) () -> JsPropertyMap.of(
-                        "theme", Objects.requireNonNull(state()).get("theme"), "omitted", "ignored"));
-            }
-            if (inputs.has("receive")) {
-                instance.set("UNSAFE_componentWillReceiveProps", inputs.get("receive"));
+                instance.set(
+                        "getChildContext", (Provider) () -> JsPropertyMap.of("theme", _theme, "omitted", "ignored"));
             }
             if (inputs.has("willMountHook")) {
                 final var hook = Js.<Visit>uncheckedCast(Objects.requireNonNull(inputs.get("willMountHook")));
@@ -1094,15 +870,14 @@ final class CompositeDiagnosticsBrowserTest {
                 instance.set("getChildContext", inputs.get("context"));
             }
             if (inputs.has("willMount")) {
-                instance.set("UNSAFE_componentWillMount", (Hook) () -> setState(JsPropertyMap.of("text", "prepared")));
-                instance.set("getChildContext", (Provider) () -> JsPropertyMap.of(
-                        "theme", Objects.requireNonNull(state()).get("text")));
+                instance.set("UNSAFE_componentWillMount", (Hook) () -> _text = "prepared");
+                instance.set("getChildContext", (Provider) () -> JsPropertyMap.of("theme", _text));
             }
             if (inputs.has("updateContext")) {
-                applyState(JsPropertyMap.of("text", "initial"));
                 instance.set("getChildContext", (Provider) () -> {
-                    if ("initial".equals(Objects.requireNonNull(state()).get("text"))) {
-                        setState(JsPropertyMap.of("text", "updated"));
+                    if ("initial".equals(_text)) {
+                        _text = "updated";
+                        invalidate();
                     }
                     return null;
                 });
@@ -1164,7 +939,7 @@ final class CompositeDiagnosticsBrowserTest {
             if (inputs.has("updateContext")) {
                 final var renders = (int[]) Objects.requireNonNull(inputs.get("updateContext"));
                 renders[0]++;
-                return text("div", Objects.requireNonNull(state()).get("text"));
+                return text("div", _text);
             }
             return text("div", inputs.get("label"));
         }

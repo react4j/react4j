@@ -363,7 +363,7 @@ public final class IsolatedSuspenseTest {
                 s.time(100);
                 s.yields("Promise resolved [B:1]", "B:1", "Unmount [Loading...]", "Mount [B:1]");
                 s.visible("AB:1C");
-                Objects.requireNonNull(s.stateful).setState(FixtureValues.of("step", 2));
+                Objects.requireNonNull(s.stateful).changeStep(2);
                 s.yields("Suspend! [B:2]", "Loading...", "Mount [Loading...]");
                 s.visible("Loading...");
                 s.time(100);
@@ -385,7 +385,7 @@ public final class IsolatedSuspenseTest {
                 s.render(app.dup());
                 s.yields("Stateful: 1", "Suspend! [B]", "Loading...");
                 s.visible("Loading...");
-                Objects.requireNonNull(s.stateful).setState(FixtureValues.of("step", 2));
+                Objects.requireNonNull(s.stateful).changeStep(2);
                 s.yields("Stateful: 2", "Suspend! [B]", "Loading...");
                 s.visible("Loading...");
                 s.time(1000);
@@ -407,12 +407,12 @@ public final class IsolatedSuspenseTest {
                 s.flush();
                 s.yields("Step: 1");
                 s.visible("Step: 1");
-                Objects.requireNonNull(s.stateful).setState(FixtureValues.of("step", 2));
+                Objects.requireNonNull(s.stateful).changeStep(2);
                 s.flush();
                 s.yields("Suspend! [Step: 2]", "Loading...");
                 s.time(500);
                 s.visible("Loading...");
-                Objects.requireNonNull(s.stateful).setState(FixtureValues.of("step", 3));
+                Objects.requireNonNull(s.stateful).changeStep(3);
                 s.flush();
                 s.yields("Suspend! [Step: 3]");
                 s.visible("Loading...");
@@ -622,10 +622,16 @@ public final class IsolatedSuspenseTest {
 
     private static final class Subject extends NativeView
             implements OnComponentDidMount, OnComponentDidUpdate, OnComponentWillUnmount {
+        private int step = 1;
+
+        void changeStep(int step) {
+            this.step = step;
+            invalidate();
+        }
+
         @JsConstructor
         Subject(JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
-            applyState(FixtureValues.of("step", 1));
         }
 
         private Scenario scenario() {
@@ -638,7 +644,6 @@ public final class IsolatedSuspenseTest {
 
         private String label() {
             final var name = FixtureValues.stringValue(requireInputs().get("name"));
-            final var step = Objects.requireNonNull(state()).get("step");
             return switch (mode()) {
                 case "suspending" -> name + ":" + step;
                 case "plain", "step" -> name + ": " + step;

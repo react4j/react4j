@@ -212,15 +212,7 @@ final class ViewGenerator {
 
         for (final ScheduleRenderDescriptor element : descriptor.getScheduleRenderDescriptors()) {
             final var method = GeneratorUtil.overrideMethod(processingEnv, typeElement, element.getMethod());
-            if (element.skipShouldViewUpdate()) {
-                method.addStatement("$N.forceUpdate()", NATIVE_VIEW_FIELD);
-            } else {
-                method.addStatement(
-                        "$N.setState( $T.uncheckedCast( $T.of() ) )",
-                        NATIVE_VIEW_FIELD,
-                        JS_CLASSNAME,
-                        JS_PROPERTY_MAP_CLASSNAME);
-            }
+            method.addStatement("$N.requestRender( $L )", NATIVE_VIEW_FIELD, element.skipShouldViewUpdate());
             builder.addMethod(method.build());
         }
         if (descriptor.trackRender()) {
@@ -274,14 +266,11 @@ final class ViewGenerator {
         }
 
         if (descriptor.trackRender()) {
-            builder.addField(FieldSpec.builder(
-                            TypeName.BOOLEAN, FRAMEWORK_INTERNAL_PREFIX + "scheduledDebugStateUpdate", Modifier.PRIVATE)
-                    .build());
             builder.addMethod(buildOnRenderDepsChange(descriptor).build());
             builder.addMethod(buildGetRenderObserver(descriptor).build());
             builder.addMethod(buildGetComponentId().build());
             builder.addMethod(buildGetComponentName().build());
-            builder.addMethod(buildStoreDebugDataAsState().build());
+            builder.addMethod(buildPublishDebugData().build());
         }
 
         if (descriptor.shouldGenerateLiteLifecycle()) {
@@ -526,7 +515,7 @@ final class ViewGenerator {
             final var block = CodeBlock.builder();
             block.beginControlFlow(
                     "if ( $T.shouldStoreDebugDataAsState() && $T.areSpiesEnabled() )", REACT_CLASSNAME, AREZ_CLASSNAME);
-            block.addStatement("$N()", FRAMEWORK_INTERNAL_PREFIX + "storeDebugDataAsState");
+            block.addStatement("$N()", FRAMEWORK_INTERNAL_PREFIX + "publishDebugData");
             block.endControlFlow();
             method.addCode(block.build());
         }
@@ -660,7 +649,7 @@ final class ViewGenerator {
             final var block = CodeBlock.builder();
             block.beginControlFlow(
                     "if ( $T.shouldStoreDebugDataAsState() && $T.areSpiesEnabled() )", REACT_CLASSNAME, AREZ_CLASSNAME);
-            block.addStatement("$N()", FRAMEWORK_INTERNAL_PREFIX + "storeDebugDataAsState");
+            block.addStatement("$N()", FRAMEWORK_INTERNAL_PREFIX + "publishDebugData");
             block.endControlFlow();
             method.addCode(block.build());
         }
@@ -822,42 +811,22 @@ final class ViewGenerator {
                 .returns(OBSERVER_CLASSNAME);
     }
 
-    private static MethodSpec.Builder buildStoreDebugDataAsState() {
-        final var method = MethodSpec.methodBuilder(FRAMEWORK_INTERNAL_PREFIX + "storeDebugDataAsState")
+    private static MethodSpec.Builder buildPublishDebugData() {
+        final var method = MethodSpec.methodBuilder(FRAMEWORK_INTERNAL_PREFIX + "publishDebugData")
                 .addModifiers(Modifier.PRIVATE);
 
-        final var block = CodeBlock.builder();
-        final var flag = FRAMEWORK_INTERNAL_PREFIX + "scheduledDebugStateUpdate";
-        block.beginControlFlow("if ( $N )", flag);
-        block.addStatement("$N = false", flag);
-        block.nextControlFlow("else");
-        block.addStatement(
-                "final var newState = $T.<$T>uncheckedCast( $T.of() )",
+        method.addStatement(
+                "final var debugData = $T.<$T>uncheckedCast( $T.of() )",
                 JS_CLASSNAME,
                 JS_PROPERTY_MAP_T_OBJECT_CLASSNAME,
                 JS_PROPERTY_MAP_CLASSNAME);
-        // Present id as state. Useful to track when instance ids change.
-        block.addStatement("newState.set( $S, $N() )", "Arez.id", FRAMEWORK_INTERNAL_PREFIX + "getComponentId");
-        block.addStatement("newState.set( $S, $N() )", "Arez.name", FRAMEWORK_INTERNAL_PREFIX + "getComponentName");
-
-        block.addStatement(
-                "$T.collectDependencyDebugData( $N(), newState )",
+        method.addStatement("debugData.set( $S, $N() )", "Arez.id", FRAMEWORK_INTERNAL_PREFIX + "getComponentId");
+        method.addStatement("debugData.set( $S, $N() )", "Arez.name", FRAMEWORK_INTERNAL_PREFIX + "getComponentName");
+        method.addStatement(
+                "$T.collectDependencyDebugData( $N(), debugData )",
                 INTROSPECT_UTIL_CLASSNAME,
                 FRAMEWORK_INTERNAL_PREFIX + "getRenderObserver");
-
-        final var onUpdateBlock = CodeBlock.builder();
-        onUpdateBlock.beginControlFlow(
-                "if ( $T.prepareStateUpdate( newState, $N.state() ) )", INTROSPECT_UTIL_CLASSNAME, NATIVE_VIEW_FIELD);
-        onUpdateBlock.addStatement("$N.setState( newState )", NATIVE_VIEW_FIELD);
-        // Force an update so do not go through shouldComponentUpdate() as that would be wasted cycles.
-        onUpdateBlock.addStatement("$N.forceUpdate()", NATIVE_VIEW_FIELD);
-        onUpdateBlock.addStatement("$N = true", flag);
-        onUpdateBlock.endControlFlow();
-        block.add(onUpdateBlock.build());
-        block.endControlFlow();
-
-        method.addCode(block.build());
-
+        method.addStatement("$N.publishDebugData( debugData )", NATIVE_VIEW_FIELD);
         return method;
     }
 
@@ -868,15 +837,7 @@ final class ViewGenerator {
         final var outer = CodeBlock.builder();
         outer.beginControlFlow("if ( $T.IDLE == $N )", VIEW_STATE_CLASSNAME, STATE_FIELD);
         outer.addStatement("$N = $T.SCHEDULED", STATE_FIELD, VIEW_STATE_CLASSNAME);
-        if (descriptor.hasObservableInputs()) {
-            outer.addStatement(
-                    "$N.setState( $T.uncheckedCast( $T.of() ) )",
-                    NATIVE_VIEW_FIELD,
-                    JS_CLASSNAME,
-                    JS_PROPERTY_MAP_CLASSNAME);
-        } else {
-            outer.addStatement("$N.forceUpdate()", NATIVE_VIEW_FIELD);
-        }
+        outer.addStatement("$N.requestRender( $L )", NATIVE_VIEW_FIELD, !descriptor.hasObservableInputs());
         outer.endControlFlow();
         method.addCode(outer.build());
         return method;
@@ -1309,8 +1270,6 @@ final class ViewGenerator {
                 .addModifiers(Modifier.FINAL, Modifier.PUBLIC)
                 .returns(Nullability.nullable(TypeName.get(Object.class)))
                 .addParameter(ParameterSpec.builder(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "prevInputs", Modifier.FINAL)
-                        .build())
-                .addParameter(ParameterSpec.builder(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "prevState", Modifier.FINAL)
                         .build());
         if (descriptor.hasDisposableInput()) {
             final var block = CodeBlock.builder();
