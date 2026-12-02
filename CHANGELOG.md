@@ -14,11 +14,12 @@
 * Inspect and highlight generated views and record component render timings with React Developer Tools in development and optimized production builds.
 * Expose generated view props and state on the JavaScript instance, including constructor-assigned state. Error boundaries receive React 16.6 component frames and development owner names.
 * Concurrent roots yield during rendering and commit DOM changes and refs together. Interactive updates flush before the next interactive event, and a Suspense boundary can keep its previous content while loading. When its promise resolves during a paused render, the root retries before rendering the remaining siblings or fallback.
+* Reuse unchanged utility fragment metadata across catalogue rebuilds while checking current providers and composing current source maps.
 * Avoid copying accumulated CSS when calculating utility fragment offsets.
 * Reuse effective Java method discovery within each CSS annotation-processing round.
 * Locate development module declarations with a direct prefix scan while preserving exact generated-input checks.
 * Reuse the most recent parsed stylesheet for URL discovery and rewriting while loading current source maps and asset URLs.
-* Reuse successful CSS asset URL checks for unchanged stylesheets and declarations. Continue checking current asset payloads and JavaScript link evidence.
+* Reuse successful CSS asset URL checks for unchanged stylesheets when the declared asset paths match, including across catalogue changes. Continue checking current asset payloads and JavaScript link evidence.
 * Speed up development JavaScript source-map assembly by scanning line breaks directly.
 * Add `css_compiled_provider` to reuse checked native utility provider bindings across compilations while preserving candidate diagnostics and complete authored source maps.
 * Collect CSS resources separately from J2CL JavaScript so Java-only edits can reuse CSS catalogue actions. Preserve complete authored source maps and compiler validations.

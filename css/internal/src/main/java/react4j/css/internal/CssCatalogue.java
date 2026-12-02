@@ -21,9 +21,26 @@ import org.jspecify.annotations.Nullable;
 
 /** The deterministic collection shared by one JavaScript link and its CSS variants. */
 public record CssCatalogue(Map<String, Resource> resources, String digest, Map<String, AssetResource> assets) {
-    private record Snapshot(Map<String, Path> files, CssCatalogue catalogue) {}
+    private record ParsedFragments(String source, CssFragments value) {}
+
+    private record Snapshot(
+            Map<String, Path> files,
+            CssCatalogue catalogue,
+            Map<String, ParsedFragments> fragments,
+            Map<String, ParsedFragments> priorFragments) {
+        @Nullable
+        ParsedFragments find(String name, String source) {
+            var current = fragments.get(name);
+            if (null != current && current.source().equals(source)) {
+                return current;
+            }
+            var prior = priorFragments.get(name);
+            return null != prior && prior.source().equals(source) ? prior : null;
+        }
+    }
 
     // Sequential workers retain one catalogue, checking current paths and contents on every request.
+    // Two successful fragment inventories cover alternating link graphs.
     private static @Nullable Snapshot last;
 
     public record Resource(CssResource metadata, String css, JsonObject map) {}
@@ -61,6 +78,7 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
         var definitions = new TreeMap<String, Resource>();
         var assets = new TreeMap<String, AssetResource>();
         var fragments = new ArrayList<CssFragments.Located>();
+        var parsedFragments = new TreeMap<String, ParsedFragments>();
         for (var entry : files.entrySet()) {
             String name = entry.getKey();
             String content = Objects.requireNonNull(contents.get(name));
@@ -70,7 +88,14 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
                 if (!files.containsKey(CssResource.path(requester))) {
                     throw new IllegalArgumentException("Utility fragments without requesting CSS metadata: " + name);
                 }
-                for (var fragment : CssFragments.read(content, requester).fragments()) {
+                var parsed = worker && null != previous ? previous.find(name, content) : null;
+                if (null == parsed) {
+                    parsed = new ParsedFragments(content, CssFragments.read(content, requester));
+                }
+                if (worker) {
+                    parsedFragments.put(name, parsed);
+                }
+                for (var fragment : parsed.value().fragments()) {
                     fragments.add(
                             new CssFragments.Located(fragment, entry.getValue().toString()));
                 }
@@ -108,7 +133,11 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
         }
         var catalogue = new CssCatalogue(CssFragments.merge(definitions, fragments), digest, assets);
         if (worker) {
-            last = new Snapshot(Map.copyOf(files), catalogue);
+            last = new Snapshot(
+                    Map.copyOf(files),
+                    catalogue,
+                    Map.copyOf(parsedFragments),
+                    null == previous ? Map.of() : previous.fragments());
         }
         return catalogue;
     }

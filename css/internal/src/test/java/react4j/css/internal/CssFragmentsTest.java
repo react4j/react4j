@@ -2,12 +2,19 @@ package react4j.css.internal;
 
 import static org.testng.Assert.*;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.testng.annotations.Test;
 
@@ -241,6 +248,129 @@ public final class CssFragmentsTest {
         } finally {
             delete(directory);
         }
+    }
+
+    @Test
+    public void workerMergesCurrentFragmentsWithCurrentProviderOrigins() throws Exception {
+        var directory = Files.createTempDirectory("worker-fragments-");
+        try {
+            var p = Files.createDirectory(directory.resolve("provider"));
+            var a = Files.createDirectory(directory.resolve("first"));
+            var b = Files.createDirectory(directory.resolve("second"));
+            String rules =
+                    "@utility-rules; @utility shared {padding:1rem;} @utility unique {padding:2rem;} @utility extra"
+                            + " {padding:3rem;}";
+            var shared = inlineFragment("shared", "0001", "1rem", rules);
+            var unique = inlineFragment("unique", "0002", "2rem", rules);
+            write(p, provider(), "");
+            write(a, consumer("demo.First", List.of(shared, unique)), "");
+            write(b, consumer("demo.Second", List.of(shared)), "");
+            fragments(a, "demo.First", List.of(shared, unique));
+            fragments(b, "demo.Second", List.of(shared));
+            String original = "package demo;\nimport react4j.css.UtilityCssLibrary;\n"
+                    + "@UtilityCssLibrary(\"\"\"\n    " + rules + "\"\"\")\nclass Rules {}\n";
+            setProviderOrigins(p, rules, original);
+            var originalMerge = workerProvider(p, a, b);
+            assertEquals(originalMerge.css(), shared.css() + unique.css());
+            int ruleColumn = rules.indexOf("@utility unique");
+            assertEquals(
+                    new SourceMap.Lookup(originalMerge.css(), originalMerge.map())
+                            .location(shared.css().length()),
+                    new SourceMap.Location("Rules.java", original, 3, 4 + ruleColumn));
+            assertEquals(workerProvider(p, b).css(), shared.css());
+
+            String updated = original.replace(
+                            "@UtilityCssLibrary(", "// Moved the authored rules.\n@UtilityCssLibrary(")
+                    .replace("    @utility-rules;", "        @utility-rules;");
+            setProviderOrigins(p, rules, updated);
+            var merged = workerProvider(p, a, b);
+            assertEquals(merged.css(), originalMerge.css());
+            assertEquals(merged.map().getAsJsonArray("sourcesContent").get(0).getAsString(), updated);
+            assertEquals(
+                    new SourceMap.Lookup(merged.css(), merged.map())
+                            .location(shared.css().length()),
+                    new SourceMap.Location("Rules.java", updated, 4, 8 + ruleColumn));
+
+            var moved = Files.move(a, directory.resolve("moved"));
+            write(p, provider().withFingerprint("2".repeat(64)), "");
+            var mismatch = expectThrows(IllegalArgumentException.class, () -> workerProvider(p, moved, b));
+            assertTrue(String.valueOf(mismatch.getMessage()).contains("fingerprint mismatch"), mismatch.getMessage());
+            assertTrue(String.valueOf(mismatch.getMessage())
+                    .contains(moved.resolve("demo/First.css.fragments.json").toString()));
+            write(p, provider(), "");
+            var changed = inlineFragment("extra", "0003", "3rem", rules);
+            write(moved, consumer("demo.First", List.of(shared, changed)), "");
+            fragments(moved, "demo.First", List.of(shared, changed));
+            assertEquals(workerProvider(p, moved, b).css(), shared.css() + changed.css());
+
+            var renamed = Files.createDirectory(directory.resolve("renamed"));
+            write(renamed, consumer("demo.Renamed", List.of(shared)), "");
+            Files.copy(b.resolve("demo/Second.css.fragments.json"), renamed.resolve("demo/Renamed.css.fragments.json"));
+            var wrongOwner = expectThrows(IllegalArgumentException.class, () -> workerProvider(p, renamed));
+            assertTrue(String.valueOf(wrongOwner.getMessage()).contains("requester"), wrongOwner.getMessage());
+            fragments(renamed, "demo.Renamed", List.of(shared));
+            assertEquals(workerProvider(p, renamed).css(), shared.css());
+        } finally {
+            delete(directory);
+        }
+    }
+
+    private static CssFragments.Fragment inlineFragment(String candidate, String order, String value, String rules) {
+        var fragment = fragment(candidate, order, value);
+        int column = rules.indexOf("@utility " + candidate);
+        var map = new SourceMap.Writer().append(fragment.css(), new SourceMap.Location("rules.css", rules, 0, column));
+        return new CssFragments.Fragment(
+                candidate,
+                order,
+                fragment.css(),
+                JsonParser.parseString(map.map("utility.css")).getAsJsonObject(),
+                fragment.metadata());
+    }
+
+    private static void setProviderOrigins(Path provider, String rules, String authored) throws Exception {
+        var path = provider.resolve(CssResource.path(OWNER) + ".map");
+        var map = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+        int offset = authored.indexOf(rules);
+        String prefix = authored.substring(0, offset);
+        var line = (int) prefix.chars().filter(c -> '\n' == c).count();
+        int column = offset - prefix.lastIndexOf('\n') - 1;
+        var origins = new SourceMap.Writer();
+        for (int i = 0; i < rules.length(); i++) {
+            origins.append(rules.substring(i, i + 1), new SourceMap.Location("Rules.java", authored, line, column + i));
+        }
+        SourceMap.addInput(
+                map,
+                "rules.css",
+                rules,
+                JsonParser.parseString(origins.map("rules.css")).getAsJsonObject());
+        Files.writeString(path, map.toString());
+    }
+
+    private static CssCatalogue.Resource workerProvider(Path... trees) throws Exception {
+        var inputs = new JsonArray();
+        for (var tree : trees) {
+            try (var paths = Files.walk(tree)) {
+                paths.filter(Files::isRegularFile).forEach(path -> {
+                    var entry = new JsonObject();
+                    entry.addProperty("path", path.toString());
+                    inputs.add(entry);
+                });
+            }
+        }
+        var request = new JsonObject();
+        request.add("inputs", inputs);
+        request.add("arguments", new JsonArray());
+        var response = new StringWriter();
+        var result = new ArrayList<CssCatalogue>();
+        CssWorker.serve(
+                new BufferedReader(new StringReader(request + "\n")),
+                new BufferedWriter(response),
+                ignored -> result.add(CssCatalogue.read(List.of(trees))));
+        var reply = JsonParser.parseString(response.toString()).getAsJsonObject();
+        if (0 != reply.get("exitCode").getAsInt()) {
+            throw new IllegalArgumentException(reply.get("output").getAsString());
+        }
+        return Objects.requireNonNull(result.get(0).resources().get(OWNER));
     }
 
     @Test

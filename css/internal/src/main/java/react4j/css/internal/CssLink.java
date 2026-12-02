@@ -14,7 +14,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import org.jspecify.annotations.Nullable;
 
 /** Versioned evidence between the Closure compilation and independently rooted CSS bundles. */
 public record CssLink(
@@ -254,29 +253,42 @@ public record CssLink(
         return HexFormat.of().formatHex(CssCatalogue.sha256().digest(bytes));
     }
 
-    private record CssAssets(List<String> css, Set<String> paths) {}
+    private record CssAssets(Set<String> css, Set<String> paths) {}
 
-    // Asset payloads are checked separately. Keep one successful CSS URL check.
-    private static @Nullable CssAssets lastCssAssets;
+    // Keep the last two distinct successful inventories for alternating link graphs.
+    private static List<CssAssets> recentCssAssets = List.of();
 
     public static void validateCssAssets(CssCatalogue catalogue, Map<String, String> files) {
-        var css = catalogue.resources().values().stream()
-                .map(CssCatalogue.Resource::css)
+        var recent = recentCssAssets;
+        var eligible = recent.stream()
+                .filter(assets -> assets.paths().equals(files.keySet()))
                 .toList();
-        var previous = lastCssAssets;
-        if (null != previous && previous.css().equals(css) && previous.paths().equals(files.keySet())) {
-            return;
+        var current = new HashSet<String>();
+        for (var resource : catalogue.resources().values()) {
+            String css = resource.css();
+            if (current.add(css)
+                    && eligible.stream().noneMatch(assets -> assets.css().contains(css))) {
+                CssUrls.edits(
+                        css,
+                        value -> CssUrls.checked(value, (path, suffix) -> {
+                            AssetResource.validatePath(path);
+                            if (!files.containsKey(path)) {
+                                throw new IllegalArgumentException("Missing declared CSS asset: " + path);
+                            }
+                            return "asset:" + path + suffix;
+                        }));
+            }
         }
-        css.forEach(source -> CssUrls.edits(
-                source,
-                value -> CssUrls.checked(value, (path, suffix) -> {
-                    AssetResource.validatePath(path);
-                    if (!files.containsKey(path)) {
-                        throw new IllegalArgumentException("Missing declared CSS asset: " + path);
-                    }
-                    return "asset:" + path + suffix;
-                })));
-        lastCssAssets = new CssAssets(css, Set.copyOf(files.keySet()));
+        for (var assets : eligible) {
+            if (assets.css().equals(current)) {
+                if (assets != recent.get(0)) {
+                    recentCssAssets = List.of(assets, recent.get(0));
+                }
+                return;
+            }
+        }
+        var verified = new CssAssets(current, Set.copyOf(files.keySet()));
+        recentCssAssets = recent.isEmpty() ? List.of(verified) : List.of(verified, recent.get(0));
     }
 
     public static void main(String[] args) throws IOException {
