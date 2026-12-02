@@ -340,15 +340,12 @@ final class AssetJavaScript {
         Position advance(String text, int start, int end) {
             int nextLine = line;
             int nextColumn = column;
-            for (int i = start; i < end; i++) {
-                if ('\n' == text.charAt(i)) {
-                    nextLine++;
-                    nextColumn = 0;
-                } else {
-                    nextColumn++;
-                }
+            for (int newline = text.indexOf('\n', start, end); 0 <= newline; newline = text.indexOf('\n', start, end)) {
+                nextLine++;
+                nextColumn = 0;
+                start = newline + 1;
             }
-            return new Position(nextLine, nextColumn);
+            return new Position(nextLine, nextColumn + end - start);
         }
 
         JsonObject json() {

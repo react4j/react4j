@@ -435,6 +435,46 @@ public final class AssetBundleTest {
     }
 
     @Test
+    public void developmentMapSectionsKeepUtf16OffsetsAcrossInputBoundaries() throws Exception {
+        var directory = Files.createTempDirectory("asset-map-offsets");
+        try {
+            var link = CssLink.read(Files.readString(input(false, "config")));
+            String code;
+            try (var files = Files.walk(input(false, "tree"))) {
+                var javascript = new StringBuilder();
+                for (var file : files.filter(Files::isRegularFile)
+                        .filter(file -> file.toString().endsWith(".js"))
+                        .sorted()
+                        .toList()) {
+                    javascript.append(Files.readString(file));
+                }
+                code = javascript.toString();
+            }
+            var empty = directory.resolve("empty.map");
+            Files.writeString(empty, "");
+            var original = AssetJavaScript.mapping(code, empty, link, List.of(input(false, "tree")));
+            assertFalse(original.getAsJsonArray("sections").isEmpty());
+            for (String prefix : List.of("", "/*\uD83D\uDE00*/", "/*\uD83D\uDE00*/\r\n/*x*/", "\n\n")) {
+                var expected = original.deepCopy();
+                var lines = (int) prefix.chars().filter(c -> '\n' == c).count();
+                int columns = prefix.length() - prefix.lastIndexOf('\n') - 1;
+                for (var section : expected.getAsJsonArray("sections")) {
+                    var offset = section.getAsJsonObject().getAsJsonObject("offset");
+                    int line = offset.get("line").getAsInt();
+                    offset.addProperty("line", line + lines);
+                    if (0 == line) {
+                        offset.addProperty("column", offset.get("column").getAsInt() + columns);
+                    }
+                }
+                assertEquals(
+                        AssetJavaScript.mapping(prefix + code, empty, link, List.of(input(false, "tree"))), expected);
+            }
+        } finally {
+            delete(directory);
+        }
+    }
+
+    @Test
     public void developmentMapsRejectMissingAndDuplicatedBindingInputs() throws Exception {
         var directory = Files.createTempDirectory("asset-development-map");
         try {
