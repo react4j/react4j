@@ -2443,7 +2443,9 @@ public final class RuntimeParityBrowserTest {
                             instance.setCount(count + 3);
                             equal("", primaryTrace.toString());
                             equal("", fallbackTrace.toString());
-                            equal(retriesInvalidation ? String.valueOf(count + 2) : first ? "0" : "13", host.getTextContent());
+                            equal(
+                                    retriesInvalidation ? String.valueOf(count + 2) : first ? "0" : "13",
+                                    host.getTextContent());
                             Objects.requireNonNull(reveal[0]).run();
                             return Browser.callback(RuntimeParityBrowserTest::nextBrowserTask);
                         })
