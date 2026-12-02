@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+* Reuse unchanged utility fragment metadata across catalogue rebuilds while checking current providers and composing current source maps.
 * Avoid copying accumulated CSS when calculating utility fragment offsets.
 * Reuse effective Java method discovery within each CSS annotation-processing round.
 * Locate development module declarations with a direct prefix scan while preserving exact generated-input checks.
