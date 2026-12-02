@@ -2,6 +2,7 @@ package react4j.css.utility.language;
 
 import static org.testng.Assert.*;
 
+import com.google.gson.JsonParser;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,7 +12,7 @@ import react4j.css.internal.CssUtilityBinding;
 
 public final class UtilityLanguageTest {
     private static final String RULES = """
-        /* rules for Rose */
+        /* synthetic utility rules */
         @utility-rules;
         @scale spacing .25rem;
         @tokens space <length-percentage> { panel: 1.25rem; }
@@ -30,8 +31,8 @@ public final class UtilityLanguageTest {
 
     private static UtilityLanguage.Checked checked(String text) {
         return UtilityLanguage.bind(
-                UtilityLanguage.prepare(new UtilityLanguage.Source("rose.utilities.css", text)),
-                "demo.Rose",
+                UtilityLanguage.prepare(new UtilityLanguage.Source("demo.utilities.css", text)),
+                "demo.Utilities",
                 new UtilityLanguage.Bindings(
                         Set.of("iconStack"),
                         new CssUtilityBinding.Context(
@@ -58,7 +59,7 @@ public final class UtilityLanguageTest {
     }
 
     @Test
-    public void expandsRoseValuesAndWrittenVariantOrderWithSourceMaps() {
+    public void expandsValuesAndWrittenVariantOrderWithSourceMaps() {
         var library = checked(RULES);
         var batch = UtilityLanguage.expand(
                 library,
@@ -80,8 +81,8 @@ public final class UtilityLanguageTest {
         assertTrue(css(batch, "th:hover:bg-link").contains(" th:hover {"));
         assertTrue(css(batch, "hover:th:bg-link").contains(":hover th {"));
         assertTrue(css(batch, "[&_th]:nth-[n+3]:border-l").contains(" th:nth-child(n+3) {"));
-        assertTrue(batch.expansions().get(0).sourceMap().contains("rose.utilities.css"));
-        assertEquals(batch.expansions().get(0).trace().get(0).definition().source(), "rose.utilities.css");
+        assertTrue(batch.expansions().get(0).sourceMap().contains("demo.utilities.css"));
+        assertEquals(batch.expansions().get(0).trace().get(0).definition().source(), "demo.utilities.css");
         assertEquals(
                 library.prepared().utilities().get(1).sources(),
                 List.of("scale(spacing)", "tokens(space)", "arbitrary(<length-percentage>)"));
@@ -103,9 +104,12 @@ public final class UtilityLanguageTest {
                         .get(0)
                         .css());
         assertNotEquals(changed.fingerprint(), library.fingerprint());
-        assertEquals(
-                UtilityLanguage.readPrepared(library.prepared().json()).json(),
-                library.prepared().json());
+        var prepared = UtilityLanguage.readPrepared(library.prepared().json());
+        assertEquals(prepared.json(), library.prepared().json());
+        var restored = UtilityLanguage.bind(prepared, library.owner(), library.bindings());
+        assertEquals(restored.json(), library.json());
+        var candidates = List.of("flex", "p-panel", "th:hover:bg-link", "missing", "p-[red]");
+        assertEquals(UtilityLanguage.expand(restored, candidates), UtilityLanguage.expand(library, candidates));
         var first = UtilityLanguage.expand(library, List.of("p-4", "p-2"));
         assertEquals(first, UtilityLanguage.expand(library, List.of("p-2", "p-4")));
         assertEquals(
@@ -113,7 +117,7 @@ public final class UtilityLanguageTest {
         expectThrows(
                 IllegalArgumentException.class,
                 () -> UtilityLanguage.readPrepared(
-                        library.prepared().json().replace("\"version\":1", "\"version\":0")));
+                        library.prepared().json().replace("\"version\":2", "\"version\":0")));
     }
 
     @Test
@@ -196,7 +200,11 @@ public final class UtilityLanguageTest {
         assertTrue(result.expansions().get(0).css().contains("Save\u2003changes"));
         var expansion = result.expansions().get(0);
         var fragment = new CssFragments.Fragment(
-                candidate, expansion.orderKey(), expansion.css(), expansion.sourceMap(), expansion.metadata());
+                candidate,
+                expansion.orderKey(),
+                expansion.css(),
+                JsonParser.parseString(expansion.sourceMap()).getAsJsonObject(),
+                expansion.metadata());
         assertEquals(fragment.candidate(), candidate);
     }
 

@@ -1,5 +1,7 @@
 package react4j.css.utility.language;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -9,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import react4j.css.internal.CssLexical;
@@ -23,7 +26,7 @@ final class RuleLibrary {
     record Tokens(String type, Map<String, String> values, Map<String, Integer> offsets, int offset) {
         Tokens {
             values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
-            offsets = Map.copyOf(offsets);
+            offsets = Collections.unmodifiableMap(new TreeMap<>(offsets));
         }
     }
 
@@ -50,6 +53,33 @@ final class RuleLibrary {
     }
 
     record Match(Rule rule, String value, String source) {}
+
+    private record Model(
+            Map<String, String> scales,
+            Map<String, Tokens> tokens,
+            List<Rule> utilities,
+            List<Rule> variants,
+            List<RuleSyntax.Node> support) {}
+
+    JsonObject json() {
+        return new Gson()
+                .toJsonTree(new Model(scales, tokens, utilities, variants, support))
+                .getAsJsonObject();
+    }
+
+    static RuleLibrary read(UtilityLanguage.Source source, UtilityLanguage.Locations locations, JsonObject json) {
+        return new RuleLibrary(source, locations, Objects.requireNonNull(new Gson().fromJson(json, Model.class)));
+    }
+
+    private RuleLibrary(UtilityLanguage.Source source, UtilityLanguage.Locations locations, Model model) {
+        this.source = source;
+        this.locations = locations;
+        scales.putAll(model.scales());
+        tokens.putAll(model.tokens());
+        utilities.addAll(model.utilities());
+        variants.addAll(model.variants());
+        support.addAll(model.support());
+    }
 
     final UtilityLanguage.Source source;
     final UtilityLanguage.Locations locations;
@@ -139,13 +169,14 @@ final class RuleLibrary {
                 throw error("U_SYNTAX", "Unsupported native definition " + head, node.offset());
             }
         }
+        var selectors = new HashSet<String>();
         for (var node : nodes.subList(1, nodes.size())) {
             String head = RuleSyntax.clean(node.head());
             if (head.startsWith("@utility ") || head.startsWith("@variant ")) {
                 boolean variant = head.startsWith("@variant ");
                 var rules = variant ? variants : utilities;
                 var rule = rule(head.substring(9).trim(), node, rules.size());
-                int slots = template(rule.body(), rule, variant);
+                int slots = template(rule.body(), rule, variant, selectors);
                 if (variant && 1 != slots || !variant && 0 != slots) {
                     throw error(
                             "U_SLOT", "A variant requires exactly one @slot; a utility requires none", node.offset());
@@ -262,7 +293,7 @@ final class RuleLibrary {
         return rule;
     }
 
-    private int template(List<RuleSyntax.Node> nodes, Rule rule, boolean variant) {
+    private int template(List<RuleSyntax.Node> nodes, Rule rule, boolean variant, Set<String> selectors) {
         int slots = 0;
         for (var node : nodes) {
             String head = RuleSyntax.clean(node.head());
@@ -290,9 +321,11 @@ final class RuleLibrary {
                                 "Selector holes are allowed only in :nth-child for <an+b>",
                                 node.offset());
                     }
-                    selector(substituted, node.offset());
+                    if (selectors.add(substituted)) {
+                        selector(substituted, node.offset());
+                    }
                 }
-                slots += template(node.children(), rule, variant);
+                slots += template(node.children(), rule, variant, selectors);
             } else if ("@slot".equals(head)) {
                 slots++;
             } else if (variant) {
@@ -377,6 +410,7 @@ final class RuleLibrary {
     }
 
     private void collisions(List<Rule> rules) {
+        var families = rules.stream().filter(Rule::family).toList();
         var literals = new HashSet<String>();
         var prefixes = new HashSet<String>();
         for (var rule : rules) {
@@ -386,7 +420,7 @@ final class RuleLibrary {
         }
         for (var literal : rules) {
             if (!literal.family()) {
-                var family = longest(rules, literal.name());
+                var family = longest(families, literal.name());
                 if (null != family
                         && resolve(
                                         family,
@@ -405,7 +439,7 @@ final class RuleLibrary {
                                 .values()
                                 .keySet()) {
                             String candidate = literal.prefix() + key;
-                            if (longest(rules, candidate) != literal) {
+                            if (longest(families, candidate) != literal) {
                                 throw error(
                                         "U_AMBIGUOUS_RULE",
                                         "Token hidden by longer prefix: " + candidate,

@@ -11,13 +11,21 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
+import org.jspecify.annotations.Nullable;
 
 /** The deterministic collection shared by one JavaScript link and its CSS variants. */
 public record CssCatalogue(Map<String, Resource> resources, String digest, Map<String, AssetResource> assets) {
+    private record Snapshot(Map<String, Path> files, CssCatalogue catalogue) {}
+
+    // Sequential workers retain one catalogue, checking current paths and contents on every request.
+    private static @Nullable Snapshot last;
+
     public record Resource(CssResource metadata, String css, JsonObject map) {}
 
     public CssCatalogue {
@@ -31,32 +39,31 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
     }
 
     public static CssCatalogue read(List<Path> trees) throws IOException {
-        var files = new TreeMap<String, Path>();
-        for (var tree : trees.stream().distinct().toList()) {
-            try (var paths = Files.walk(tree)) {
-                for (var path : paths.filter(Files::isRegularFile).sorted().toList()) {
-                    String name = tree.relativize(path).toString().replace('\\', '/');
-                    if (name.endsWith(".css")
-                            || name.endsWith(".css.map")
-                            || name.endsWith(".css.json")
-                            || name.endsWith(".assets.json")
-                            || name.endsWith(".css.fragments.json")) {
-                        if (null != files.putIfAbsent(name, path)) {
-                            throw new IllegalArgumentException("Duplicate CSS resource: " + name);
-                        }
-                    }
-                }
-            }
-        }
-        var definitions = new TreeMap<String, Resource>();
-        var assets = new TreeMap<String, AssetResource>();
-        var fragments = new ArrayList<CssFragments.Located>();
+        var files = files(trees);
+        boolean worker = null != CssWorker.inputFiles();
+        var contents = new TreeMap<String, String>();
         var hash = sha256();
         for (var entry : files.entrySet()) {
             String name = entry.getKey();
             String content = Files.readString(entry.getValue());
+            contents.put(name, content);
             hash.update(
                     (name.length() + ":" + name + content.length() + ":" + content).getBytes(StandardCharsets.UTF_8));
+        }
+        String digest = HexFormat.of().formatHex(hash.digest());
+        var previous = last;
+        if (worker
+                && null != previous
+                && previous.files().equals(files)
+                && previous.catalogue().digest().equals(digest)) {
+            return previous.catalogue();
+        }
+        var definitions = new TreeMap<String, Resource>();
+        var assets = new TreeMap<String, AssetResource>();
+        var fragments = new ArrayList<CssFragments.Located>();
+        for (var entry : files.entrySet()) {
+            String name = entry.getKey();
+            String content = Objects.requireNonNull(contents.get(name));
             if (name.endsWith(".css.fragments.json")) {
                 String requester = name.substring(0, name.length() - ".css.fragments.json".length())
                         .replace('/', '.');
@@ -95,12 +102,61 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
             definitions.put(
                     owner,
                     new Resource(
-                            CssResource.read(Files.readString(metadataPath), owner),
+                            CssResource.read(Objects.requireNonNull(contents.get(name + ".json")), owner),
                             content.substring(0, content.length() - reference.length()),
-                            readMap(mapPath, file)));
+                            readMap(Objects.requireNonNull(contents.get(name + ".map")), mapPath, file)));
         }
-        return new CssCatalogue(
-                CssFragments.merge(definitions, fragments), HexFormat.of().formatHex(hash.digest()), assets);
+        var catalogue = new CssCatalogue(CssFragments.merge(definitions, fragments), digest, assets);
+        if (worker) {
+            last = new Snapshot(Map.copyOf(files), catalogue);
+        }
+        return catalogue;
+    }
+
+    static void project(Path input, Path output) throws IOException {
+        var source = input.toFile().getCanonicalFile().toPath();
+        var destination = output.toFile().getCanonicalFile().toPath();
+        if (source.startsWith(destination) || destination.startsWith(source)) {
+            throw new IllegalArgumentException("CSS resource input and output directories overlap");
+        }
+        var files = files(List.of(input));
+        if (Files.exists(output)) {
+            try (var paths = Files.walk(output)) {
+                for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
+        Files.createDirectories(output);
+        for (var path : files.values()) {
+            var target = output.resolve(input.relativize(path));
+            Files.createDirectories(Objects.requireNonNull(target.getParent()));
+            Files.copy(path, target);
+        }
+    }
+
+    private static Map<String, Path> files(List<Path> trees) throws IOException {
+        var files = new TreeMap<String, Path>();
+        var inputs = CssWorker.inputFiles();
+        var declared = null == inputs
+                ? null
+                : inputs.stream().filter(CssCatalogue::resource).map(Path::of).toList();
+        for (var tree : trees.stream().distinct().toList()) {
+            try (var paths = null == declared
+                    ? Files.walk(tree).filter(Files::isRegularFile)
+                    : declared.stream().filter(path -> path.startsWith(tree))) {
+                for (var path : paths.filter(
+                                path -> resource(tree.relativize(path).toString()))
+                        .sorted()
+                        .toList()) {
+                    String name = tree.relativize(path).toString().replace('\\', '/');
+                    if (null != files.putIfAbsent(name, path)) {
+                        throw new IllegalArgumentException("Duplicate CSS resource: " + name);
+                    }
+                }
+            }
+        }
+        return files;
     }
 
     static MessageDigest sha256() {
@@ -111,9 +167,17 @@ public record CssCatalogue(Map<String, Resource> resources, String digest, Map<S
         }
     }
 
-    private static JsonObject readMap(Path path, String cssName) throws IOException {
+    private static boolean resource(String name) {
+        return name.endsWith(".css")
+                || name.endsWith(".css.map")
+                || name.endsWith(".css.json")
+                || name.endsWith(".assets.json")
+                || name.endsWith(".css.fragments.json");
+    }
+
+    private static JsonObject readMap(String source, Path path, String cssName) {
         try {
-            var map = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+            var map = JsonParser.parseString(source).getAsJsonObject();
             if (!map.has("version")
                     || !"3".equals(map.get("version").toString())
                     || !map.has("file")

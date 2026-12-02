@@ -19,10 +19,15 @@ import com.helger.css.parser.TokenMgrException;
 import com.helger.css.reader.errorhandler.ICSSInterpretErrorHandler;
 import com.helger.css.reader.errorhandler.ThrowingCSSParseErrorHandler;
 import java.io.StringReader;
+import java.util.Arrays;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 public final class CssSyntax {
+    private static final ECSSNodeType[] RULE_TYPES = Arrays.stream(ECSSNodeType.values())
+            .filter(type -> type.name().endsWith("RULE") || ECSSNodeType.CHARSET == type)
+            .toArray(ECSSNodeType[]::new);
+
     public enum Mode {
         COMPONENT,
         GLOBAL,
@@ -69,13 +74,16 @@ public final class CssSyntax {
     }
 
     public CascadingStyleSheet parse(Mode mode) {
-        return parse(mode, false);
+        return parse(mode, false, 0, source.length());
     }
 
-    private CascadingStyleSheet parse(Mode mode, boolean nestedGroupBody) {
+    private CascadingStyleSheet parse(Mode mode, boolean nestedGroupBody, int first, int last) {
         boolean component = Mode.COMPONENT == mode;
         boolean framesOnly = Mode.KEYFRAMES == mode;
-        var stream = new CSSCharStream(new StringReader(source));
+        int line = Arrays.binarySearch(lineOffsets, first);
+        line = line < 0 ? -line - 2 : line;
+        var stream = new CSSCharStream(
+                new StringReader(source.substring(first, last)), line + 1, first - lineOffsets[line] + 1);
         stream.setTabSize(1);
         var handler = new ThrowingCSSParseErrorHandler() {
             @Override
@@ -157,16 +165,8 @@ public final class CssSyntax {
             public void onUnknownRule(CSSUnknownRule rule) {
                 if (null == rule.getParsedRules()) {
                     var header = CssConditions.read(source, rule);
-                    var body = new StringBuilder(source);
-                    for (int i = 0; i < body.length(); i++) {
-                        if ((i < header.bodyStart() || i >= header.bodyEnd())
-                                && '\n' != body.charAt(i)
-                                && '\r' != body.charAt(i)) {
-                            body.setCharAt(i, ' ');
-                        }
-                    }
                     rule.setParsedRules(
-                            new CssSyntax(body.toString(), prefix).parse(mode, nestedGroupBody || 0 != styleDepth));
+                            parse(mode, nestedGroupBody || 0 != styleDepth, header.bodyStart(), header.bodyEnd()));
                 }
             }
 
@@ -244,9 +244,8 @@ public final class CssSyntax {
                             : "Font faces must be declared at the outer level",
                     node.getSourceLocation());
         }
-        for (var type : ECSSNodeType.values()) {
+        for (var type : RULE_TYPES) {
             if (type.isNode(node)
-                    && (type.name().endsWith("RULE") || ECSSNodeType.CHARSET == type)
                     && ECSSNodeType.STYLERULE != type
                     && ECSSNodeType.MEDIARULE != type
                     && ECSSNodeType.SUPPORTSRULE != type

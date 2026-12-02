@@ -15,6 +15,69 @@ public final class CssFragmentsTest {
     private static final String OWNER = "demo.Rules";
     private static final String FINGERPRINT = "1".repeat(64);
 
+    @Test
+    public void sharedSourceContentsRoundTripExactlyWithoutGrowingPerCandidate() {
+        String content = "@utility earlier {padding:1rem;}\n/*" + "authored source\n".repeat(2000) + "*/";
+        var values = new ArrayList<CssFragments.Fragment>();
+        int order = 0;
+        for (String candidate : List.of("earlier", "later", "same")) {
+            var value = fragment(candidate, "000" + ++order, "1rem");
+            String authored = "same".equals(candidate) ? content + "\n/* different */" : content;
+            String map = new SourceMap.Writer()
+                    .append(value.css(), new SourceMap.Location("rules.css", authored, 0, 0))
+                    .map("utility.css");
+            var parsed = JsonParser.parseString(map).getAsJsonObject();
+            var fragment =
+                    new CssFragments.Fragment(candidate, value.orderKey(), value.css(), parsed, value.metadata());
+            parsed.addProperty("file", "mutated.css");
+            fragment.sourceMap().addProperty("file", "also-mutated.css");
+            assertEquals(fragment.sourceMap().get("file").getAsString(), "utility.css");
+            values.add(fragment);
+        }
+        String json = new CssFragments("demo.First", values).json();
+        assertEquals(
+                JsonParser.parseString(json)
+                        .getAsJsonObject()
+                        .getAsJsonArray("sourcesContent")
+                        .size(),
+                2);
+        assertTrue(json.length() < 2 * content.length() + 10000);
+        var restored = CssFragments.read(json, "demo.First").fragments();
+        assertEquals(restored, values);
+        for (int i = 0; i < values.size(); i++) {
+            assertEquals(
+                    restored.get(i).sourceMap().toString(),
+                    values.get(i).sourceMap().toString());
+        }
+        assertEquals(new CssFragments("demo.First", List.of(values.get(2), values.get(0), values.get(1))).json(), json);
+        for (var invalidIndex : List.of("-1", "2", "0.5", "2147483648", "1e1000", "\"0\"", "null", "false", "{}")) {
+            var invalid = JsonParser.parseString(json).getAsJsonObject();
+            invalid.getAsJsonArray("fragments")
+                    .get(0)
+                    .getAsJsonObject()
+                    .getAsJsonArray("sourceContents")
+                    .set(0, JsonParser.parseString(invalidIndex));
+            expectThrows(IllegalArgumentException.class, () -> CssFragments.read(invalid.toString(), "demo.First"));
+        }
+        for (String field : List.of("sourcesContent", "sourceContents")) {
+            var invalid = JsonParser.parseString(json).getAsJsonObject();
+            if ("sourcesContent".equals(field)) {
+                invalid.getAsJsonArray(field).set(0, JsonParser.parseString("false"));
+            } else {
+                invalid.getAsJsonArray("fragments")
+                        .get(0)
+                        .getAsJsonObject()
+                        .getAsJsonArray(field)
+                        .remove(0);
+            }
+            expectThrows(IllegalArgumentException.class, () -> CssFragments.read(invalid.toString(), "demo.First"));
+        }
+        assertEquals(
+                CssFragments.read(new CssFragments("demo.Empty", List.of()).json(), "demo.Empty")
+                        .fragments(),
+                List.of());
+    }
+
     private static CssResource provider() {
         return new CssResource(
                 OWNER,
@@ -57,7 +120,8 @@ public final class CssFragmentsTest {
                                 0,
                                 0))
                 .map("utility.css");
-        return new CssFragments.Fragment(candidate, order, css, map, metadata);
+        return new CssFragments.Fragment(
+                candidate, order, css, JsonParser.parseString(map).getAsJsonObject(), metadata);
     }
 
     private static CssResource consumer(String owner, List<CssFragments.Fragment> fragments) {
@@ -187,7 +251,7 @@ public final class CssFragmentsTest {
                 "{}",
                 "null",
                 "[]",
-                json.replace("\"version\":1,", "\"version\":0,"),
+                json.replace("\"version\":2,", "\"version\":1,"),
                 json.replace("demo.First", "demo.Foreign"))) {
             expectThrows(IllegalArgumentException.class, () -> CssFragments.read(invalid, "demo.First"));
         }
@@ -207,11 +271,11 @@ public final class CssFragmentsTest {
                         fragment.css(),
                         fragment.sourceMap(),
                         fragment.metadata().withFingerprint("")));
-        var map = JsonParser.parseString(fragment.sourceMap()).getAsJsonObject();
+        var map = fragment.sourceMap();
         map.addProperty("version", 4);
         expectThrows(
                 IllegalArgumentException.class,
-                () -> new CssFragments.Fragment("same", "0001", fragment.css(), map.toString(), fragment.metadata()));
+                () -> new CssFragments.Fragment("same", "0001", fragment.css(), map, fragment.metadata()));
         expectThrows(
                 IllegalArgumentException.class,
                 () -> CssResource.read(provider().json().replace("\"version\":11", "\"version\":10"), OWNER));

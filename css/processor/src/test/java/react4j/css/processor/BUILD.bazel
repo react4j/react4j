@@ -214,9 +214,20 @@ java_testng(
 
 java_testng(
     name = "input_jar_tests",
-    srcs = ["CssInputJarTest.java"],
-    test_class = "react4j.css.processor.CssInputJarTest",
-    deps = ["//css/processor/src/main/java/react4j/css/processor"],
+    srcs = [
+        "CssInputJarTest.java",
+        "CssProviderJarTest.java",
+    ],
+    test_classes = [
+        "react4j.css.processor.CssInputJarTest",
+        "react4j.css.processor.CssProviderJarTest",
+    ],
+    deps = [
+        "//css/internal/src/main/java/react4j/css/internal",
+        "//css/processor/src/main/java/react4j/css/processor",
+        "//css/utility-language/src/main/java/react4j/css/utility/language",
+        "//third_party:gson",
+    ],
 )
 
 java_testng(

@@ -3,12 +3,84 @@ package react4j.css.internal;
 import static org.testng.Assert.*;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.testng.annotations.Test;
 import react4j.css.internal.CssResource.SymbolKind;
 
 public final class CssTokensTest {
+    @Test
+    public void utilityEditsPreserveTheFreshlyParsedIdentifierSequence() {
+        String css = "@font-face{font-family:\"Title Book\";src:url(asset:icon);}"
+                + "@keyframes spin{to{opacity:0;}} .probe{--tone:red;color:var(--tone);"
+                + "animation:spin 1s;font-family:\"Title Book\";"
+                + "background:url(asset:icon),url('asset:icon?x#frag'),"
+                + "image-set(\"asset:icon\" 1x,url(asset:icon) 2x);filter:url(#logo);} #logo .probe{color:red;}";
+        var context = new CssUtilityBinding.Context(
+                Set.of(),
+                Set.of(),
+                Set.of(),
+                Set.of(),
+                Set.of(),
+                Map.of(),
+                Map.of(),
+                Map.of(),
+                Map.of("icon", "images/long-image-name.svg"),
+                Map.of(),
+                List.of());
+        var result = CssUtilityBinding.compile(
+                new SourceMap.Writer().append(css),
+                CssIdentity.root("demo.Utilities"),
+                Set.of("probe"),
+                Set.of("logo"),
+                Set.of("spin"),
+                context,
+                true,
+                0);
+        var reused = Objects.requireNonNull(result.parsedTokens());
+        assertEquals(
+                reused,
+                CssTokens.read(result.output().css()).stream()
+                        .filter(token -> SymbolKind.ANIMATION != token.kind() && SymbolKind.FONT != token.kind())
+                        .toList());
+        assertTrue(result.output().css().contains("asset:images/long-image-name.svg?x#frag"));
+        String font = Objects.requireNonNull(result.fonts().get(CssFontValues.canonical("Title Book")));
+        assertTrue(result.output().css().contains("font-family:\"" + font + "\""));
+        var id = reused.stream()
+                .filter(token -> SymbolKind.ID == token.kind())
+                .findFirst()
+                .orElseThrow();
+        assertTrue(id.value().startsWith(CssIdentity.root("demo.Utilities")));
+    }
+
+    @Test
+    public void generatedPropertiesThatCaptureExternalTransitionVariablesRequireFreshParsing() {
+        String root = CssIdentity.root("demo.Utilities");
+        String external = root + "--" + CssIdentity.encode("targets");
+        String css = ".probe{--targets:--tone;--tone:red;transition-property:var(--" + external + ");}";
+        var context = new CssUtilityBinding.Context(
+                Set.of(external),
+                Set.of(),
+                Set.of(),
+                Set.of(),
+                Set.of(),
+                Map.of(),
+                Map.of(),
+                Map.of(),
+                Map.of(),
+                Map.of(),
+                List.of());
+        var result = CssUtilityBinding.compile(
+                new SourceMap.Writer().append(css), root, Set.of("probe"), Set.of(), Set.of(), context, true, 0);
+        assertNull(result.parsedTokens());
+        var original = CssTokens.read(css);
+        var renamed = CssTokens.read(result.output().css());
+        assertEquals(renamed.size(), original.size() + 1);
+        assertTrue(renamed.stream().anyMatch(token -> "--tone".equals(token.value())));
+    }
+
     @Test
     public void anchorsKeepTheirOwnNamespaceAndExactEscapedSpans() {
         String css = ".x{anchor-name:--tr\\69"

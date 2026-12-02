@@ -2,6 +2,7 @@ package react4j.css.integration;
 
 import static org.testng.Assert.*;
 
+import com.google.gson.JsonParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -9,8 +10,30 @@ import java.util.Objects;
 import java.util.Set;
 import org.testng.annotations.Test;
 import react4j.css.internal.AssetResource;
+import react4j.css.internal.SourceMap;
 
 public final class AssetIntegrationTest {
+    @Test
+    public void reexportedResourcesKeepTheSameCssAndAuthoredMaps() throws Exception {
+        var original = Path.of(Objects.requireNonNull(System.getProperty("assets.css")));
+        String css = Files.readString(original)
+                .replace(SourceMap.reference(original.getFileName().toString()), "");
+        var map = JsonParser.parseString(Files.readString(Path.of(original + ".map")))
+                .getAsJsonObject();
+        map.remove("file");
+        for (String property : List.of("assets.diamond", "assets.opaque")) {
+            var file = Path.of(Objects.requireNonNull(System.getProperty(property)));
+            assertEquals(
+                    Files.readString(file)
+                            .replace(SourceMap.reference(file.getFileName().toString()), ""),
+                    css);
+            var actualMap = JsonParser.parseString(Files.readString(Path.of(file + ".map")))
+                    .getAsJsonObject();
+            actualMap.remove("file");
+            assertEquals(actualMap, map);
+        }
+    }
+
     @Test
     public void j2clPreservesDeclarationsAndBazelDeclaresTheirLogicalPaths() throws Exception {
         var tree = Path.of(Objects.requireNonNull(System.getProperty("assets.tree")));

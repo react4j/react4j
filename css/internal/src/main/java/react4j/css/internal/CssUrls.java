@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
+import org.jspecify.annotations.Nullable;
 
 /** URL-bearing expression nodes, including the string form of image-set sources. */
 public final class CssUrls {
@@ -28,13 +29,18 @@ public final class CssUrls {
     public record Reference(String value, ICSSSourceLocationAware node, UnaryOperator<String> replace) {}
 
     public static void visit(CascadingStyleSheet sheet, Consumer<Reference> visitor) {
+        visit(sheet, visitor, false);
+    }
+
+    private static void visit(CascadingStyleSheet sheet, Consumer<Reference> visitor, boolean copy) {
         CSSVisitor.visitCSS(sheet, new DefaultCSSVisitor() {
             private void expression(CSSExpression expression) {
                 for (var member : expression.getAllMembers()) {
                     if (member instanceof CSSExpressionMemberTermURI uri) {
                         visitor.accept(new Reference(uri.getURIString(), uri, value -> {
-                            uri.setURIString(value);
-                            return uri.getAsCSSString(new CSSWriterSettings(true), 0);
+                            var target = copy ? new CSSExpressionMemberTermURI(uri.getURIString()) : uri;
+                            target.setURIString(value);
+                            return target.getAsCSSString(new CSSWriterSettings(true), 0);
                         }));
                     } else if (member instanceof CSSExpressionMemberFunction function) {
                         String name = CSSParseHelper.unescapeURL(function.getFunctionName());
@@ -46,16 +52,22 @@ public final class CssUrls {
                                 throw new IllegalArgumentException("CSS url() requires a static URL");
                             }
                             visitor.accept(new Reference(text(term), function, value -> {
-                                term.setValue(CSSExpression.getQuotedStringValue(value));
-                                return function.getAsCSSString(new CSSWriterSettings(true), 0);
+                                var target = copy ? term.getClone() : term;
+                                target.setValue(CSSExpression.getQuotedStringValue(value));
+                                var output = copy
+                                        ? new CSSExpressionMemberFunction(
+                                                function.getFunctionName(), new CSSExpression().addMember(target))
+                                        : function;
+                                return output.getAsCSSString(new CSSWriterSettings(true), 0);
                             }));
                         } else if (null != nested) {
                             if ("image-set".equalsIgnoreCase(name) || "-webkit-image-set".equalsIgnoreCase(name)) {
                                 for (var item : nested.getAllMembers()) {
                                     if (item instanceof CSSExpressionMemberTermSimple term && term.isStringLiteral()) {
                                         visitor.accept(new Reference(text(term), term, value -> {
-                                            term.setValue(CSSExpression.getQuotedStringValue(value));
-                                            return term.getValue();
+                                            var target = copy ? term.getClone() : term;
+                                            target.setValue(CSSExpression.getQuotedStringValue(value));
+                                            return target.getValue();
                                         }));
                                     }
                                 }
@@ -91,26 +103,46 @@ public final class CssUrls {
                 term.isStringLiteral() ? Objects.requireNonNull(CSSParseHelper.extractStringValue(text)) : text);
     }
 
+    private record Parsed(String css, CssSyntax syntax, CascadingStyleSheet sheet) {}
+
+    private static @Nullable Parsed last;
+
     public static List<SourceMap.Edit> edits(String css, UnaryOperator<String> resolve) {
-        var syntax = new CssSyntax(css, 0);
-        var sheet = syntax.parse(CssSyntax.Mode.PROCESSED);
+        var parsed = last;
+        if (null == parsed || !parsed.css().equals(css)) {
+            var syntax = new CssSyntax(css, 0);
+            parsed = new Parsed(css, syntax, syntax.parse(CssSyntax.Mode.PROCESSED));
+            last = parsed;
+        }
+        return edits(parsed.syntax(), parsed.sheet(), resolve);
+    }
+
+    static List<SourceMap.Edit> edits(CssSyntax syntax, CascadingStyleSheet sheet, UnaryOperator<String> resolve) {
         var edits = new ArrayList<SourceMap.Edit>();
-        visit(sheet, reference -> {
-            String value;
-            try {
-                value = resolve.apply(reference.value());
-            } catch (IllegalArgumentException e) {
-                throw syntax.invalid(String.valueOf(e.getMessage()), reference.node());
-            }
-            if (!value.equals(reference.value())) {
-                var location = Objects.requireNonNull(reference.node().getSourceLocation());
-                edits.add(new SourceMap.Edit(
-                        syntax.offset(
-                                location.getFirstTokenBeginLineNumber(), location.getFirstTokenBeginColumnNumber()),
-                        syntax.offset(location.getLastTokenEndLineNumber(), location.getLastTokenEndColumnNumber()) + 1,
-                        reference.replace().apply(value)));
-            }
-        });
+        // Copy URL nodes: callers retain this syntax for name analysis and later URL checks.
+        visit(
+                sheet,
+                reference -> {
+                    String value;
+                    try {
+                        value = resolve.apply(reference.value());
+                    } catch (IllegalArgumentException e) {
+                        throw syntax.invalid(String.valueOf(e.getMessage()), reference.node());
+                    }
+                    if (!value.equals(reference.value())) {
+                        var location = Objects.requireNonNull(reference.node().getSourceLocation());
+                        edits.add(new SourceMap.Edit(
+                                syntax.offset(
+                                        location.getFirstTokenBeginLineNumber(),
+                                        location.getFirstTokenBeginColumnNumber()),
+                                syntax.offset(
+                                                location.getLastTokenEndLineNumber(),
+                                                location.getLastTokenEndColumnNumber())
+                                        + 1,
+                                reference.replace().apply(value)));
+                    }
+                },
+                true);
         return edits.stream()
                 .sorted(Comparator.comparingInt(SourceMap.Edit::start))
                 .toList();

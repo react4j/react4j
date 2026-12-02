@@ -2,15 +2,21 @@ package react4j.css.internal;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 import org.jspecify.annotations.Nullable;
 
 /** Source-map v3 emission for generated CSS. Positions use zero-based UTF-16 columns. */
 public final class SourceMap {
     private static final String BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     private static final String INPUT = "x_react4j_input";
+    // Escaped source text depends only on its immutable content.
+    private static final Map<String, String> CONTENT_JSON = Collections.synchronizedMap(new WeakHashMap<>());
 
     private SourceMap() {}
 
@@ -287,23 +293,25 @@ public final class SourceMap {
             return this;
         }
 
+        int length() {
+            return css.length();
+        }
+
         public String css() {
             return css.toString();
         }
 
         public String map(String file) {
-            var map = new JsonObject();
-            map.addProperty("version", 3);
-            map.addProperty("file", file);
             var names = new JsonArray();
-            var contents = new JsonArray();
+            var contents = new StringBuilder("[");
             sources.forEach((name, content) -> {
                 names.add(name);
-                contents.add(content);
+                if (contents.length() > 1) {
+                    contents.append(',');
+                }
+                contents.append(CONTENT_JSON.computeIfAbsent(content, value -> new JsonPrimitive(value).toString()));
             });
-            map.add("sources", names);
-            map.add("sourcesContent", contents);
-            map.add("names", new JsonArray());
+            contents.append(']');
             var mappings = new StringBuilder();
             int generatedLine = 0;
             int generatedColumn = 0;
@@ -338,8 +346,9 @@ public final class SourceMap {
                     originalColumn = segment.originalColumn();
                 }
             }
-            map.addProperty("mappings", mappings.toString());
-            return map + "\n";
+            return "{\"version\":3,\"file\":" + new JsonPrimitive(file) + ",\"sources\":" + names
+                    + ",\"sourcesContent\":" + contents + ",\"names\":[],\"mappings\":"
+                    + new JsonPrimitive(mappings.toString()) + "}\n";
         }
     }
 

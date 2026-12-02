@@ -30,6 +30,16 @@ public final class CssParserSources {
                 }
                 String source = new String(content, StandardCharsets.UTF_8);
                 source = switch (entry.getName()) {
+                    case "com/helger/css/parser/CSSCharStream.java" ->
+                        replaceOnce(
+                                source, "  private CSSCharStream (@NonNull final Reader aReader,", """
+                                      public CSSCharStream (final Reader reader, final int line, final int column)
+                                      {
+                                        this (reader, line, column, DEFAULT_BUF_SIZE);
+                                      }
+
+                                      private CSSCharStream (@NonNull final Reader aReader,\
+                                    """.stripTrailing());
                     case "com/helger/css/parser/ParserCSS30.java" -> nestedGroups(repair(source));
                     case "com/helger/css/parser/ParserCSS30TokenManager.java" -> propertyComments(source);
                     case "com/helger/css/decl/CSSUnknownRule.java" -> structuredRule(source);

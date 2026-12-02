@@ -3,11 +3,12 @@
 load("@rules_closure//closure:defs.bzl", "CLOSURE_JS_TOOLCHAIN_ATTRS", "ClosureJsBinaryInfo", "closure_js_binary", "create_closure_js_library")
 load("@rules_java//java:defs.bzl", "JavaInfo")
 load("//tools/web-assets:defs.bzl", "ASSET_TOOL_ATTRIBUTES", "prepare_file")
-load(":inputs.bzl", _css_sources = "css_sources")
+load(":inputs.bzl", _css_compiled_provider = "css_compiled_provider", _css_sources = "css_sources")
 
 visibility(["//..."])
 
 css_sources = _css_sources
+css_compiled_provider = _css_compiled_provider
 
 _WebAssetsInfo = provider("Declared logical asset paths and their byte-independent catalogue.", fields = ["files", "manifest", "prepared"])
 
@@ -45,10 +46,12 @@ web_assets = rule(
     attrs = dict(CLOSURE_JS_TOOLCHAIN_ATTRS, **dict(ASSET_TOOL_ATTRIBUTES, srcs = attr.label_list(allow_files = True, mandatory = True))),
 )
 
-_CssInfo = provider("Transitive J2CL resources, compiler validations and byte-independent asset catalogues.", fields = ["trees", "validations", "asset_manifests", "asset_files", "prepared"])
+_CssInfo = provider("Transitive J2CL resources, compiler validations and byte-independent asset catalogues.", fields = ["trees", "projections", "validations", "asset_manifests", "asset_files", "prepared"])
 
 def _collect_impl(target, ctx):
     transitive = []
+    projections = []
+    own_projections = []
     manifests = []
     files = []
     own = []
@@ -62,6 +65,7 @@ def _collect_impl(target, ctx):
         for dep in getattr(ctx.rule.attr, attribute, []):
             if _CssInfo in dep:
                 transitive.append(dep[_CssInfo].trees)
+                projections.append(dep[_CssInfo].projections)
                 validations.append(dep[_CssInfo].validations)
                 manifests.append(dep[_CssInfo].asset_manifests)
                 files.append(dep[_CssInfo].asset_files)
@@ -70,14 +74,45 @@ def _collect_impl(target, ctx):
     # J2CL declares its per-library JavaScript directory as a tree artifact.
     trees = [file for file in target[DefaultInfo].files.to_list() if file.is_directory and file.basename.endswith(".js")]
 
+    for index, tree in enumerate(trees):
+        if tree.owner == ctx.label:
+            projected = ctx.actions.declare_directory(ctx.label.name + "_css_resources_" + str(index))
+            args = ctx.actions.args()
+            args.use_param_file("@%s", use_always = True)
+            args.set_param_file_format("multiline")
+            args.add("--project-resources")
+            args.add(tree.path)
+            args.add(projected.path)
+            ctx.actions.run(
+                executable = ctx.executable._catalogue,
+                inputs = [tree],
+                outputs = [projected],
+                arguments = [args],
+                mnemonic = "CssCatalogue",
+                progress_message = "Preparing CSS resources for %s" % ctx.label,
+                execution_requirements = {"requires-worker-protocol": "json", "supports-workers": "1"},
+            )
+            own_projections.append((tree, projected))
+
     # JS linking can otherwise skip J2CL's full javac action and its configured checks.
     own_validations = target[JavaInfo].runtime_output_jars if JavaInfo in target else []
-    return [_CssInfo(trees = depset(trees, transitive = transitive), validations = depset(own_validations, transitive = validations), asset_manifests = depset(own, transitive = manifests), asset_files = depset(transitive = files), prepared = depset(transitive = prepared))]
+    return [_CssInfo(trees = depset(trees, transitive = transitive), projections = depset(own_projections, transitive = projections), validations = depset(own_validations, transitive = validations), asset_manifests = depset(own, transitive = manifests), asset_files = depset(transitive = files), prepared = depset(transitive = prepared))]
 
-_collect = aspect(implementation = _collect_impl, attr_aspects = ["deps", "exports", "srcs"])
+_collect = aspect(
+    implementation = _collect_impl,
+    attr_aspects = ["deps", "exports", "srcs"],
+    attrs = {"_catalogue": attr.label(default = Label("//css/linker/src/main/java/react4j/css/linker:catalogue"), executable = True, cfg = "exec")},
+)
+
+def _resource_trees(infos):
+    trees = depset(transitive = [info.trees for info in infos])
+
+    # Replace by artifact identity so re-exports cannot add the same resources twice.
+    projections = dict(depset(transitive = [info.projections for info in infos]).to_list())
+    return depset([projections.get(tree, tree) for tree in trees.to_list()])
 
 def _configuration_impl(ctx):
-    trees = depset(transitive = [dep[_CssInfo].trees for dep in ctx.attr.deps])
+    trees = _resource_trees([dep[_CssInfo] for dep in ctx.attr.deps])
     manifests = depset(transitive = [dep[_CssInfo].asset_manifests for dep in ctx.attr.deps])
     args = ctx.actions.args()
     args.use_param_file("@%s", use_always = True)
@@ -94,6 +129,7 @@ def _configuration_impl(ctx):
         outputs = [ctx.outputs.json],
         arguments = [args],
         mnemonic = "CssCatalogue",
+        execution_requirements = {"requires-worker-protocol": "json", "supports-workers": "1"},
     )
     return [DefaultInfo(files = depset([ctx.outputs.json])), OutputGroupInfo(_validation = depset(transitive = [dep[_CssInfo].validations for dep in ctx.attr.deps]))]
 
@@ -149,7 +185,7 @@ css_js_binary = macro(
 _CssBundleInfo = provider("Independently pruned CSS and map from a particular JavaScript link.", fields = ["css", "source_map", "root"])
 
 def _bundle_impl(ctx):
-    trees = ctx.attr.root[_CssInfo].trees
+    trees = _resource_trees([ctx.attr.root[_CssInfo]])
     evidence = []
     args = ctx.actions.args()
     args.use_param_file("@%s", use_always = True)
@@ -175,6 +211,7 @@ def _bundle_impl(ctx):
         outputs = [ctx.outputs.css, ctx.outputs.source_map],
         arguments = [args],
         mnemonic = "CssBundle",
+        execution_requirements = {"requires-worker-protocol": "json", "supports-workers": "1"},
     )
     return [
         DefaultInfo(files = depset([ctx.outputs.css, ctx.outputs.source_map])),
@@ -238,6 +275,7 @@ def _web_bundle_impl(ctx):
         outputs = [directory, ctx.outputs.manifest, ctx.outputs.javascript, ctx.outputs.source_map] + styles.keys(),
         arguments = [args],
         mnemonic = "WebBundle",
+        execution_requirements = {"requires-worker-protocol": "json", "supports-workers": "1"},
     )
     return [DefaultInfo(files = depset([directory])), WebBundleInfo(directory = directory, manifest = ctx.outputs.manifest, javascript = ctx.outputs.javascript, source_map = ctx.outputs.source_map, styles = styles), OutputGroupInfo(manifest = depset([ctx.outputs.manifest]), javascript = depset([ctx.outputs.javascript]), source_map = depset([ctx.outputs.source_map]), _validation = resources.validations)]
 

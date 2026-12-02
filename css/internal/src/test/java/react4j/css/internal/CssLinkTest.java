@@ -46,6 +46,31 @@ public final class CssLinkTest {
     }
 
     @Test
+    public void fileDigestReadsAllBinaryBytesAndRefreshesChangedFiles() throws Exception {
+        Path file = Files.createTempFile("css-javascript-digest", ".js");
+        try {
+            for (int length : List.of(0, 1, 65535, 65536, 65537, 131085)) {
+                var bytes = new byte[length];
+                for (int i = 0; i < bytes.length; i++) {
+                    bytes[i] = (byte) (i * 31);
+                }
+                Files.write(file, bytes);
+                String original = CssLink.digest(file);
+                assertEquals(original, CssLink.digest(bytes));
+                if (0 < bytes.length) {
+                    bytes[bytes.length - 1] ^= 1;
+                    Files.write(file, bytes);
+                    String changed = CssLink.digest(file);
+                    assertEquals(changed, CssLink.digest(bytes));
+                    assertNotEquals(changed, original);
+                }
+            }
+        } finally {
+            Files.delete(file);
+        }
+    }
+
+    @Test
     public void configurationsAndReportsRoundTripWithStableBindingIdentity() {
         for (boolean optimized : List.of(true, false)) {
             var link = link(optimized);

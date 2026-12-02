@@ -33,7 +33,6 @@ public final class CssSyntaxTest {
 
     @Test
     public void emptyVariableFallbackPreservesTheCommaAndSourceLocations() {
-        // Tailwind 4.3.3's optimized Rose output supplied the first fallback; the second covers no space.
         String css = ".turn { transform: var(--tw-rotate-x, ) var(--skew,); }";
         var sheet = new CssSyntax(css, 0).parse(false);
         var declaration = sheet.getAllStyleRules().get(0).getAllDeclarations().get(0);
@@ -147,6 +146,34 @@ public final class CssSyntaxTest {
                             .filter(token -> "--state".equals(token.name()))
                             .count(),
                     1);
+        }
+    }
+
+    @Test
+    public void conditionalBodiesKeepOriginalCoordinatesAcrossUtf16AndLineEndings() {
+        for (String prefix : List.of("", "/* 😀 */", "/* 😀 */\r\n\t", "\n\n\t")) {
+            String css = prefix
+                    + "@container panel (width > 0px) {\t.x{--first:red;}"
+                    + " @starting-style {\r\n\t.y{--second:blue;}} @container (height > 0px){} }"
+                    + "\r\n.after{--last:green;}";
+            var syntax = new CssSyntax(css, 0);
+            var properties = new ArrayList<String>();
+            CSSVisitor.visitCSS(syntax.parse(CssSyntax.Mode.UTILITY), new DefaultCSSVisitor() {
+                @Override
+                public void onDeclaration(CSSDeclaration declaration) {
+                    String property = declaration.getProperty();
+                    properties.add(property);
+                    assertEquals(syntax.invalid("location", declaration).offset(), css.indexOf(property));
+                }
+            });
+            assertEquals(properties, List.of("--first", "--second", "--last"));
+            for (var token : CssTokens.read(css)) {
+                assertEquals(css.substring(token.start(), token.end()), token.value());
+            }
+            String invalid = prefix + "@container (width > 0px){.x{color:red!important;}}";
+            var error = expectThrows(
+                    CssSyntax.InvalidCss.class, () -> new CssSyntax(invalid, 0).parse(CssSyntax.Mode.UTILITY));
+            assertEquals(error.offset(), invalid.indexOf("!important"));
         }
     }
 

@@ -3,13 +3,19 @@ package react4j.css.bundler;
 import static org.testng.Assert.*;
 
 import com.google.debugging.sourcemap.SourceMapConsumerV3;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.helger.css.decl.CSSKeyframesRule;
 import com.helger.css.reader.CSSReader;
 import com.helger.css.reader.CSSReaderSettings;
 import com.helger.css.reader.errorhandler.ThrowingCSSParseErrorHandler;
 import com.helger.css.writer.CSSWriterSettings;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,6 +34,7 @@ import react4j.css.internal.CssLink;
 import react4j.css.internal.CssNames;
 import react4j.css.internal.CssResource;
 import react4j.css.internal.CssSyntax;
+import react4j.css.internal.CssWorker;
 import react4j.css.internal.SourceMap;
 
 public final class BundleTest {
@@ -55,7 +62,7 @@ public final class BundleTest {
         return Files.createDirectories(dir().resolve(name));
     }
 
-    private static void component(Path tree, String name, String css) throws Exception {
+    private static void component(Path tree, String name, String css) throws IOException {
         var mapped = new SourceMap.Writer()
                 .append(css, new SourceMap.Location(name + ".java", "class A {\n  // " + css + "\n}\n", 1, 5));
         Path path = tree.resolve(name + ".css");
@@ -458,6 +465,111 @@ public final class BundleTest {
         expectThrows(IllegalArgumentException.class, () -> Bundle.run(repeated));
         Files.delete(report);
         expectThrows(IOException.class, () -> Bundle.run(arguments));
+    }
+
+    @Test
+    public void workerRechecksJavaScriptConfigurationResourcesAndSharedStyles() throws Exception {
+        Path input = tree("worker");
+        component(input, "Button", ".root{color:red;}");
+        var link = CssLink.create(CssCatalogue.read(List.of(input)), "//:app", true);
+        Path javascript = dir().resolve("app.js");
+        Path config = dir().resolve("config.json");
+        Path report = dir().resolve("live.json");
+        Path shared = dir().resolve("base.css");
+        Path css = dir().resolve("app.css");
+        Files.writeString(javascript, "window.result = 'first';");
+        Files.writeString(config, link.json());
+        Files.writeString(report, link.report(Set.of("Button#property"), CssLink.digest(javascript)));
+        Files.writeString(shared, "body{color:red;}");
+        var arguments = List.of(
+                "--css",
+                css.toString(),
+                "--map",
+                dir().resolve("app.css.map").toString(),
+                "--input",
+                input.toString(),
+                "--shared",
+                shared.toString(),
+                "--link-config",
+                config.toString(),
+                "--liveness",
+                report.toString(),
+                "--javascript",
+                javascript.toString(),
+                "--link",
+                "//:app");
+        var inputs = new JsonArray();
+        try (var paths = Files.walk(dir())) {
+            for (var path : paths.filter(Files::isRegularFile).toList()) {
+                var entry = new JsonObject();
+                entry.addProperty("path", path.toString());
+                inputs.add(entry);
+            }
+        }
+        var requests = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            var request = new JsonObject();
+            request.addProperty("requestId", i);
+            var args = new JsonArray();
+            var current = new ArrayList<>(arguments);
+            if (3 == i) {
+                current.set(current.size() - 1, "//:other");
+            }
+            current.forEach(args::add);
+            request.add("arguments", args);
+            request.add("inputs", inputs);
+            requests.append(request).append('\n');
+        }
+        var responses = new ByteArrayOutputStream();
+        var stdin = System.in;
+        var stdout = System.out;
+        var catalogues = new ArrayList<CssCatalogue>();
+        int[] next = {0};
+        try (var output = new PrintStream(responses, false, StandardCharsets.UTF_8)) {
+            System.setIn(new ByteArrayInputStream(requests.toString().getBytes(StandardCharsets.UTF_8)));
+            System.setOut(output);
+            CssWorker.run(new String[] {"--persistent_worker"}, args -> {
+                int index = next[0]++;
+                switch (index) {
+                    case 1 -> Files.writeString(javascript, "window.result = 'changed';");
+                    case 2 ->
+                        Files.writeString(report, link.report(Set.of("Button#property"), CssLink.digest(javascript)));
+                    case 4 -> Files.writeString(config, link.json().replace("//:app", "//:other"));
+                    case 5 -> {
+                        Files.writeString(config, link.json());
+                        component(input, "Button", ".root{color:blue;}");
+                    }
+                    case 6 -> component(input, "Button", ".root{color:red;}");
+                    case 7 -> Files.writeString(shared, "body{color:blue;}");
+                    default -> {}
+                }
+                catalogues.add(CssCatalogue.read(List.of(input)));
+                Bundle.run(args);
+            });
+        } finally {
+            System.setIn(stdin);
+            System.setOut(stdout);
+        }
+        var lines = responses
+                .toString(StandardCharsets.UTF_8)
+                .lines()
+                .map(line -> JsonParser.parseString(line).getAsJsonObject())
+                .toList();
+        assertEquals(lines.size(), 8);
+        for (int i = 0; i < lines.size(); i++) {
+            assertEquals(
+                    lines.get(i).get("exitCode").getAsInt(),
+                    Set.of(1, 3, 4, 5).contains(i) ? 1 : 0,
+                    lines.get(i).toString());
+        }
+        assertTrue(lines.get(1).get("output").getAsString().contains("does not match this JavaScript link"));
+        for (int i : List.of(3, 4, 5)) {
+            assertTrue(lines.get(i).get("output").getAsString().contains("does not match this link and catalogue"));
+        }
+        assertSame(catalogues.get(0), catalogues.get(1));
+        assertNotSame(catalogues.get(4), catalogues.get(5));
+        assertSame(catalogues.get(6), catalogues.get(7));
+        assertTrue(Files.readString(css).contains("body{color:blue;}"));
     }
 
     private static void resource(Path tree, String owner, CssResource.Kind kind, String css, String... dependencies)

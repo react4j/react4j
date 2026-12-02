@@ -1,5 +1,6 @@
 package react4j.css.utility.language;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -14,6 +15,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,7 +32,19 @@ import react4j.css.internal.SourceMap;
 
 /** Pure JVM rule preparation, checking and stateless expansion. No operation performs I/O. */
 public final class UtilityLanguage {
-    private static final int VERSION = 1;
+    // Javac must be able to find the resource through its classpath package index.
+    public static final String COMPILED_PREFIX = "react4j_css_providers/";
+
+    // Advance when producer-only checks or persisted binding meanings change.
+    private static final int COMPILED_VERSION = 1;
+
+    public static String compiledPath(String owner) {
+        return COMPILED_PREFIX + owner.replace('.', '/') + ".json";
+    }
+
+    private static int version(String kind) {
+        return "compiled-provider".equals(kind) ? COMPILED_VERSION : "prepared".equals(kind) ? 2 : 1;
+    }
 
     static final class Locations {
         private final Source source;
@@ -211,11 +225,13 @@ public final class UtilityLanguage {
 
     public static final class Prepared {
         private final RuleLibrary rules;
+        private final String sourceDigest;
         private final String probeProperty;
 
         private Prepared(RuleLibrary rules) {
             this.rules = rules;
-            probeProperty = "react4j-utility-" + digest(rules.source.text());
+            sourceDigest = digest(rules.source.text());
+            probeProperty = "react4j-utility-" + sourceDigest;
         }
 
         public Source source() {
@@ -223,7 +239,10 @@ public final class UtilityLanguage {
         }
 
         public String json() {
-            return envelope("prepared", rules.source).toString();
+            var json = envelope("prepared", rules.source);
+            json.addProperty("sourceDigest", sourceDigest);
+            json.add("model", rules.json());
+            return json.toString();
         }
 
         public Map<String, String> scales() {
@@ -269,7 +288,8 @@ public final class UtilityLanguage {
                 String owner,
                 Bindings bindings,
                 CssUtilityBinding.Provider provider,
-                CssUtilityBinding.Bound support) {
+                CssUtilityBinding.Bound support,
+                String fingerprint) {
             this.prepared = prepared;
             this.owner = owner;
             this.bindings = bindings;
@@ -281,9 +301,7 @@ public final class UtilityLanguage {
                     .map(CssResource.Symbol::name)
                     .forEach(anchors::add);
             this.anchors = Set.copyOf(anchors);
-            var value = JsonParser.parseString(json()).getAsJsonObject();
-            value.remove("sourceMap");
-            fingerprint = digest(value.toString());
+            this.fingerprint = fingerprint;
         }
 
         public CssUtilityBinding.Bound support() {
@@ -307,24 +325,37 @@ public final class UtilityLanguage {
         }
 
         public String json() {
-            var json = envelope("checked", prepared.source());
+            return bindingDescriptor(prepared, owner, bindings).toString();
+        }
+
+        public String compiledJson() {
+            var json = envelope("compiled-provider", prepared.source());
             json.addProperty("owner", owner);
-            json.add("bindings", JsonParser.parseString(bindings.context().json()));
-            json.add("exportedIds", array(bindings.exportedIds()));
-            json.add("exportedAnimations", array(bindings.exportedAnimations()));
-            var classes = new JsonArray();
-            bindings.externalClasses().stream().sorted().forEach(classes::add);
-            json.add("externalClasses", classes);
-            var stability = new JsonObject();
-            stability.addProperty("all", bindings.stability().all());
-            var symbols = new JsonArray();
-            bindings.stability().symbols().stream()
-                    .sorted(Comparator.comparing(CssResource.SymbolId::id))
-                    .forEach(symbol -> symbols.add(symbol.json()));
-            stability.add("symbols", symbols);
-            json.add("stability", stability);
+            json.addProperty("fingerprint", fingerprint);
+            json.add("provider", provider.json());
+            json.add("support", new Gson().toJsonTree(support));
             return json.toString();
         }
+    }
+
+    private static JsonObject bindingDescriptor(Prepared prepared, String owner, Bindings bindings) {
+        var json = envelope("checked", prepared.source());
+        json.addProperty("owner", owner);
+        json.add("bindings", JsonParser.parseString(bindings.context().json()));
+        json.add("exportedIds", array(bindings.exportedIds()));
+        json.add("exportedAnimations", array(bindings.exportedAnimations()));
+        var classes = new JsonArray();
+        bindings.externalClasses().stream().sorted().forEach(classes::add);
+        json.add("externalClasses", classes);
+        var stability = new JsonObject();
+        stability.addProperty("all", bindings.stability().all());
+        var symbols = new JsonArray();
+        bindings.stability().symbols().stream()
+                .sorted(Comparator.comparing(CssResource.SymbolId::id))
+                .forEach(symbol -> symbols.add(symbol.json()));
+        stability.add("symbols", symbols);
+        json.add("stability", stability);
+        return json;
     }
 
     public static boolean nativeSource(String text) {
@@ -369,7 +400,15 @@ public final class UtilityLanguage {
 
     public static Prepared readPrepared(String json) {
         try {
-            return prepare(readSource(descriptor(json, "prepared")));
+            var value = descriptor(json, "prepared");
+            var source = readSource(value);
+            var prepared = new Prepared(RuleLibrary.read(
+                    source, new Locations(source), Objects.requireNonNull(value.getAsJsonObject("model"))));
+            stringField(value, "sourceDigest");
+            if (!prepared.sourceDigest.equals(value.get("sourceDigest").getAsString())) {
+                throw new IllegalArgumentException("Prepared rule model differs from its source");
+            }
+            return prepared;
         } catch (Failure e) {
             throw e;
         } catch (RuntimeException e) {
@@ -382,18 +421,20 @@ public final class UtilityLanguage {
             throw new IllegalArgumentException("Provider owner is required");
         }
         var rules = prepared.rules;
-        var output = bindingOutput(prepared);
+        var output = prototypes(prepared, true);
         try {
-            RuleAnchors.check(output.css(), bindings.context().externalAnchors());
             int boundary = supportCss(prepared).length();
-            var provider = CssUtilityBinding.prepare(
+            var compilation = CssUtilityBinding.prepare(
                     output,
                     owner,
                     bindings.exportedIds(),
                     bindings.exportedAnimations(),
                     probeContext(prepared, bindings.context()),
-                    boundary);
-            var resolved = stability(provider.bound(), bindings.stability());
+                    boundary,
+                    (syntax, sheet) ->
+                            RuleAnchors.check(syntax, sheet, bindings.context().externalAnchors()));
+            var provider = compilation.provider();
+            var resolved = stability(compilation.bound(), bindings.stability());
             for (var group : rules.tokens.values()) {
                 for (var token : group.values().entrySet()) {
                     try {
@@ -407,15 +448,21 @@ public final class UtilityLanguage {
                     }
                 }
             }
-            var checked = new Checked(prepared, owner, bindings, provider, resolved.project(0, resolved.boundary()));
+            var checked = new Checked(
+                    prepared,
+                    owner,
+                    bindings,
+                    provider,
+                    resolved.project(0, resolved.boundary()),
+                    providerFingerprint(prepared, owner, bindings));
+            var selectors = new LinkedHashSet<String>();
             for (var rule : rules.utilities) {
-                templateHooks(checked, substitute(rule.body(), rule.parameter(), RuleLibrary.sample(rule.type())));
-                hooks(checked, probe(rules, rule, false), "probe");
+                templateHooks(selectors, rule.body(), rule.parameter(), RuleLibrary.sample(rule.type()));
             }
             for (var rule : rules.variants) {
-                templateHooks(checked, substitute(rule.body(), rule.parameter(), RuleLibrary.sample(rule.type())));
-                hooks(checked, probe(rules, rule, true), "probe");
+                templateHooks(selectors, rule.body(), rule.parameter(), RuleLibrary.sample(rule.type()));
             }
+            hooks(checked, String.join("\n", selectors));
             return checked;
         } catch (RuleSyntax.Syntax e) {
             throw failure(rules.locations, e.code, String.valueOf(e.getMessage()), e.offset);
@@ -424,6 +471,70 @@ public final class UtilityLanguage {
         } catch (IllegalArgumentException e) {
             throw bindingFailure(rules.locations, e);
         }
+    }
+
+    private static String providerFingerprint(Prepared prepared, String owner, Bindings bindings) {
+        var identity = bindingDescriptor(prepared, owner, bindings);
+        identity.remove("sourceMap");
+        return digest(identity.toString());
+    }
+
+    public static Checked readCompiled(
+            Prepared prepared, String owner, Bindings bindings, boolean sourceMapKnown, String json) {
+        try {
+            var value = descriptor(json, "compiled-provider");
+            var published = readSource(value);
+            String fingerprint = providerFingerprint(prepared, owner, bindings);
+            if (!prepared.source().name().equals(published.name())
+                    || !prepared.source().text().equals(published.text())
+                    || !owner.equals(value.get("owner").getAsString())
+                    || !fingerprint.equals(value.get("fingerprint").getAsString())
+                    || sourceMapKnown && !sameSourceMap(prepared.source().sourceMap(), published.sourceMap())) {
+                throw new IllegalArgumentException(
+                        "Compiled utility provider differs from source or bindings: " + owner);
+            }
+            if (!prepared.source().sourceMap().equals(published.sourceMap())) {
+                // Inline header annotations retain rule text; the snapshot carries its authored Java origins.
+                prepared = new Prepared(RuleLibrary.read(published, new Locations(published), prepared.rules.json()));
+            }
+            var provider = CssUtilityBinding.restore(
+                    owner,
+                    bindings.exportedIds(),
+                    bindings.exportedAnimations(),
+                    probeContext(prepared, bindings.context()),
+                    value.getAsJsonObject("provider"));
+            var support =
+                    Objects.requireNonNull(new Gson().fromJson(value.get("support"), CssUtilityBinding.Bound.class));
+            if (!owner.equals(support.metadata().owner())) {
+                throw new IllegalArgumentException("Compiled utility support owner differs: " + owner);
+            }
+            return new Checked(prepared, owner, bindings, provider, support, fingerprint);
+        } catch (Failure e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw invalidDescriptor(e);
+        }
+    }
+
+    public static void verifyChecked(Checked checked, String json) {
+        if (checked.json().equals(json)) {
+            return;
+        }
+        var published = readChecked(json);
+        if (!checked.fingerprint().equals(published.fingerprint())
+                || !sameSourceMap(
+                        checked.prepared().source().sourceMap(),
+                        published.prepared().source().sourceMap())) {
+            throw new IllegalArgumentException(
+                    "Native utility descriptor differs from compiled provider: " + checked.owner());
+        }
+    }
+
+    private static boolean sameSourceMap(String first, String second) {
+        return first.equals(second)
+                || !first.isEmpty()
+                        && !second.isEmpty()
+                        && JsonParser.parseString(first).equals(JsonParser.parseString(second));
     }
 
     public static Checked readChecked(String json) {
@@ -532,10 +643,6 @@ public final class UtilityLanguage {
                 context.includes());
     }
 
-    private static SourceMap.Writer bindingOutput(Prepared prepared) {
-        return prototypes(prepared, true);
-    }
-
     private static SourceMap.Writer prototypes(Prepared prepared, boolean binding) {
         var writer = new SourceMap.Writer();
         var rules = prepared.rules;
@@ -579,6 +686,9 @@ public final class UtilityLanguage {
 
     private static List<RuleSyntax.Node> browserHoles(
             Prepared prepared, RuleLibrary.Rule rule, List<RuleSyntax.Node> nodes) {
+        if (!rule.family()) {
+            return nodes;
+        }
         var result = new ArrayList<RuleSyntax.Node>();
         for (var node : nodes) {
             String value = "an+b".equals(rule.type()) ? "1" : "var(--" + prepared.probeProperty + ")";
@@ -634,7 +744,7 @@ public final class UtilityLanguage {
                 String selector = RuleSyntax.decode(piece.substring(1, piece.length() - 1));
                 try {
                     RuleLibrary.selector(selector, pieces.get(i).offset());
-                    hooks(checked, RuleSyntax.guard(selector, ":root") + " {x:0;}", "");
+                    hooks(checked, RuleSyntax.guard(selector, ":root") + " {x:0;}");
                 } catch (RuleSyntax.Syntax e) {
                     throw candidateFailure(checked, candidate, pieces.get(i), e, null, true);
                 }
@@ -651,13 +761,15 @@ public final class UtilityLanguage {
         String className = CssIdentity.root(checked.owner) + "--class-" + CssIdentity.encode(candidate);
         var writer = new SourceMap.Writer();
         render(rules, body, "." + className, writer);
-        hooks(checked, writer.css(), className);
+        // Static hooks were checked at bind; arbitrary selector hooks were checked before composition.
         CssUtilityBinding.Bound fragment;
         try {
-            RuleAnchors.check(writer.css(), checked.anchors);
-            var resolved = stability(
-                    checked.provider.bind(writer, Map.of(candidate, className)), checked.bindings.stability());
-            fragment = resolved.project(0, resolved.css().length());
+            fragment = stability(
+                    checked.provider.bind(
+                            writer,
+                            Map.of(candidate, className),
+                            (syntax, sheet) -> RuleAnchors.check(syntax, sheet, checked.anchors)),
+                    checked.bindings.stability());
         } catch (IllegalArgumentException e) {
             var failure = bindingFailure(rules.locations, e);
             throw candidateFailure(
@@ -885,6 +997,9 @@ public final class UtilityLanguage {
     }
 
     private static List<RuleSyntax.Node> substitute(List<RuleSyntax.Node> nodes, String parameter, String value) {
+        if (parameter.isEmpty()) {
+            return nodes;
+        }
         return nodes.stream()
                 .map(node -> new RuleSyntax.Node(
                         RuleSyntax.substitute(node.head(), parameter, value),
@@ -951,30 +1066,22 @@ public final class UtilityLanguage {
         }
     }
 
-    private static String probe(RuleLibrary rules, RuleLibrary.Rule rule, boolean variant) {
-        var body = substitute(rule.body(), rule.parameter(), RuleLibrary.sample(rule.type()));
-        if (variant) {
-            body = slot(body, List.of(new RuleSyntax.Node("x: 0", List.of(), rule.offset(), false)));
-        }
-        var writer = new SourceMap.Writer();
-        render(rules, body, ".probe", writer);
-        return writer.css();
-    }
-
-    private static void templateHooks(Checked checked, List<RuleSyntax.Node> nodes) {
+    private static void templateHooks(
+            Set<String> selectors, List<RuleSyntax.Node> nodes, String parameter, String value) {
         for (var node : nodes) {
             if (node.block() && !node.head().startsWith("@")) {
-                hooks(checked, RuleSyntax.guard(node.head(), ":root") + " {x:0;}", "");
+                selectors.add(
+                        RuleSyntax.guard(RuleSyntax.substitute(node.head(), parameter, value), ":root") + " {x:0;}");
             }
-            templateHooks(checked, node.children());
+            templateHooks(selectors, node.children(), parameter, value);
         }
     }
 
-    private static void hooks(Checked checked, String css, String guard) {
+    private static void hooks(Checked checked, String css) {
         for (var token : CssTokens.read(css)) {
             if (CssResource.SymbolKind.CLASS == token.kind()) {
                 String name = token.name();
-                if (!guard.equals(name) && !checked.bindings.externalClasses().contains(name)) {
+                if (!checked.bindings.externalClasses().contains(name)) {
                     throw RuleLibrary.error("U_EXTERNAL_CLASS", "Declare externalClasses hook " + name, 0);
                 }
             }
@@ -997,7 +1104,7 @@ public final class UtilityLanguage {
 
     private static JsonObject envelope(String kind, Source source) {
         var json = new JsonObject();
-        json.addProperty("version", VERSION);
+        json.addProperty("version", version(kind));
         json.addProperty("kind", kind);
         json.addProperty("source", source.name());
         json.addProperty("text", source.text());
@@ -1066,7 +1173,7 @@ public final class UtilityLanguage {
         if (null == version
                 || !version.isJsonPrimitive()
                 || !version.getAsJsonPrimitive().isNumber()
-                || 0 != version.getAsBigDecimal().compareTo(BigDecimal.valueOf(VERSION))) {
+                || 0 != version.getAsBigDecimal().compareTo(BigDecimal.valueOf(version(kind)))) {
             throw new IllegalArgumentException("Unsupported utility language descriptor version");
         }
         for (String field : List.of("kind", "source", "text", "sourceMap")) {

@@ -5,6 +5,7 @@ import static org.testng.Assert.*;
 import com.google.debugging.sourcemap.SourceMapConsumerV3;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.helger.css.reader.CSSReader;
 import com.helger.css.reader.CSSReaderSettings;
 import java.io.IOException;
@@ -435,6 +436,115 @@ public final class AssetBundleTest {
     }
 
     @Test
+    public void repeatedCssFinalizationUsesCurrentMapsAndAssetUrls() throws Exception {
+        var directory = Files.createTempDirectory("asset-css-current-map");
+        try {
+            var map = directory.resolve("input.css.map");
+            var original = JsonParser.parseString(Files.readString(input(false, "cssmap")))
+                    .getAsJsonObject();
+            Files.writeString(map, original.toString());
+            var output = directory.resolve("output.css");
+            var outputMap = directory.resolve("output.css.map");
+            var style = new AssetCss(input(false, "css"), map, output, outputMap, "css/example.css");
+            var references = style.references();
+            assertFalse(references.isEmpty());
+            var urls = references.stream()
+                    .collect(Collectors.toMap(
+                            path -> path, path -> "assets/" + Path.of(path).getFileName()));
+            style.write(urls);
+            String first = Files.readString(output);
+            var expected = JsonParser.parseString(Files.readString(outputMap)).getAsJsonObject();
+            assertTrue(appendJavaComment(original) > 0);
+            assertTrue(appendJavaComment(expected) > 0);
+            Files.writeString(map, original.toString());
+            assertEquals(style.references(), references);
+            style.write(urls);
+            assertEquals(Files.readString(output), first);
+            assertEquals(JsonParser.parseString(Files.readString(outputMap)), expected);
+            var changed = urls.entrySet().stream()
+                    .collect(Collectors.toMap(
+                            Map.Entry::getKey, entry -> entry.getValue().replace("assets/", "current-assets/")));
+            style.write(changed);
+            assertTrue(Files.readString(output).contains("current-assets/"));
+            assertNotEquals(Files.readString(output), first);
+            assertEquals(style.references(), references);
+        } finally {
+            delete(directory);
+        }
+    }
+
+    private static int appendJavaComment(JsonObject map) {
+        if (map.has("sections")) {
+            return map.getAsJsonArray("sections").asList().stream()
+                    .mapToInt(section ->
+                            appendJavaComment(section.getAsJsonObject().getAsJsonObject("map")))
+                    .sum();
+        }
+        int count = 0;
+        var sources = map.getAsJsonArray("sources");
+        var contents = map.getAsJsonArray("sourcesContent");
+        for (int i = 0; i < sources.size(); i++) {
+            if (sources.get(i).getAsString().endsWith(".java")) {
+                contents.set(
+                        i,
+                        new JsonPrimitive(contents.get(i).getAsString() + "\n// refreshed complete authored source\n"));
+                count++;
+            }
+        }
+        return count;
+    }
+
+    @Test
+    public void developmentMapSectionsKeepUtf16OffsetsAcrossInputBoundaries() throws Exception {
+        var directory = Files.createTempDirectory("asset-map-offsets");
+        try {
+            var link = CssLink.read(Files.readString(input(false, "config")));
+            var first = input(false, "tree").resolve(link.assets().get(0).source());
+            String code;
+            try (var files = Files.walk(input(false, "tree"))) {
+                var javascript = new StringBuilder(Files.readString(first));
+                for (var file : files.filter(Files::isRegularFile)
+                        .filter(file -> !file.equals(first))
+                        .filter(file -> file.toString().endsWith(".js"))
+                        .sorted()
+                        .toList()) {
+                    javascript.append(Files.readString(file));
+                }
+                code = javascript.toString();
+            }
+            var empty = directory.resolve("empty.map");
+            Files.writeString(empty, "");
+            var original = AssetJavaScript.mapping(code, empty, link, List.of(input(false, "tree")));
+            var firstOffset =
+                    original.getAsJsonArray("sections").get(0).getAsJsonObject().getAsJsonObject("offset");
+            assertEquals(firstOffset.get("line").getAsInt(), 0);
+            assertEquals(firstOffset.get("column").getAsInt(), 0);
+            for (String prefix : List.of(
+                    "",
+                    "/*\uD83D\uDE00*/",
+                    "/*\uD83D\uDE00*/\r\n/*x*/",
+                    "\n\n",
+                    "/*goog.module('decoy');goog.module(*/")) {
+                var expected = original.deepCopy();
+                var lines = (int) prefix.chars().filter(c -> '\n' == c).count();
+                int columns = prefix.length() - prefix.lastIndexOf('\n') - 1;
+                for (var section : expected.getAsJsonArray("sections")) {
+                    var offset = section.getAsJsonObject().getAsJsonObject("offset");
+                    int line = offset.get("line").getAsInt();
+                    offset.addProperty("line", line + lines);
+                    if (0 == line) {
+                        offset.addProperty("column", offset.get("column").getAsInt() + columns);
+                    }
+                }
+                assertEquals(
+                        AssetJavaScript.mapping(prefix + code, empty, link, List.of(input(false, "tree"))), expected);
+            }
+        } finally {
+            delete(directory);
+        }
+    }
+
+    @Test
     public void developmentMapsRejectMissingAndDuplicatedBindingInputs() throws Exception {
         var directory = Files.createTempDirectory("asset-development-map");
         try {
@@ -459,6 +569,38 @@ public final class AssetBundleTest {
             assertTrue(AssetJavaScript.mapping("", empty, link, List.of(input(false, "tree")))
                     .getAsJsonArray("sections")
                     .isEmpty());
+        } finally {
+            delete(directory);
+        }
+    }
+
+    @Test
+    public void developmentMapsRequireGeneratedModuleDeclarations() throws Exception {
+        var directory = Files.createTempDirectory("asset-development-module");
+        try {
+            var tree = input(false, "tree");
+            try (var paths = Files.walk(tree)) {
+                for (var path : paths.toList()) {
+                    var target = directory.resolve(tree.relativize(path));
+                    if (Files.isDirectory(path)) {
+                        Files.createDirectories(target);
+                    } else {
+                        Files.copy(path, target);
+                    }
+                }
+            }
+            var link = CssLink.read(Files.readString(input(false, "config")));
+            var binding = directory.resolve(link.assets().get(0).source());
+            String original = Files.readString(binding);
+            Files.delete(binding);
+            Files.writeString(binding, original.replace("goog.module(", "wrong.module("));
+            var empty = directory.resolve("empty.map");
+            Files.writeString(empty, "");
+            var error = expectThrows(
+                    IllegalArgumentException.class,
+                    () -> AssetJavaScript.mapping(
+                            Files.readString(input(false, "javascript")), empty, link, List.of(directory)));
+            assertTrue(String.valueOf(error.getMessage()).contains("no module declaration"), error.getMessage());
         } finally {
             delete(directory);
         }

@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.helger.css.reader.CSSReader;
 import com.helger.css.reader.CSSReaderSettings;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,6 +31,11 @@ public final class CssAssetValuesTest {
                         assertEquals(suffix, "?x=1#mask");
                         return "../assets/hash.svg" + suffix;
                     }));
+            var syntax = new CssSyntax(css, 0);
+            var parsed = syntax.parse(CssSyntax.Mode.UTILITY);
+            for (int repeat = 0; repeat < 2; repeat++) {
+                assertEquals(CssUrls.edits(syntax, parsed, value -> "../assets/hash.svg?x=1#mask"), edits);
+            }
             assertFalse(edits.isEmpty(), expression);
             var result = new MappedText(
                             css, JsonParser.parseString(writer.map("app.css")).getAsJsonObject())
@@ -155,6 +161,44 @@ public final class CssAssetValuesTest {
         expectThrows(IllegalArgumentException.class, () -> CssFontValues.canonical("a\u0000b"));
         var catalogue = new CssCatalogue(Map.of(), "1".repeat(64), Map.of());
         CssLink.validateCssAssets(catalogue, Map.of());
+    }
+
+    @Test
+    public void assetValidationRechecksChangedDeclarationsAndStylesheets() {
+        var metadata = new CssResource(
+                "View",
+                CssResource.Kind.COMPONENT,
+                List.of(),
+                List.of(),
+                "",
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of());
+        var resource = new CssCatalogue.Resource(
+                metadata, ".dead{background:url(asset:demo/icon.svg#shape);}", new JsonObject());
+        var catalogue = new CssCatalogue(Map.of("View", resource), "1".repeat(64), Map.of());
+        var files = new HashMap<>(Map.of("demo/icon.svg", "first-source.svg"));
+        CssLink.validateCssAssets(catalogue, files);
+        CssLink.validateCssAssets(catalogue, files);
+        files.clear();
+        var missing = expectThrows(CssSyntax.InvalidCss.class, () -> CssLink.validateCssAssets(catalogue, files));
+        assertTrue(String.valueOf(missing.getMessage()).contains("demo/icon.svg"));
+        files.put("demo/icon.svg", "changed-source.svg");
+        CssLink.validateCssAssets(catalogue, files);
+        var changed = new CssCatalogue(
+                Map.of(
+                        "View",
+                        new CssCatalogue.Resource(
+                                metadata, resource.css().replace("icon.svg", "new.svg"), resource.map())),
+                catalogue.digest(),
+                Map.of());
+        var next = expectThrows(CssSyntax.InvalidCss.class, () -> CssLink.validateCssAssets(changed, files));
+        assertTrue(String.valueOf(next.getMessage()).contains("demo/new.svg"));
+        files.put("demo/new.svg", "new-source.svg");
+        CssLink.validateCssAssets(changed, files);
+        files.remove("demo/new.svg");
+        expectThrows(CssSyntax.InvalidCss.class, () -> CssLink.validateCssAssets(changed, files));
     }
 
     @Test

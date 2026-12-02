@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import org.jspecify.annotations.Nullable;
 
 /** Versioned evidence between the Closure compilation and independently rooted CSS bundles. */
 public record CssLink(
@@ -239,49 +240,75 @@ public record CssLink(
     }
 
     public static String digest(Path javascript) throws IOException {
-        return digest(Files.readAllBytes(javascript));
+        var digest = CssCatalogue.sha256();
+        try (var input = Files.newInputStream(javascript)) {
+            var buffer = new byte[64 * 1024];
+            for (int count; -1 != (count = input.read(buffer)); ) {
+                digest.update(buffer, 0, count);
+            }
+        }
+        return HexFormat.of().formatHex(digest.digest());
     }
 
     public static String digest(byte[] bytes) {
         return HexFormat.of().formatHex(CssCatalogue.sha256().digest(bytes));
     }
 
+    private record CssAssets(List<String> css, Set<String> paths) {}
+
+    // Asset payloads are checked separately. Keep one successful CSS URL check.
+    private static @Nullable CssAssets lastCssAssets;
+
     public static void validateCssAssets(CssCatalogue catalogue, Map<String, String> files) {
-        catalogue
-                .resources()
-                .values()
-                .forEach(resource -> CssUrls.edits(
-                        resource.css(),
-                        value -> CssUrls.checked(value, (path, suffix) -> {
-                            AssetResource.validatePath(path);
-                            if (!files.containsKey(path)) {
-                                throw new IllegalArgumentException("Missing declared CSS asset: " + path);
-                            }
-                            return "asset:" + path + suffix;
-                        })));
+        var css = catalogue.resources().values().stream()
+                .map(CssCatalogue.Resource::css)
+                .toList();
+        var previous = lastCssAssets;
+        if (null != previous && previous.css().equals(css) && previous.paths().equals(files.keySet())) {
+            return;
+        }
+        css.forEach(source -> CssUrls.edits(
+                source,
+                value -> CssUrls.checked(value, (path, suffix) -> {
+                    AssetResource.validatePath(path);
+                    if (!files.containsKey(path)) {
+                        throw new IllegalArgumentException("Missing declared CSS asset: " + path);
+                    }
+                    return "asset:" + path + suffix;
+                })));
+        lastCssAssets = new CssAssets(css, Set.copyOf(files.keySet()));
     }
 
     public static void main(String[] args) throws IOException {
-        if (1 == args.length && args[0].startsWith("@")) {
-            args = Files.readAllLines(Path.of(args[0].substring(1))).toArray(String[]::new);
-        }
+        CssWorker.run(args, arguments -> {
+            if (3 == arguments.size() && "--project-resources".equals(arguments.get(0))) {
+                CssCatalogue.project(Path.of(arguments.get(1)), Path.of(arguments.get(2)));
+            } else {
+                configure(arguments);
+            }
+        });
+    }
+
+    private static void configure(List<String> args) throws IOException {
         var trees = new ArrayList<Path>();
         var options = new TreeMap<String, String>();
         var defines = new ArrayList<String>();
         var manifests = new ArrayList<Path>();
-        for (int i = 0; i < args.length; i += 2) {
-            if (i + 1 == args.length) {
+        for (int i = 0; i < args.size(); i += 2) {
+            if (i + 1 == args.size()) {
                 throw new IllegalArgumentException("Missing CSS catalogue option value");
             }
-            if ("--define".equals(args[i])) {
-                defines.add(args[i + 1]);
-            } else if ("--asset-catalogue".equals(args[i])) {
-                manifests.add(Path.of(args[i + 1]));
-            } else if ("--input".equals(args[i])) {
-                trees.add(Path.of(args[i + 1]));
-            } else if (!Set.of("--link", "--mode", "--output").contains(args[i])
-                    || null != options.putIfAbsent(args[i], args[i + 1])) {
-                throw new IllegalArgumentException("Unknown or repeated CSS catalogue option: " + args[i]);
+            String option = args.get(i);
+            String value = args.get(i + 1);
+            if ("--define".equals(option)) {
+                defines.add(value);
+            } else if ("--asset-catalogue".equals(option)) {
+                manifests.add(Path.of(value));
+            } else if ("--input".equals(option)) {
+                trees.add(Path.of(value));
+            } else if (!Set.of("--link", "--mode", "--output").contains(option)
+                    || null != options.putIfAbsent(option, value)) {
+                throw new IllegalArgumentException("Unknown or repeated CSS catalogue option: " + option);
             }
         }
         if (3 != options.size() || !Set.of("optimized", "retain").contains(options.get("--mode"))) {

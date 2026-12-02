@@ -171,6 +171,31 @@ java -cp css-processor.jar react4j.css.processor.CssInputJar \
 
 Each pair specifies the logical package-relative source path and the actual file. Keep this input jar alongside the provider artifact for downstream compilation. Java processing does not invoke a utility generator.
 
+### Compiled native providers
+
+For a native provider consumed by separate J2CL libraries, export its checked bindings with `css_compiled_provider`:
+
+```starlark
+load("@j2cl//build_defs:rules.bzl", "j2cl_library")
+load("@react4j//:defs.bzl", "css_compiled_provider")
+
+j2cl_library(
+    name = "utilities_definition-j2cl",
+    srcs = ["Utilities.java"],
+    plugins = ["@react4j//:css_processor"],
+    deps = [":style_inputs", "@react4j//:css"],
+)
+
+css_compiled_provider(
+    name = "utilities-j2cl",
+    provider = ":utilities_definition-j2cl",
+)
+```
+
+Consumers depend on `:utilities-j2cl` and retain their existing Java annotations. Keep application checker settings on the producer library. Caller `tags` apply to the wrapper and its metadata targets. The wrapper exports the producer's J2CL library and a resource-only jar extracted from its full javac output, making checked bindings available alongside Java headers. Its Java outputs use J2CL's emulated runtime; they do not replace a paired JVM library.
+
+The producer must be built with a processor that publishes compiled bindings. Source, owner and binding changes invalidate the snapshot; incompatible versions fail compilation. Candidate validation and animation/font variable analysis remain in each consumer. Provider edits also refresh authored source maps and complete source content. The [native utility example](../examples/native-utilities/src/main/java/react4j/nativeutilities/BUILD.bazel) uses this boundary.
+
 The [browser example](examples/save-button/src/main/java/react4j/css/example/BrowserExample.java) combines inline utilities with a [file-backed provider](examples/save-button/src/main/java/react4j/css/example/UtilityLibraryB.java) compiled as a separate dependency and an explicit [global file](examples/save-button/src/main/css/react4j/css/example/utility-defaults.css). Its inherited utility interface uses the same ordinary Java helper pattern as component styles. The [packaged asset example](examples/save-button/src/main/java/react4j/css/example/AssetsExample.java) exercises utility font/animation aliases and finalized font files.
 
 ## Supported CSS
@@ -569,6 +594,12 @@ Generated names used in an optimized link must originate from checked accessors 
 `BUNDLE` compilation and `css_bundle` roots that are unlinked Closure libraries retain all component styles and resource definitions with generated Java bindings, plus their dependencies and explicitly selected globals. Other animations and globals remain excluded until required. Complete links produce validated liveness evidence; missing or stale evidence fails the build.
 
 Shared CSS files support style rules, `@media`, `@supports`, `@container`, `@layer` and `@starting-style`. Groups nested in a style rule can contain direct declarations. See the [CSS nesting contract](../docs/specs/css-nesting.md) for how they match and cascade. Shared files cannot define keyframes. Put processed CSS sources in `src/main/css` and assets copied unchanged in `src/main/assets`. When packaging compiled style libraries, retain their generated `.css`, `.css.map`, `.css.json` and `.assets.json` resources. Keep generated binding Java beside its J2CL companion maps, or embed it in their `sourcesContent`, so optimized JavaScript maps can include the complete generated source. [Source maps](../docs/specs/css-source-maps.md) preserve generated Java origins for JavaScript and authored Java origins for CSS.
+
+CSS catalogue, CSS bundling and web finalization support sequential Bazel workers. Workers reuse their last catalogue when the complete CSS file set and contents match. Each request reads current inputs and validates its link evidence. If local execution settings override worker selection, use `--strategy=CssCatalogue=worker --strategy=CssBundle=worker --strategy=WebBundle=worker` for warm development builds.
+
+Native utility contributions use a versioned format shared by the processor and linker. Rebuild precompiled style libraries and native CSS input archives when upgrading these tools; Bazel source dependencies rebuild through their processor inputs.
+
+Separately compiled providers and shared styles can remain cached when a dependent view changes. Consumers reuse producer checks through [compiled native providers](#compiled-native-providers); raw providers bind again when a consumer recompiles. Moving a definition to another Java file in the same compilation target creates no additional cache boundary. Choose target boundaries for ownership and measured build cost; nested styles remain a supported authoring pattern.
 
 For direct javac use, put the core annotation jar, JSpecify and application dependencies on the compilation classpath, and the standalone processor jar on the processor path. Parser and formatter dependencies are bundled with the processor.
 

@@ -144,12 +144,15 @@ public final class CssNamesTest {
     public void canonicalCompositionsMustExistAndMatchTheJvmValue() {
         var root = new Symbol(SymbolKind.CLASS, "", "root", false);
         var binding = new Binding("style", SymbolKind.CLASS, "changed", List.of(), List.of(id("")));
-        expectThrows(
-                IllegalArgumentException.class,
-                () -> CssNames.create(catalogue(List.of(root), List.of(binding), ""), new CssNames.Policy(true, "")));
-        expectThrows(
-                IllegalArgumentException.class,
-                () -> CssNames.create(catalogue(List.of(), List.of(binding), ""), new CssNames.Policy(true, "")));
+        for (boolean compressed : List.of(false, true)) {
+            var policy = new CssNames.Policy(compressed, "");
+            expectThrows(
+                    IllegalArgumentException.class,
+                    () -> CssNames.create(catalogue(List.of(root), List.of(binding), ""), policy));
+            expectThrows(
+                    IllegalArgumentException.class,
+                    () -> CssNames.create(catalogue(List.of(), List.of(binding), ""), policy));
+        }
         expectThrows(
                 IllegalArgumentException.class,
                 () -> new Binding("style", SymbolKind.CLASS, "root", List.of(), List.of()));
@@ -238,19 +241,21 @@ public final class CssNamesTest {
         }
         var bad = local.withOccurrences(
                 List.of(new CssResource.Occurrence(new SymbolId("Local", SymbolKind.ID, "missing"), 0, 1, List.of())));
-        expectThrows(
-                IllegalArgumentException.class,
-                () -> CssNames.create(
-                        new CssCatalogue(
-                                Map.of(
-                                        "Local",
-                                        new CssCatalogue.Resource(
-                                                bad,
-                                                "x",
-                                                JsonParser.parseString("{}").getAsJsonObject())),
-                                "1".repeat(64),
-                                Map.of()),
-                        table.policy()));
+        for (boolean compressed : List.of(false, true)) {
+            expectThrows(
+                    IllegalArgumentException.class,
+                    () -> CssNames.create(
+                            new CssCatalogue(
+                                    Map.of(
+                                            "Local",
+                                            new CssCatalogue.Resource(
+                                                    bad,
+                                                    "x",
+                                                    JsonParser.parseString("{}").getAsJsonObject())),
+                                    "1".repeat(64),
+                                    Map.of()),
+                            new CssNames.Policy(compressed, "app-")));
+        }
     }
 
     @Test

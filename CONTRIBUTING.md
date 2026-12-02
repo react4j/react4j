@@ -46,7 +46,7 @@ bazel test //reconciler/src/test/java/react4j/reconciler:jvm_isolated_production
 bazel test //reconciler/src/test/js/react4j/testing:isolated_cases_test
 ```
 
-The [engine package](reconciler/src/main/java/react4j/reconciler) contains the per-root work loop, Fiber state, child matching, cross-root scheduling and commit passes. The [test package](reconciler/src/test/java/react4j/reconciler) contains the in-memory host, shared case registry and plain Java fixture components. The [upstream mappings](tools/verification/runtime/upstream/README.md) identify the original assertions and the cases that exercise JavaScript directly. See the [runtime source-set decision](docs/adr/0009-run-the-reconciler-on-the-jvm-and-j2cl.md) for the JVM and browser boundaries.
+The [engine package](reconciler/src/main/java/react4j/reconciler) contains the per-root work loop, Fiber state, child matching, cross-root scheduling and commit passes. The [test package](reconciler/src/test/java/react4j/reconciler) contains the in-memory host, shared case registry and plain Java fixture components. The [upstream mappings](tools/verification/runtime/upstream/README.md) identify the original assertions and the cases that exercise JavaScript directly. See the [runtime source-set decision](docs/adr/0010-run-the-reconciler-on-the-jvm-and-j2cl.md) for the JVM and browser boundaries.
 
 ## Browser and distribution boundaries
 

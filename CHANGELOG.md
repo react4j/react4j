@@ -14,6 +14,20 @@
 * Inspect and highlight generated views and record component render timings with React Developer Tools in development and optimized production builds.
 * Expose generated view props and state on the JavaScript instance, including constructor-assigned state. Error boundaries receive React 16.6 component frames and development owner names.
 * Concurrent roots yield during rendering and commit DOM changes and refs together. Interactive updates flush before the next interactive event, and a Suspense boundary can keep its previous content while loading. When its promise resolves during a paused render, the root retries before rendering the remaining siblings or fallback.
+* Avoid copying accumulated CSS when calculating utility fragment offsets.
+* Reuse effective Java method discovery within each CSS annotation-processing round.
+* Locate development module declarations with a direct prefix scan while preserving exact generated-input checks.
+* Reuse the most recent parsed stylesheet for URL discovery and rewriting while loading current source maps and asset URLs.
+* Reuse successful CSS asset URL checks for unchanged stylesheets and declarations. Continue checking current asset payloads and JavaScript link evidence.
+* Speed up development JavaScript source-map assembly by scanning line breaks directly.
+* Add `css_compiled_provider` to reuse checked native utility provider bindings across compilations while preserving candidate diagnostics and complete authored source maps.
+* Collect CSS resources separately from J2CL JavaScript so Java-only edits can reuse CSS catalogue actions. Preserve complete authored source maps and compiler validations.
+* Reuse parsed utility identifiers through name and asset URL rewrites, preserving canonical occurrences and source offsets without parsing the same stylesheet again.
+* Avoid copying utility source maps and metadata when retaining a complete generated fragment.
+* Avoid rendering and parsing unused validation CSS when checking external property declarations on native utility libraries.
+* Reuse verified CSS link configurations in workers while checking current inputs and JavaScript evidence on every request.
+* Hash linked JavaScript through a fixed-size buffer instead of allocating a byte array for the complete file.
+* Reduce utility CSS rebuild and web finalization costs by sharing source content between candidate fragments, loading prepared utility rules, reusing unchanged catalogues in workers, and avoiding repeated stylesheet parsing and JavaScript input searches. Rebuild precompiled style libraries and native CSS input archives with the matching processor and linker; older fragment formats are rejected.
 * Accept direct declarations inside supported nested CSS groups in shared stylesheets, `@GlobalCss` and `@Css`. Preserve declaration order and the enclosing selector's specificity and pseudo-element matching.
 * Reduce native utility compilation work by preparing each provider once per compiler invocation and binding only requested fragments. Reuse read-only provider syntax and name analysis, decoded source maps, indexed line starts, parsed CSS tokens and invariant hashes. Preserve generated Java/CSS, metadata, source maps, diagnostics and traces.
 * Expose `browser_files` through `@react4j//:defs.bzl` to share declared browser runfiles and executable-path variables between Closure and JVM tests. Reject empty dependency lists and conflicting named files; applications retain browser-version and capability selection.

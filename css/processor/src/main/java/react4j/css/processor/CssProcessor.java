@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -87,6 +88,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
     private final Map<String, Optional<UtilityLanguage.Prepared>> nativeSources = new HashMap<>();
     private final Map<String, UtilityLanguage.Checked> nativeLibraries = new HashMap<>();
     private final Map<String, FileInput> fileInputs = new HashMap<>();
+    private final Map<TypeElement, List<CssMethods.Method>> methodCache = new IdentityHashMap<>();
 
     @Override
     protected String getOptionPrefix() {
@@ -100,6 +102,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
 
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
+        methodCache.clear();
         var owners = new TreeMap<String, TypeElement>();
         for (var name : getSupportedAnnotationTypes()) {
             var annotationType = processingEnv.getElementUtils().getTypeElement(name);
@@ -135,6 +138,10 @@ public final class CssProcessor extends AbstractStandardProcessor {
             }
         }
         return true;
+    }
+
+    private List<CssMethods.Method> methods(TypeElement owner) {
+        return methodCache.computeIfAbsent(owner, type -> CssMethods.collect(processingEnv, type));
     }
 
     private void process(TypeElement owner) throws IOException {
@@ -674,7 +681,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
                     .toList();
             var batch = UtilityLanguage.expand(nativeLibrary(provider), candidates);
             if (!batch.diagnostics().isEmpty()) {
-                var methods = CssMethods.collect(processingEnv, owner);
+                var methods = methods(owner);
                 for (var diagnostic : batch.diagnostics()) {
                     String candidate = Objects.requireNonNull(diagnostic.facts().get("candidate"));
                     for (var accessor : descriptor.accessors()) {
@@ -695,7 +702,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
                             expansion.candidate(),
                             expansion.orderKey(),
                             expansion.css(),
-                            expansion.sourceMap(),
+                            JsonParser.parseString(expansion.sourceMap()).getAsJsonObject(),
                             expansion.metadata()))
                     .toList();
             try {
@@ -837,15 +844,32 @@ public final class CssProcessor extends AbstractStandardProcessor {
                     }
                 }
             }
-            var checked = UtilityLanguage.bind(
-                    prepared,
-                    binaryName(owner),
-                    new UtilityLanguage.Bindings(
-                            utilityExternalClasses(owner),
-                            context,
-                            exports.ids(),
-                            exports.animations(),
-                            new UtilityLanguage.Stability(allStable, stableSymbols)));
+            var bindings = new UtilityLanguage.Bindings(
+                    utilityExternalClasses(owner),
+                    context,
+                    exports.ids(),
+                    exports.animations(),
+                    new UtilityLanguage.Stability(allStable, stableSymbols));
+            if (null == Trees.instance(processingEnv).getPath(owner)) {
+                String snapshot = classpathResource(UtilityLanguage.compiledPath(binaryName(owner)));
+                if (null != snapshot) {
+                    var checked = UtilityLanguage.readCompiled(
+                            prepared,
+                            binaryName(owner),
+                            bindings,
+                            !sourceForm(owner, Kind.UTILITY).file().isEmpty(),
+                            snapshot);
+                    String published = classpathResource(CssResource.path(binaryName(owner)) + ".rules.json");
+                    if (null != published) {
+                        UtilityLanguage.verifyChecked(checked, published);
+                    } else if (null != classpathResource(CssResource.path(binaryName(owner)) + ".json")) {
+                        throw new IllegalArgumentException(
+                                "Missing checked native utility descriptor: " + binaryName(owner));
+                    }
+                    return checked;
+                }
+            }
+            var checked = UtilityLanguage.bind(prepared, binaryName(owner), bindings);
             if (null == Trees.instance(processingEnv).getPath(owner)) {
                 String path = CssResource.path(binaryName(owner));
                 String publishedJson = classpathResource(path + ".rules.json");
@@ -1008,6 +1032,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
         writeResource(owner, path + ".map", map.toString());
         writeResource(owner, path + ".json", metadata.json());
         writeResource(owner, path + ".rules.json", checked.json());
+        writeResource(owner, UtilityLanguage.compiledPath(binaryName(owner)), checked.compiledJson());
     }
 
     private void writeResource(TypeElement owner, String path, String text) throws IOException {
@@ -1025,11 +1050,14 @@ public final class CssProcessor extends AbstractStandardProcessor {
         if (declared.isEmpty()) {
             return Set.of();
         }
-        var candidates = CssTokens.read(sourceValue(owner, Kind.UTILITY)).stream()
-                .filter(token -> CssResource.SymbolKind.PROPERTY == token.kind()
-                        && token.name().startsWith("--"))
-                .map(token -> token.name().substring(2))
-                .collect(Collectors.toSet());
+        // Native libraries can declare external properties that no template uses.
+        var candidates = null != nativePrepared(owner)
+                ? null
+                : CssTokens.read(sourceValue(owner, Kind.UTILITY)).stream()
+                        .filter(token -> CssResource.SymbolKind.PROPERTY == token.kind()
+                                && token.name().startsWith("--"))
+                        .map(token -> token.name().substring(2))
+                        .collect(Collectors.toSet());
         var external = new LinkedHashSet<String>();
         for (var item : declared) {
             var name = (String) ((AnnotationValue) item).getValue();
@@ -1037,7 +1065,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
             if (!external.add(name)) {
                 throw new IllegalArgumentException("Duplicate external custom property: " + name);
             }
-            if (null == nativePrepared(owner) && !candidates.contains(name)) {
+            if (null != candidates && !candidates.contains(name)) {
                 throw new IllegalArgumentException("Unknown external custom property: " + name);
             }
         }
@@ -1128,7 +1156,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
             throw new IllegalArgumentException("Cyclic ID import without an owner: " + key);
         }
         var declared = new LinkedHashSet<String>();
-        for (var method : CssMethods.collect(processingEnv, owner)) {
+        for (var method : methods(owner)) {
             var annotation = symbolAnnotation(method.declaration());
             if (null != annotation
                     && "react4j.css.CssId".equals(annotation.getAnnotationType().toString())) {
@@ -1336,7 +1364,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
                 }
             }
         }
-        var inheritedMethods = CssMethods.collect(processingEnv, owner);
+        var inheritedMethods = methods(owner);
         for (var inherited : inheritedMethods) {
             var method = inherited.element();
             if (null != annotation(inherited.declaration(), "react4j.css.Asset")) {
@@ -1468,7 +1496,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
                 enclosing = enclosing.getEnclosingElement()) {
             deprecated |= processingEnv.getElementUtils().isDeprecated(enclosing);
         }
-        var inheritedMethods = CssMethods.collect(processingEnv, owner);
+        var inheritedMethods = methods(owner);
         for (var inherited : inheritedMethods) {
             var method = inherited.element();
             if (null != annotation(inherited.declaration(), "react4j.css.UtilityCss")) {
@@ -1550,7 +1578,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
     }
 
     private boolean methodStable(TypeElement owner, CssResource.SymbolKind kind, String name) {
-        for (var method : CssMethods.collect(processingEnv, owner)) {
+        for (var method : methods(owner)) {
             var declaration = method.declaration();
             if (null == annotation(declaration, "react4j.css.CssStable")) {
                 continue;

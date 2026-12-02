@@ -3,6 +3,7 @@ load("//css:defs.bzl", "css_bundle", "css_sources")
 load("//third_party/java:rules.bzl", "j2cl_library", "java_testng")
 load("//tools/browser:java.bzl", "java_j2cl_library")
 load(":headers.bzl", "headers")
+load(":resources.bzl", "resource_wrapper")
 load(":validations.bzl", "validation_test")
 
 package(default_visibility = [
@@ -331,15 +332,26 @@ java_testng(
     ],
     data = [
         ":asset.css",
+        ":asset.css.map",
         ":asset_bindings.js",
+        ":diamond.css",
+        ":diamond.css.map",
+        ":opaque.css",
+        ":opaque.css.map",
         "//css/integration-tests/src/test/assets/react4j/css/integration:media.assets.json",
     ],
     jvm_flags = [
         "-Dassets.tree=$(rootpath :asset_bindings.js)",
         "-Dassets.catalogue=$(rootpath //css/integration-tests/src/test/assets/react4j/css/integration:media.assets.json)",
+        "-Dassets.css=$(rootpath :asset.css)",
+        "-Dassets.diamond=$(rootpath :diamond.css)",
+        "-Dassets.opaque=$(rootpath :opaque.css)",
     ],
     test_class = "react4j.css.integration.AssetIntegrationTest",
-    deps = ["//css/internal/src/main/java/react4j/css/internal"],
+    deps = [
+        "//css/internal/src/main/java/react4j/css/internal",
+        "//third_party:gson",
+    ],
 )
 
 css_bundle(
@@ -348,6 +360,60 @@ css_bundle(
     css = "asset.css",
     root = ":asset_bindings",
     source_map = "asset.css.map",
+)
+
+alias(
+    name = "asset_alias",
+    testonly = True,
+    actual = ":asset_bindings",
+)
+
+resource_wrapper(
+    name = "opaque_left",
+    testonly = True,
+    input = ":asset_bindings.js",
+)
+
+resource_wrapper(
+    name = "opaque_right",
+    testonly = True,
+    input = ":asset_bindings.js",
+)
+
+filegroup(
+    name = "resource_diamond",
+    testonly = True,
+    srcs = [
+        ":asset_alias",
+        ":asset_bindings",
+        ":opaque_left",
+        ":opaque_right",
+    ],
+)
+
+css_bundle(
+    name = "diamond_styles",
+    testonly = True,
+    css = "diamond.css",
+    root = ":resource_diamond",
+    source_map = "diamond.css.map",
+)
+
+filegroup(
+    name = "opaque_resources",
+    testonly = True,
+    srcs = [
+        ":opaque_left",
+        ":opaque_right",
+    ],
+)
+
+css_bundle(
+    name = "opaque_styles",
+    testonly = True,
+    css = "opaque.css",
+    root = ":opaque_resources",
+    source_map = "opaque.css.map",
 )
 
 filegroup(

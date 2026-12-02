@@ -25,18 +25,24 @@ import react4j.css.internal.CssRenamer;
 import react4j.css.internal.CssResource;
 import react4j.css.internal.CssResource.Kind;
 import react4j.css.internal.CssSyntax;
+import react4j.css.internal.CssWorker;
 import react4j.css.internal.SourceMap;
 
 /** Assembles processor resources from declared J2CL output trees. */
 final class Bundle {
+    private record LinkConfiguration(CssCatalogue catalogue, String json, CssLink link) {}
+
+    // Catalogue identity is reused only after checking the current input paths and contents.
+    private static @Nullable LinkConfiguration lastLink;
+
     private Bundle() {}
 
     public static void main(String[] args) {
         try {
-            if (1 != args.length || !args[0].startsWith("@")) {
+            if (1 != args.length || !(args[0].startsWith("@") || "--persistent_worker".equals(args[0]))) {
                 throw new IllegalArgumentException("Usage: bundler @argument-file");
             }
-            run(Files.readAllLines(Path.of(args[0].substring(1))));
+            CssWorker.run(args, Bundle::run);
         } catch (IOException | IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.exit(1);
@@ -93,12 +99,7 @@ final class Bundle {
                 throw new IllegalArgumentException(
                         "Expected --link-config, --liveness, --javascript and --link together");
             }
-            link = CssLink.read(Files.readString(outputs.get("--link-config")));
-            var expected = CssLink.create(
-                    catalogue, linkName, link.optimized(), link.names().policy());
-            if (!expected.equals(link)) {
-                throw new IllegalArgumentException("CSS link configuration does not match this link and catalogue");
-            }
+            link = validatedLink(catalogue, linkName, Files.readString(outputs.get("--link-config")));
             live = link.readReport(
                     Files.readString(outputs.get("--liveness")),
                     CssLink.digest(Objects.requireNonNull(outputs.get("--javascript"))));
@@ -113,6 +114,24 @@ final class Bundle {
     }
 
     record Result(String css, String map) {}
+
+    private static CssLink validatedLink(CssCatalogue catalogue, String linkName, String json) {
+        var previous = lastLink;
+        if (null != previous
+                && previous.catalogue() == catalogue
+                && previous.link().link().equals(linkName)
+                && previous.json().equals(json)) {
+            return previous.link();
+        }
+        var link = CssLink.read(json);
+        var expected = CssLink.create(
+                catalogue, linkName, link.optimized(), link.names().policy());
+        if (!expected.equals(link)) {
+            throw new IllegalArgumentException("CSS link configuration does not match this link and catalogue");
+        }
+        lastLink = new LinkConfiguration(catalogue, json, link);
+        return link;
+    }
 
     static Result assemble(List<Path> trees, List<Path> shared, List<String> globals, String outputName)
             throws IOException {

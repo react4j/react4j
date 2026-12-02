@@ -50,6 +50,7 @@ final class AssetJavaScript {
     private static final String TOKEN_PREFIX = "react4j-asset:";
     private static final Pattern ASSET_TOKEN = assetToken(TOKEN_PREFIX);
     private static final Pattern READABLE_ASSET = assetToken("asset:");
+    private static final Pattern MODULE = Pattern.compile("goog\\.module\\((['\"])([^'\"\\r\\n]+)\\1\\);");
 
     private AssetJavaScript() {}
 
@@ -343,15 +344,12 @@ final class AssetJavaScript {
         Position advance(String text, int start, int end) {
             int nextLine = line;
             int nextColumn = column;
-            for (int i = start; i < end; i++) {
-                if ('\n' == text.charAt(i)) {
-                    nextLine++;
-                    nextColumn = 0;
-                } else {
-                    nextColumn++;
-                }
+            for (int newline = text.indexOf('\n', start, end); 0 <= newline; newline = text.indexOf('\n', start, end)) {
+                nextLine++;
+                nextColumn = 0;
+                start = newline + 1;
             }
-            return new Position(nextLine, nextColumn);
+            return new Position(nextLine, nextColumn + end - start);
         }
 
         JsonObject json() {
@@ -388,6 +386,18 @@ final class AssetJavaScript {
             throws IOException {
         // Closure BUNDLE preserves input bytes but emits no map. Compose the actual companion maps.
         var sections = new TreeMap<Integer, Input>();
+        var modules = new HashMap<String, List<Integer>>();
+        var moduleMatcher = MODULE.matcher(javascript);
+        int modulePosition = javascript.indexOf("goog.module(");
+        while (0 <= modulePosition) {
+            moduleMatcher.region(modulePosition, javascript.length());
+            boolean matched = moduleMatcher.lookingAt();
+            if (matched) {
+                modules.computeIfAbsent(moduleMatcher.group(2), ignored -> new ArrayList<>())
+                        .add(modulePosition);
+            }
+            modulePosition = javascript.indexOf("goog.module(", matched ? moduleMatcher.end() : modulePosition + 1);
+        }
         var names = Stream.concat(
                         link.values().stream().map(CssLink.Value::source),
                         link.assets().stream().map(CssLink.Asset::source))
@@ -411,12 +421,23 @@ final class AssetJavaScript {
                 throw new IllegalArgumentException("Missing generated binding input: " + name);
             }
             String code = Files.readString(input);
-            int start = javascript.indexOf(code);
+            var declaration = MODULE.matcher(code);
+            if (!declaration.find()) {
+                throw new IllegalArgumentException("Generated binding input has no module declaration: " + name);
+            }
+            int start = -1;
+            // Match complete input bytes so repeated declaration text cannot create a false origin.
+            for (int position : modules.getOrDefault(declaration.group(2), List.of())) {
+                int candidate = position - declaration.start();
+                if (candidate >= 0 && javascript.startsWith(code, candidate)) {
+                    if (start >= 0) {
+                        throw new IllegalArgumentException("Generated binding occurs twice in BUNDLE output: " + name);
+                    }
+                    start = candidate;
+                }
+            }
             if (start < 0) {
                 continue;
-            }
-            if (javascript.indexOf(code, start + code.length()) >= 0) {
-                throw new IllegalArgumentException("Generated binding occurs twice in BUNDLE output: " + name);
             }
             boolean assets =
                     link.assets().stream().anyMatch(asset -> asset.source().equals(name));
