@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
+import org.jspecify.annotations.Nullable;
 
 /** URL-bearing expression nodes, including the string form of image-set sources. */
 public final class CssUrls {
@@ -102,14 +103,23 @@ public final class CssUrls {
                 term.isStringLiteral() ? Objects.requireNonNull(CSSParseHelper.extractStringValue(text)) : text);
     }
 
+    private record Parsed(String css, CssSyntax syntax, CascadingStyleSheet sheet) {}
+
+    private static @Nullable Parsed last;
+
     public static List<SourceMap.Edit> edits(String css, UnaryOperator<String> resolve) {
-        var syntax = new CssSyntax(css, 0);
-        return edits(syntax, syntax.parse(CssSyntax.Mode.PROCESSED), resolve);
+        var parsed = last;
+        if (null == parsed || !parsed.css().equals(css)) {
+            var syntax = new CssSyntax(css, 0);
+            parsed = new Parsed(css, syntax, syntax.parse(CssSyntax.Mode.PROCESSED));
+            last = parsed;
+        }
+        return edits(parsed.syntax(), parsed.sheet(), resolve);
     }
 
     static List<SourceMap.Edit> edits(CssSyntax syntax, CascadingStyleSheet sheet, UnaryOperator<String> resolve) {
         var edits = new ArrayList<SourceMap.Edit>();
-        // Provider name analysis retains this sheet; render edits from copied URL nodes.
+        // Copy URL nodes: callers retain this syntax for name analysis and later URL checks.
         visit(
                 sheet,
                 reference -> {

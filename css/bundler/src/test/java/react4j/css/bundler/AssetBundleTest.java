@@ -5,6 +5,7 @@ import static org.testng.Assert.*;
 import com.google.debugging.sourcemap.SourceMapConsumerV3;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.helger.css.reader.CSSReader;
 import com.helger.css.reader.CSSReaderSettings;
 import java.io.IOException;
@@ -432,6 +433,65 @@ public final class AssetBundleTest {
             assertEquals(origin.getOriginalFile(), "Binding.java");
             assertEquals(origin.getColumnPosition(), start + 1);
         }
+    }
+
+    @Test
+    public void repeatedCssFinalizationUsesCurrentMapsAndAssetUrls() throws Exception {
+        var directory = Files.createTempDirectory("asset-css-current-map");
+        try {
+            var map = directory.resolve("input.css.map");
+            var original = JsonParser.parseString(Files.readString(input(false, "cssmap")))
+                    .getAsJsonObject();
+            Files.writeString(map, original.toString());
+            var output = directory.resolve("output.css");
+            var outputMap = directory.resolve("output.css.map");
+            var style = new AssetCss(input(false, "css"), map, output, outputMap, "css/example.css");
+            var references = style.references();
+            assertFalse(references.isEmpty());
+            var urls = references.stream()
+                    .collect(Collectors.toMap(
+                            path -> path, path -> "assets/" + Path.of(path).getFileName()));
+            style.write(urls);
+            String first = Files.readString(output);
+            var expected = JsonParser.parseString(Files.readString(outputMap)).getAsJsonObject();
+            assertTrue(appendJavaComment(original) > 0);
+            assertTrue(appendJavaComment(expected) > 0);
+            Files.writeString(map, original.toString());
+            assertEquals(style.references(), references);
+            style.write(urls);
+            assertEquals(Files.readString(output), first);
+            assertEquals(JsonParser.parseString(Files.readString(outputMap)), expected);
+            var changed = urls.entrySet().stream()
+                    .collect(Collectors.toMap(
+                            Map.Entry::getKey, entry -> entry.getValue().replace("assets/", "current-assets/")));
+            style.write(changed);
+            assertTrue(Files.readString(output).contains("current-assets/"));
+            assertNotEquals(Files.readString(output), first);
+            assertEquals(style.references(), references);
+        } finally {
+            delete(directory);
+        }
+    }
+
+    private static int appendJavaComment(JsonObject map) {
+        if (map.has("sections")) {
+            return map.getAsJsonArray("sections").asList().stream()
+                    .mapToInt(section ->
+                            appendJavaComment(section.getAsJsonObject().getAsJsonObject("map")))
+                    .sum();
+        }
+        int count = 0;
+        var sources = map.getAsJsonArray("sources");
+        var contents = map.getAsJsonArray("sourcesContent");
+        for (int i = 0; i < sources.size(); i++) {
+            if (sources.get(i).getAsString().endsWith(".java")) {
+                contents.set(
+                        i,
+                        new JsonPrimitive(contents.get(i).getAsString() + "\n// refreshed complete authored source\n"));
+                count++;
+            }
+        }
+        return count;
     }
 
     @Test
