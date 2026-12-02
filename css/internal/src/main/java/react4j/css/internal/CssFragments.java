@@ -190,7 +190,7 @@ public record CssFragments(String requester, List<Fragment> fragments) {
                     .map(Located::fragment)
                     .sorted(Comparator.comparing(Fragment::orderKey))
                     .toList()) {
-                int offset = writer.css().length();
+                int offset = writer.length();
                 writer.appendMapped(fragment.css(), fragment.sourceMap, provider.map());
                 dependencies.addAll(fragment.metadata().dependencies());
                 if (!metadata.includes().equals(fragment.metadata().includes())) {

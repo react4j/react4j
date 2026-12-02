@@ -293,6 +293,10 @@ public final class SourceMap {
             return this;
         }
 
+        int length() {
+            return css.length();
+        }
+
         public String css() {
             return css.toString();
         }

@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+* Avoid copying accumulated CSS when calculating utility fragment offsets.
 * Reuse effective Java method discovery within each CSS annotation-processing round.
 * Locate development module declarations with a direct prefix scan while preserving exact generated-input checks.
 * Reuse the most recent parsed stylesheet for URL discovery and rewriting while loading current source maps and asset URLs.
