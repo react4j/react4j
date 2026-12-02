@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import org.jspecify.annotations.Nullable;
 
 /** Versioned evidence between the Closure compilation and independently rooted CSS bundles. */
 public record CssLink(
@@ -253,19 +254,29 @@ public record CssLink(
         return HexFormat.of().formatHex(CssCatalogue.sha256().digest(bytes));
     }
 
+    private record CssAssets(List<String> css, Set<String> paths) {}
+
+    // Asset payloads are checked separately. Keep one successful CSS URL check.
+    private static @Nullable CssAssets lastCssAssets;
+
     public static void validateCssAssets(CssCatalogue catalogue, Map<String, String> files) {
-        catalogue
-                .resources()
-                .values()
-                .forEach(resource -> CssUrls.edits(
-                        resource.css(),
-                        value -> CssUrls.checked(value, (path, suffix) -> {
-                            AssetResource.validatePath(path);
-                            if (!files.containsKey(path)) {
-                                throw new IllegalArgumentException("Missing declared CSS asset: " + path);
-                            }
-                            return "asset:" + path + suffix;
-                        })));
+        var css = catalogue.resources().values().stream()
+                .map(CssCatalogue.Resource::css)
+                .toList();
+        var previous = lastCssAssets;
+        if (null != previous && previous.css().equals(css) && previous.paths().equals(files.keySet())) {
+            return;
+        }
+        css.forEach(source -> CssUrls.edits(
+                source,
+                value -> CssUrls.checked(value, (path, suffix) -> {
+                    AssetResource.validatePath(path);
+                    if (!files.containsKey(path)) {
+                        throw new IllegalArgumentException("Missing declared CSS asset: " + path);
+                    }
+                    return "asset:" + path + suffix;
+                })));
+        lastCssAssets = new CssAssets(css, Set.copyOf(files.keySet()));
     }
 
     public static void main(String[] args) throws IOException {

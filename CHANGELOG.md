@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+* Reuse successful CSS asset URL checks for unchanged stylesheets and declarations. Continue checking current asset payloads and JavaScript link evidence.
 * Speed up development JavaScript source-map assembly by scanning line breaks directly.
 * Add `css_compiled_provider` to reuse checked native utility provider bindings across compilations while preserving candidate diagnostics and complete authored source maps.
 * Collect CSS resources separately from J2CL JavaScript so Java-only edits can reuse CSS catalogue actions. Preserve complete authored source maps and compiler validations.
