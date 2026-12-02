@@ -1,5 +1,5 @@
 load("@j2cl//build_defs:rules.bzl", "j2cl_library")
-load("@react4j//:defs.bzl", "css_sources")
+load("@react4j//:defs.bzl", "css_compiled_provider", "css_sources")
 load("//examples:checks.bzl", "JAVACOPTS")
 
 package(default_visibility = ["//:__subpackages__"])
@@ -10,10 +10,33 @@ css_sources(
 )
 
 j2cl_library(
+    name = "utilities_definition",
+    srcs = [
+        "Utilities.java",
+        "package-info.java",
+    ],
+    experimental_enable_jspecify_support_do_not_enable_without_jspecify_static_checking_or_you_might_cause_an_outage = True,
+    javacopts = JAVACOPTS,
+    plugins = [
+        "@react4j//third_party:nullaway_plugin",
+        "@react4j//:css_processor",
+    ],
+    deps = [
+        ":style_inputs",
+        "@react4j//:css",
+        "@react4j//third_party:jspecify-j2cl",
+    ],
+)
+
+css_compiled_provider(
+    name = "utilities",
+    provider = ":utilities_definition",
+)
+
+j2cl_library(
     name = "nativeutilities",
     srcs = [
         "Main.java",
-        "Utilities.java",
         "Workspace.java",
         "package-info.java",
     ],
@@ -26,7 +49,7 @@ j2cl_library(
         "@react4j//third_party:arez_processor_plugin",
     ],
     deps = [
-        ":style_inputs",
+        ":utilities",
         "@react4j//:core",
         "@react4j//:css",
         "@react4j//:dom",

@@ -5,6 +5,7 @@ java_testng(
     srcs = [
         "AnchorValuesTest.java",
         "AuthoringFeedbackTest.java",
+        "CompiledProviderTest.java",
         "ConditionalVariantsTest.java",
         "DefinitionValidationTest.java",
         "UtilityLanguageTest.java",
@@ -15,6 +16,7 @@ java_testng(
         "react4j.css.utility.language.AuthoringFeedbackTest",
         "react4j.css.utility.language.AnchorValuesTest",
         "react4j.css.utility.language.ConditionalVariantsTest",
+        "react4j.css.utility.language.CompiledProviderTest",
         "react4j.css.utility.language.UtilityLanguageTest",
         "react4j.css.utility.language.ValueDomainsTest",
     ],

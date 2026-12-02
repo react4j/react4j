@@ -214,8 +214,14 @@ java_testng(
 
 java_testng(
     name = "input_jar_tests",
-    srcs = ["CssInputJarTest.java"],
-    test_class = "react4j.css.processor.CssInputJarTest",
+    srcs = [
+        "CssInputJarTest.java",
+        "CssProviderJarTest.java",
+    ],
+    test_classes = [
+        "react4j.css.processor.CssInputJarTest",
+        "react4j.css.processor.CssProviderJarTest",
+    ],
     deps = [
         "//css/internal/src/main/java/react4j/css/internal",
         "//css/processor/src/main/java/react4j/css/processor",

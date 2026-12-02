@@ -837,15 +837,32 @@ public final class CssProcessor extends AbstractStandardProcessor {
                     }
                 }
             }
-            var checked = UtilityLanguage.bind(
-                    prepared,
-                    binaryName(owner),
-                    new UtilityLanguage.Bindings(
-                            utilityExternalClasses(owner),
-                            context,
-                            exports.ids(),
-                            exports.animations(),
-                            new UtilityLanguage.Stability(allStable, stableSymbols)));
+            var bindings = new UtilityLanguage.Bindings(
+                    utilityExternalClasses(owner),
+                    context,
+                    exports.ids(),
+                    exports.animations(),
+                    new UtilityLanguage.Stability(allStable, stableSymbols));
+            if (null == Trees.instance(processingEnv).getPath(owner)) {
+                String snapshot = classpathResource(UtilityLanguage.compiledPath(binaryName(owner)));
+                if (null != snapshot) {
+                    var checked = UtilityLanguage.readCompiled(
+                            prepared,
+                            binaryName(owner),
+                            bindings,
+                            !sourceForm(owner, Kind.UTILITY).file().isEmpty(),
+                            snapshot);
+                    String published = classpathResource(CssResource.path(binaryName(owner)) + ".rules.json");
+                    if (null != published) {
+                        UtilityLanguage.verifyChecked(checked, published);
+                    } else if (null != classpathResource(CssResource.path(binaryName(owner)) + ".json")) {
+                        throw new IllegalArgumentException(
+                                "Missing checked native utility descriptor: " + binaryName(owner));
+                    }
+                    return checked;
+                }
+            }
+            var checked = UtilityLanguage.bind(prepared, binaryName(owner), bindings);
             if (null == Trees.instance(processingEnv).getPath(owner)) {
                 String path = CssResource.path(binaryName(owner));
                 String publishedJson = classpathResource(path + ".rules.json");
@@ -1008,6 +1025,7 @@ public final class CssProcessor extends AbstractStandardProcessor {
         writeResource(owner, path + ".map", map.toString());
         writeResource(owner, path + ".json", metadata.json());
         writeResource(owner, path + ".rules.json", checked.json());
+        writeResource(owner, UtilityLanguage.compiledPath(binaryName(owner)), checked.compiledJson());
     }
 
     private void writeResource(TypeElement owner, String path, String text) throws IOException {

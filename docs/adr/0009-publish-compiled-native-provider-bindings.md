@@ -1,0 +1,3 @@
+# Publish compiled native provider bindings
+
+Compiled [Utility CSS library](../glossary/README.md#utility-css-library) providers publish immutable binding tables and support CSS in a compiler-visible resource jar derived from their full Java output, because header jars omit those resources. Consumers verify source and binding identity, then rebuild identity-based animation/font name analysis before expanding [Utility candidate](../glossary/README.md#utility-candidate) values so new assignments still check unrequested templates. This reuses producer-wide checks without persisting parser object graphs or adding another authoring schema; authored origins travel separately from semantic identity.

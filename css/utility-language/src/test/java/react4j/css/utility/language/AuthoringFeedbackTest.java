@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import react4j.css.internal.CssCatalogue;
 import react4j.css.internal.CssNames;
@@ -281,8 +282,14 @@ public final class AuthoringFeedbackTest {
         assertEquals(libraries.stream().map(UtilityLanguage.Checked::json).toList(), descriptors);
     }
 
-    @Test(timeOut = 30_000)
-    public void candidateAssignmentsCheckUnrequestedConsumersWithoutChangingTheProvider() throws Exception {
+    @DataProvider
+    public Object[][] compiledProviders() {
+        return new Object[][] {{false}, {true}};
+    }
+
+    @Test(timeOut = 30_000, dataProvider = "compiledProviders")
+    public void candidateAssignmentsCheckUnrequestedConsumersWithoutChangingTheProvider(boolean compiled)
+            throws Exception {
         String animation = "@keyframes pulse {to{opacity:1;}} @utility run {animation-name:var(--value);}";
         String font =
                 "@font-face {font-family:Widget;src:local('Widget');}" + " @utility use {font-family:var(--value);}";
@@ -309,6 +316,11 @@ public final class AuthoringFeedbackTest {
                                     + "@utility \"set-{v}\" (v:arbitrary(<string>)) {--value:param(v);}")),
                     "demo.Carriers",
                     new UtilityLanguage.Bindings(Set.of()));
+            if (compiled) {
+                library = UtilityLanguage.readCompiled(
+                        library.prepared(), library.owner(), library.bindings(), true, library.compiledJson());
+            }
+            var active = library;
             String descriptor = library.json();
             var expected = new ArrayList<UtilityLanguage.Batch>();
             for (int request = 0; request < requests.size(); request++) {
@@ -335,7 +347,7 @@ public final class AuthoringFeedbackTest {
                 String candidate = requests.get(i % requests.size());
                 tasks.add(() -> {
                     startTogether.await();
-                    return UtilityLanguage.expand(library, List.of(candidate));
+                    return UtilityLanguage.expand(active, List.of(candidate));
                 });
             }
             try (var executor = Executors.newFixedThreadPool(4)) {

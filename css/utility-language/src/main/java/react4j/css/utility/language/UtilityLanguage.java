@@ -1,5 +1,6 @@
 package react4j.css.utility.language;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -31,8 +32,18 @@ import react4j.css.internal.SourceMap;
 
 /** Pure JVM rule preparation, checking and stateless expansion. No operation performs I/O. */
 public final class UtilityLanguage {
+    // Javac must be able to find the resource through its classpath package index.
+    public static final String COMPILED_PREFIX = "react4j_css_providers/";
+
+    // Advance when producer-only checks or persisted binding meanings change.
+    private static final int COMPILED_VERSION = 1;
+
+    public static String compiledPath(String owner) {
+        return COMPILED_PREFIX + owner.replace('.', '/') + ".json";
+    }
+
     private static int version(String kind) {
-        return "prepared".equals(kind) ? 2 : 1;
+        return "compiled-provider".equals(kind) ? COMPILED_VERSION : "prepared".equals(kind) ? 2 : 1;
     }
 
     static final class Locations {
@@ -277,7 +288,8 @@ public final class UtilityLanguage {
                 String owner,
                 Bindings bindings,
                 CssUtilityBinding.Provider provider,
-                CssUtilityBinding.Bound support) {
+                CssUtilityBinding.Bound support,
+                String fingerprint) {
             this.prepared = prepared;
             this.owner = owner;
             this.bindings = bindings;
@@ -289,9 +301,7 @@ public final class UtilityLanguage {
                     .map(CssResource.Symbol::name)
                     .forEach(anchors::add);
             this.anchors = Set.copyOf(anchors);
-            var value = JsonParser.parseString(json()).getAsJsonObject();
-            value.remove("sourceMap");
-            fingerprint = digest(value.toString());
+            this.fingerprint = fingerprint;
         }
 
         public CssUtilityBinding.Bound support() {
@@ -315,24 +325,37 @@ public final class UtilityLanguage {
         }
 
         public String json() {
-            var json = envelope("checked", prepared.source());
+            return bindingDescriptor(prepared, owner, bindings).toString();
+        }
+
+        public String compiledJson() {
+            var json = envelope("compiled-provider", prepared.source());
             json.addProperty("owner", owner);
-            json.add("bindings", JsonParser.parseString(bindings.context().json()));
-            json.add("exportedIds", array(bindings.exportedIds()));
-            json.add("exportedAnimations", array(bindings.exportedAnimations()));
-            var classes = new JsonArray();
-            bindings.externalClasses().stream().sorted().forEach(classes::add);
-            json.add("externalClasses", classes);
-            var stability = new JsonObject();
-            stability.addProperty("all", bindings.stability().all());
-            var symbols = new JsonArray();
-            bindings.stability().symbols().stream()
-                    .sorted(Comparator.comparing(CssResource.SymbolId::id))
-                    .forEach(symbol -> symbols.add(symbol.json()));
-            stability.add("symbols", symbols);
-            json.add("stability", stability);
+            json.addProperty("fingerprint", fingerprint);
+            json.add("provider", provider.json());
+            json.add("support", new Gson().toJsonTree(support));
             return json.toString();
         }
+    }
+
+    private static JsonObject bindingDescriptor(Prepared prepared, String owner, Bindings bindings) {
+        var json = envelope("checked", prepared.source());
+        json.addProperty("owner", owner);
+        json.add("bindings", JsonParser.parseString(bindings.context().json()));
+        json.add("exportedIds", array(bindings.exportedIds()));
+        json.add("exportedAnimations", array(bindings.exportedAnimations()));
+        var classes = new JsonArray();
+        bindings.externalClasses().stream().sorted().forEach(classes::add);
+        json.add("externalClasses", classes);
+        var stability = new JsonObject();
+        stability.addProperty("all", bindings.stability().all());
+        var symbols = new JsonArray();
+        bindings.stability().symbols().stream()
+                .sorted(Comparator.comparing(CssResource.SymbolId::id))
+                .forEach(symbol -> symbols.add(symbol.json()));
+        stability.add("symbols", symbols);
+        json.add("stability", stability);
+        return json;
     }
 
     public static boolean nativeSource(String text) {
@@ -398,10 +421,10 @@ public final class UtilityLanguage {
             throw new IllegalArgumentException("Provider owner is required");
         }
         var rules = prepared.rules;
-        var output = bindingOutput(prepared);
+        var output = prototypes(prepared, true);
         try {
             int boundary = supportCss(prepared).length();
-            var provider = CssUtilityBinding.prepare(
+            var compilation = CssUtilityBinding.prepare(
                     output,
                     owner,
                     bindings.exportedIds(),
@@ -410,7 +433,8 @@ public final class UtilityLanguage {
                     boundary,
                     (syntax, sheet) ->
                             RuleAnchors.check(syntax, sheet, bindings.context().externalAnchors()));
-            var resolved = stability(provider.bound(), bindings.stability());
+            var provider = compilation.provider();
+            var resolved = stability(compilation.bound(), bindings.stability());
             for (var group : rules.tokens.values()) {
                 for (var token : group.values().entrySet()) {
                     try {
@@ -424,7 +448,13 @@ public final class UtilityLanguage {
                     }
                 }
             }
-            var checked = new Checked(prepared, owner, bindings, provider, resolved.project(0, resolved.boundary()));
+            var checked = new Checked(
+                    prepared,
+                    owner,
+                    bindings,
+                    provider,
+                    resolved.project(0, resolved.boundary()),
+                    providerFingerprint(prepared, owner, bindings));
             var selectors = new LinkedHashSet<String>();
             for (var rule : rules.utilities) {
                 templateHooks(selectors, rule.body(), rule.parameter(), RuleLibrary.sample(rule.type()));
@@ -441,6 +471,70 @@ public final class UtilityLanguage {
         } catch (IllegalArgumentException e) {
             throw bindingFailure(rules.locations, e);
         }
+    }
+
+    private static String providerFingerprint(Prepared prepared, String owner, Bindings bindings) {
+        var identity = bindingDescriptor(prepared, owner, bindings);
+        identity.remove("sourceMap");
+        return digest(identity.toString());
+    }
+
+    public static Checked readCompiled(
+            Prepared prepared, String owner, Bindings bindings, boolean sourceMapKnown, String json) {
+        try {
+            var value = descriptor(json, "compiled-provider");
+            var published = readSource(value);
+            String fingerprint = providerFingerprint(prepared, owner, bindings);
+            if (!prepared.source().name().equals(published.name())
+                    || !prepared.source().text().equals(published.text())
+                    || !owner.equals(value.get("owner").getAsString())
+                    || !fingerprint.equals(value.get("fingerprint").getAsString())
+                    || sourceMapKnown && !sameSourceMap(prepared.source().sourceMap(), published.sourceMap())) {
+                throw new IllegalArgumentException(
+                        "Compiled utility provider differs from source or bindings: " + owner);
+            }
+            if (!prepared.source().sourceMap().equals(published.sourceMap())) {
+                // Inline header annotations retain rule text; the snapshot carries its authored Java origins.
+                prepared = new Prepared(RuleLibrary.read(published, new Locations(published), prepared.rules.json()));
+            }
+            var provider = CssUtilityBinding.restore(
+                    owner,
+                    bindings.exportedIds(),
+                    bindings.exportedAnimations(),
+                    probeContext(prepared, bindings.context()),
+                    value.getAsJsonObject("provider"));
+            var support =
+                    Objects.requireNonNull(new Gson().fromJson(value.get("support"), CssUtilityBinding.Bound.class));
+            if (!owner.equals(support.metadata().owner())) {
+                throw new IllegalArgumentException("Compiled utility support owner differs: " + owner);
+            }
+            return new Checked(prepared, owner, bindings, provider, support, fingerprint);
+        } catch (Failure e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw invalidDescriptor(e);
+        }
+    }
+
+    public static void verifyChecked(Checked checked, String json) {
+        if (checked.json().equals(json)) {
+            return;
+        }
+        var published = readChecked(json);
+        if (!checked.fingerprint().equals(published.fingerprint())
+                || !sameSourceMap(
+                        checked.prepared().source().sourceMap(),
+                        published.prepared().source().sourceMap())) {
+            throw new IllegalArgumentException(
+                    "Native utility descriptor differs from compiled provider: " + checked.owner());
+        }
+    }
+
+    private static boolean sameSourceMap(String first, String second) {
+        return first.equals(second)
+                || !first.isEmpty()
+                        && !second.isEmpty()
+                        && JsonParser.parseString(first).equals(JsonParser.parseString(second));
     }
 
     public static Checked readChecked(String json) {
@@ -547,10 +641,6 @@ public final class UtilityLanguage {
                 context.assets(),
                 context.fonts(),
                 context.includes());
-    }
-
-    private static SourceMap.Writer bindingOutput(Prepared prepared) {
-        return prototypes(prepared, true);
     }
 
     private static SourceMap.Writer prototypes(Prepared prepared, boolean binding) {

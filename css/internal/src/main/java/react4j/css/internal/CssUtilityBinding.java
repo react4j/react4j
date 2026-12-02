@@ -1,6 +1,7 @@
 package react4j.css.internal;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.helger.css.decl.CSSDeclaration;
 import com.helger.css.decl.CSSPropertyRule;
@@ -107,28 +108,46 @@ public final class CssUtilityBinding {
 
     private record Compilation(Result result, UtilityNames.@Nullable Prepared names, Set<String> ownedProperties) {}
 
+    private record State(
+            String css,
+            Map<String, String> properties,
+            Set<String> propertyImports,
+            Map<String, String> ids,
+            Map<String, String> containers,
+            Map<String, String> anchors,
+            Set<String> ownedProperties) {
+        private State {
+            Objects.requireNonNull(css);
+            properties = ordered(properties);
+            propertyImports = sorted(propertyImports);
+            ids = ordered(ids);
+            containers = ordered(containers);
+            anchors = ordered(anchors);
+            ownedProperties = sorted(ownedProperties);
+        }
+    }
+
+    public record Preparation(Provider provider, Bound bound) {}
+
     /** Checked provider context; requests never modify its syntax, names or variable definitions. */
     public static final class Provider {
         private final String owner;
         private final Context context;
         private final Set<String> exportedIds;
-        private final Result result;
+        private final State state;
         private final UtilityNames.Prepared names;
-        private final Set<String> ownedProperties;
-        private final Bound bound;
 
-        private Provider(String owner, Context context, Set<String> exportedIds, Compilation compilation) {
+        private Provider(
+                String owner, Context context, Set<String> exportedIds, State state, UtilityNames.Prepared names) {
             this.owner = owner;
             this.context = context;
             this.exportedIds = Set.copyOf(exportedIds);
-            result = compilation.result();
-            names = Objects.requireNonNull(compilation.names());
-            ownedProperties = compilation.ownedProperties();
-            bound = resolve(owner, result, Map.of(), context);
+            this.state = state;
+            this.names = names;
         }
 
-        public Bound bound() {
-            return bound;
+        public JsonObject json() {
+            return new Gson().toJsonTree(state).getAsJsonObject();
         }
 
         public Bound bind(
@@ -153,7 +172,7 @@ public final class CssUtilityBinding {
         }
     }
 
-    public static Provider prepare(
+    public static Preparation prepare(
             SourceMap.Writer input,
             String owner,
             Set<String> exportedIds,
@@ -172,7 +191,42 @@ public final class CssUtilityBinding {
                 boundary,
                 null,
                 validation);
-        return new Provider(owner, context, exportedIds, compiled);
+        var result = compiled.result();
+        var state = new State(
+                input.css(),
+                result.properties(),
+                result.propertyImports(),
+                result.ids(),
+                result.containers(),
+                result.anchors(),
+                compiled.ownedProperties());
+        return new Preparation(
+                new Provider(owner, context, exportedIds, state, Objects.requireNonNull(compiled.names())),
+                resolve(owner, result, Map.of(), context));
+    }
+
+    public static Provider restore(
+            String owner,
+            Set<String> exportedIds,
+            Set<String> exportedAnimations,
+            Context context,
+            JsonObject snapshot) {
+        var state = Objects.requireNonNull(new Gson().fromJson(snapshot, State.class));
+        String css = state.css();
+        var syntax = new CssSyntax(css, 0);
+        var sheet = syntax.parse(CssSyntax.Mode.UTILITY);
+        var names = UtilityNames.prepare(
+                css,
+                sheet,
+                syntax,
+                CssIdentity.root(owner),
+                context.externalAnimations(),
+                context.externalFonts(),
+                exportedAnimations,
+                context.imports(),
+                context.fonts(),
+                true);
+        return new Provider(owner, context, exportedIds, state, names);
     }
 
     public static Result compile(
@@ -223,14 +277,14 @@ public final class CssUtilityBinding {
                 root,
                 context.externalContainers(),
                 nativeRules,
-                null == provider ? Map.of() : provider.result.containers());
+                null == provider ? Map.of() : provider.state.containers());
         var anchors = nativeRules
                 ? UtilityAnchors.names(
                         sheet,
                         syntax,
                         root,
                         context.externalAnchors(),
-                        null == provider ? Map.of() : provider.result.anchors())
+                        null == provider ? Map.of() : provider.state.anchors())
                 : Map.<String, String>of();
         var preparedNames = null == provider
                 ? UtilityNames.prepare(
@@ -252,7 +306,7 @@ public final class CssUtilityBinding {
             throw new IllegalArgumentException("An external custom property cannot also be imported");
         }
         List<CssTokens.Token> tokens = List.of();
-        var owned = new LinkedHashSet<String>(null == provider ? Set.of() : provider.ownedProperties);
+        var owned = new LinkedHashSet<String>(null == provider ? Set.of() : provider.state.ownedProperties());
         if (nativeRules) {
             CSSVisitor.visitCSS(sheet, new DefaultCSSVisitor() {
                 @Override
@@ -282,8 +336,8 @@ public final class CssUtilityBinding {
                 }
             }
         }
-        var properties = new LinkedHashMap<String, String>(null == provider ? Map.of() : provider.result.properties());
-        var usedProperties = new LinkedHashSet<String>(null == provider ? Set.of() : provider.result.propertyImports());
+        var properties = new LinkedHashMap<String, String>(null == provider ? Map.of() : provider.state.properties());
+        var usedProperties = new LinkedHashSet<String>(null == provider ? Set.of() : provider.state.propertyImports());
         CssProperties.analyze(
                 sheet,
                 syntax,
@@ -302,7 +356,7 @@ public final class CssUtilityBinding {
         var idBindings = new LinkedHashMap<String, String>();
         exportedIds.forEach(name -> idBindings.put(name, root + "--id-" + CssIdentity.encode(name)));
         context.ids().keySet().forEach(name -> idBindings.put(name, root + "--id-" + CssIdentity.encode(name)));
-        var ids = new LinkedHashMap<String, String>(null == provider ? Map.of() : provider.result.ids());
+        var ids = new LinkedHashMap<String, String>(null == provider ? Map.of() : provider.state.ids());
         ids.putAll(CssIds.analyze(sheet, syntax, idBindings, true));
         var edits = new ArrayList<SourceMap.Edit>();
         for (var token : nativeRules ? tokens : CssTokens.read(css)) {

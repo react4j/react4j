@@ -19,8 +19,10 @@ import java.util.zip.ZipOutputStream;
 import org.jspecify.annotations.NullMarked;
 import org.testng.annotations.Test;
 import react4j.css.internal.CssCatalogue;
+import react4j.css.internal.CssFragments;
 import react4j.css.internal.CssNames;
 import react4j.css.internal.CssRenamer;
+import react4j.css.internal.SourceMap;
 
 @NullMarked
 public final class NativeUtilityProcessorTest {
@@ -352,6 +354,88 @@ public final class NativeUtilityProcessorTest {
                     .contains("class-p_002d_138"));
         } finally {
             CssProcessorTest.delete(directory);
+        }
+    }
+
+    @Test
+    public void headerSnapshotJarRefreshesCompleteInlineOriginsAndRejectsUnsupportedVersions() throws Exception {
+        var directory = Files.createTempDirectory("compiled-utility-provider-");
+        try {
+            var headers = directory.resolve("headers");
+            var jar = directory.resolve("compiled.jar");
+            String entry = "react4j_css_providers/demo/Utilities.json";
+            String firstCss = "";
+            String firstFingerprint = "";
+            String snapshot = "";
+            for (int version = 0; version < 2; version++) {
+                String java = (0 == version ? "" : "// refreshed authored source\n") + library(RULES);
+                var provider = CssProcessorTest.compile(Map.of("Utilities.java", java));
+                assertTrue(provider.success(), provider.diagnostics());
+                writeClasses(provider, headers);
+                snapshot = text(provider, "classes/" + entry);
+                try (var files = Files.walk(headers)) {
+                    for (var file : files.filter(Files::isRegularFile)
+                            .filter(file -> !file.toString().endsWith(".class"))
+                            .toList()) {
+                        Files.delete(file);
+                    }
+                }
+                writeSnapshotJar(jar, entry, snapshot);
+                String classpath = headers
+                        + File.pathSeparator
+                        + jar
+                        + File.pathSeparator
+                        + CssProcessorTest.applicationClasspath();
+                var consumer = CssProcessorTest.compile(
+                        Map.of("Button.java", styles("p-137")), List.of("-classpath", classpath));
+                assertTrue(consumer.success(), consumer.diagnostics());
+                var fragment = CssFragments.read(
+                                text(consumer, "classes/demo/Button.css.fragments.json"), "demo.Button")
+                        .fragments()
+                        .get(0);
+                var origin = Objects.requireNonNull(new SourceMap.Lookup(fragment.css(), fragment.sourceMap())
+                        .location(fragment.css().indexOf("padding:")));
+                assertEquals(origin.source(), "demo/Utilities.java");
+                assertEquals(origin.content(), java);
+                int authored = java.indexOf("padding:param(size)");
+                assertTrue(authored >= 0);
+                assertEquals(origin.line(), (int) java.substring(0, authored)
+                        .chars()
+                        .filter(c -> '\n' == c)
+                        .count());
+                assertEquals(origin.column(), authored - java.lastIndexOf('\n', authored - 1) - 1);
+                if (0 == version) {
+                    firstCss = fragment.css();
+                    firstFingerprint = fragment.metadata().fingerprint();
+                } else {
+                    assertEquals(fragment.css(), firstCss);
+                    assertEquals(fragment.metadata().fingerprint(), firstFingerprint);
+                }
+            }
+            var unsupported = JsonParser.parseString(snapshot).getAsJsonObject();
+            unsupported.addProperty("version", 0);
+            writeSnapshotJar(jar, entry, unsupported.toString());
+            var rejected = CssProcessorTest.compile(
+                    Map.of("Button.java", styles("p-137")),
+                    List.of(
+                            "-classpath",
+                            headers
+                                    + File.pathSeparator
+                                    + jar
+                                    + File.pathSeparator
+                                    + CssProcessorTest.applicationClasspath()));
+            assertFalse(rejected.success());
+            assertTrue(rejected.diagnostics().contains("Unsupported"), rejected.diagnostics());
+        } finally {
+            CssProcessorTest.delete(directory);
+        }
+    }
+
+    private static void writeSnapshotJar(Path jar, String entry, String snapshot) throws Exception {
+        try (var output = new ZipOutputStream(Files.newOutputStream(jar))) {
+            output.putNextEntry(new ZipEntry(entry));
+            output.write(snapshot.getBytes(StandardCharsets.UTF_8));
+            output.closeEntry();
         }
     }
 
