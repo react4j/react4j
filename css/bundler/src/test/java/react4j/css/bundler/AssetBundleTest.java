@@ -439,10 +439,12 @@ public final class AssetBundleTest {
         var directory = Files.createTempDirectory("asset-map-offsets");
         try {
             var link = CssLink.read(Files.readString(input(false, "config")));
+            var first = input(false, "tree").resolve(link.assets().get(0).source());
             String code;
             try (var files = Files.walk(input(false, "tree"))) {
-                var javascript = new StringBuilder();
+                var javascript = new StringBuilder(Files.readString(first));
                 for (var file : files.filter(Files::isRegularFile)
+                        .filter(file -> !file.equals(first))
                         .filter(file -> file.toString().endsWith(".js"))
                         .sorted()
                         .toList()) {
@@ -453,7 +455,10 @@ public final class AssetBundleTest {
             var empty = directory.resolve("empty.map");
             Files.writeString(empty, "");
             var original = AssetJavaScript.mapping(code, empty, link, List.of(input(false, "tree")));
-            assertFalse(original.getAsJsonArray("sections").isEmpty());
+            var firstOffset =
+                    original.getAsJsonArray("sections").get(0).getAsJsonObject().getAsJsonObject("offset");
+            assertEquals(firstOffset.get("line").getAsInt(), 0);
+            assertEquals(firstOffset.get("column").getAsInt(), 0);
             for (String prefix : List.of("", "/*\uD83D\uDE00*/", "/*\uD83D\uDE00*/\r\n/*x*/", "\n\n")) {
                 var expected = original.deepCopy();
                 var lines = (int) prefix.chars().filter(c -> '\n' == c).count();

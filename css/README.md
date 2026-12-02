@@ -192,7 +192,7 @@ css_compiled_provider(
 )
 ```
 
-Consumers depend on `:utilities-j2cl` and retain their existing Java annotations. Keep application checker settings on the producer library. The wrapper exports the producer's J2CL library and a resource-only jar extracted from its full javac output, making checked bindings available alongside Java headers. Its Java outputs use J2CL's emulated runtime; they do not replace a paired JVM library.
+Consumers depend on `:utilities-j2cl` and retain their existing Java annotations. Keep application checker settings on the producer library. Caller `tags` apply to the wrapper and its metadata targets. The wrapper exports the producer's J2CL library and a resource-only jar extracted from its full javac output, making checked bindings available alongside Java headers. Its Java outputs use J2CL's emulated runtime; they do not replace a paired JVM library.
 
 The producer must be built with a processor that publishes compiled bindings. Source, owner and binding changes invalidate the snapshot; incompatible versions fail compilation. Candidate validation and animation/font variable analysis remain in each consumer. Provider edits also refresh authored source maps and complete source content. The [native utility example](../examples/native-utilities/src/main/java/react4j/nativeutilities/BUILD.bazel) uses this boundary.
 

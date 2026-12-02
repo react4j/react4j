@@ -67,8 +67,8 @@ _compiled = rule(
     },
 )
 
-def css_compiled_provider(name, provider, visibility = None, testonly = False):
+def css_compiled_provider(name, provider, visibility = None, testonly = False, tags = []):
     """Export a native J2CL provider and header-visible bindings from its full javac output."""
-    _compiled(name = name + "_metadata_java", provider = provider, visibility = ["//visibility:private"], testonly = testonly)
-    j2cl_import(name = name + "_metadata", jar = ":" + name + "_metadata_java", visibility = ["//visibility:private"], testonly = testonly)
-    j2cl_library(name = name, exports = [provider, ":" + name + "_metadata"], generate_build_test = False, generate_j2wasm_library = False, visibility = visibility, testonly = testonly)
+    _compiled(name = name + "_metadata_java", provider = provider, visibility = ["//visibility:private"], testonly = testonly, tags = tags)
+    j2cl_import(name = name + "_metadata", jar = ":" + name + "_metadata_java", visibility = ["//visibility:private"], testonly = testonly, tags = tags)
+    j2cl_library(name = name, exports = [provider, ":" + name + "_metadata"], generate_build_test = False, generate_j2wasm_library = False, visibility = visibility, testonly = testonly, tags = tags)
