@@ -1,12 +1,9 @@
 package react4j.dom.events;
 
-import jsinterop.annotations.JsOverlay;
-import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
 
-@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-@SuppressWarnings("unused")
 public class MouseEvent extends SyntheticEvent<Event> {
     private boolean altKey;
     private int button;
@@ -22,70 +19,124 @@ public class MouseEvent extends SyntheticEvent<Event> {
     private int screenY;
     private boolean shiftKey;
 
-    public native boolean getModifierState(String key);
+    @Override
+    void initialize(
+            final Element target,
+            final String type,
+            final Event event,
+            @Nullable final EventTarget relatedTarget,
+            @Nullable final Object data) {
+        super.initialize(target, type, event, relatedTarget, data);
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        altKey = flag(source, "altKey");
+        button = number(source, "button");
+        buttons = number(source, "buttons");
+        clientX = number(source, "clientX");
+        clientY = number(source, "clientY");
+        ctrlKey = flag(source, "ctrlKey");
+        metaKey = flag(source, "metaKey");
+        pageX = number(source, "pageX");
+        pageY = number(source, "pageY");
+        this.relatedTarget = relatedTarget;
+        if (null == this.relatedTarget) {
+            final var related = source.get("relatedTarget");
+            if (Js.isTruthy(related)) {
+                this.relatedTarget = Js.uncheckedCast(related);
+            } else {
+                final var from = source.get("fromElement");
+                this.relatedTarget = Js.uncheckedCast(
+                        Js.isTripleEqual(from, source.get("srcElement")) ? source.get("toElement") : from);
+            }
+        }
+        screenX = number(source, "screenX");
+        screenY = number(source, "screenY");
+        shiftKey = flag(source, "shiftKey");
+    }
 
-    @JsOverlay
+    @Override
+    void release() {
+        super.release();
+        altKey = false;
+        button = 0;
+        buttons = 0;
+        clientX = 0;
+        clientY = 0;
+        ctrlKey = false;
+        metaKey = false;
+        pageX = 0;
+        pageY = 0;
+        relatedTarget = null;
+        screenX = 0;
+        screenY = 0;
+        shiftKey = false;
+    }
+
+    public boolean getModifierState(final String key) {
+        return modifierState(key);
+    }
+
     public final boolean isAltKey() {
+        checkReleased("altKey", false);
         return altKey;
     }
 
-    @JsOverlay
     public final int getButton() {
+        checkReleased("button", false);
         return button;
     }
 
-    @JsOverlay
     public final int getButtons() {
+        checkReleased("buttons", false);
         return buttons;
     }
 
-    @JsOverlay
     public final int getClientX() {
+        checkReleased("clientX", false);
         return clientX;
     }
 
-    @JsOverlay
     public final int getClientY() {
+        checkReleased("clientY", false);
         return clientY;
     }
 
-    @JsOverlay
     public final boolean isCtrlKey() {
+        checkReleased("ctrlKey", false);
         return ctrlKey;
     }
 
-    @JsOverlay
     public final boolean isMetaKey() {
+        checkReleased("metaKey", false);
         return metaKey;
     }
 
-    @JsOverlay
     public final int getPageX() {
+        checkReleased("pageX", false);
         return pageX;
     }
 
-    @JsOverlay
     public final int getPageY() {
+        checkReleased("pageY", false);
         return pageY;
     }
 
-    @JsOverlay
     public final @Nullable EventTarget getRelatedTarget() {
+        checkReleased("relatedTarget", false);
         return relatedTarget;
     }
 
-    @JsOverlay
     public final int getScreenX() {
+        checkReleased("screenX", false);
         return screenX;
     }
 
-    @JsOverlay
     public final int getScreenY() {
+        checkReleased("screenY", false);
         return screenY;
     }
 
-    @JsOverlay
     public final boolean isShiftKey() {
+        checkReleased("shiftKey", false);
         return shiftKey;
     }
 }

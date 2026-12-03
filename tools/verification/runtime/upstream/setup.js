@@ -601,22 +601,68 @@ function createDOMAdapter(moduleFor, member, current, currentOwner, constructedC
       lastCommittedValues.set(host, state[member(state, 'f_lastValue__')]);
     }
   }
+  const dispatchPrototype = moduleFor('react4j.dom.DomEvents.Dispatch').prototype;
+  const initializeEvent = member(dispatchPrototype, 'm_initialize__');
+  const invokeEvent = member(dispatchPrototype, 'm_call__');
+  const syntheticPrototype = moduleFor('react4j.dom.events.SyntheticEvent').prototype;
+  const persistEvent = member(syntheticPrototype, 'm_persist__');
+  const eventFixtures = new WeakMap();
+  const fieldAliases = {bubbles: 'isBubbles', cancelable: 'isCancelable', isTrusted: 'isTrusted',
+    altKey: 'isAltKey', ctrlKey: 'isCtrlKey', metaKey: 'isMetaKey', shiftKey: 'isShiftKey', repeat: 'isRepeat'};
+  const eventMethods = new Set(['preventDefault', 'stopPropagation', 'isDefaultPrevented',
+    'isPropagationStopped', 'persist', 'getModifierState']);
+  const unboundEventFields = new Set(['isPersistent', 'defaultPrevented', 'movementX', 'movementY', 'button', 'data']);
+  function eventFixture(event) {
+    if (eventFixtures.has(event)) return eventFixtures.get(event);
+    const fixture = new Proxy({}, {
+      get(target, key) {
+        if (typeof key !== 'string' || Object.hasOwn(target, key)) return target[key];
+        const method = eventMethods.has(key);
+        const name = method ? key : (fieldAliases[key] ?? 'get' + key[0]?.toUpperCase() + key.slice(1));
+        const prefix = 'm_' + name + '__';
+        for (let prototype = Object.getPrototypeOf(event); prototype; prototype = Object.getPrototypeOf(prototype)) {
+          const implementation = Object.getOwnPropertyNames(prototype).find(name => name.startsWith(prefix));
+          if (implementation) {
+            return method ? event[implementation].bind(event) : event[implementation]();
+          }
+        }
+        if (unboundEventFields.has(key)) unsupported('JS synthetic event member ' + key);
+        return target[key];
+      },
+      set(target, key, value) {
+        if (key === 'type' || eventMethods.has(key)) unsupported('JS synthetic event assignment to ' + key);
+        return Reflect.set(target, key, value);
+      },
+    });
+    eventFixtures.set(event, fixture);
+    return fixture;
+  }
+  const invoke = dispatchPrototype[invokeEvent];
+  // Original JS fixtures read the properties corresponding to Java accessors.
+  dispatchPrototype[invokeEvent] = function(call) {
+    const field = member(call, 'f_handler__');
+    const listener = call[field];
+    call[field] = event => listener(eventFixture(event));
+    try {
+      adaptations.add('Java event accessors for original JS fixtures');
+      return invoke.call(this, call);
+    } finally {
+      call[field] = listener;
+    }
+  };
   function dispatchSimulated(node, type, data) {
-    const prototype = moduleFor('react4j.dom.DomEvents.Dispatch').prototype;
-    const initialize = member(prototype, 'm_initialize__');
-    const persist = member(prototype, 'm_persist__');
     return dispatchNative(node, type, data, nativeEvent => {
-      const previous = prototype[initialize];
+      const previous = dispatchPrototype[initializeEvent];
       // TestUtils.Simulate supplies persistent events while native dispatch pools them.
-      prototype[initialize] = function(target, name, event, related, detail) {
+      dispatchPrototype[initializeEvent] = function(target, name, event, related, detail) {
         previous.call(this, target, name, event, related, detail);
-        if (event === nativeEvent) this[persist]();
+        if (event === nativeEvent) this[member(this, 'f_event__')][persistEvent]();
       };
       try {
         adaptations.add('persist Java synthetic event for TestUtils.Simulate');
         node.dispatchEvent(nativeEvent);
       } finally {
-        prototype[initialize] = previous;
+        dispatchPrototype[initializeEvent] = previous;
       }
     });
   }

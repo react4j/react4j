@@ -2,7 +2,6 @@ package react4j.dom;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -10,20 +9,30 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 import jsinterop.annotations.JsFunction;
-import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsPackage;
 import jsinterop.annotations.JsType;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
+import react4j.dom.events.ClipboardEvent;
+import react4j.dom.events.CompositionEvent;
+import react4j.dom.events.DragEvent;
+import react4j.dom.events.Event;
+import react4j.dom.events.FocusEvent;
+import react4j.dom.events.FormEvent;
+import react4j.dom.events.KeyboardEvent;
+import react4j.dom.events.MouseEvent;
 import react4j.dom.events.ReactEventHandler;
 import react4j.dom.events.SyntheticEvent;
+import react4j.dom.events.SyntheticEvents;
+import react4j.dom.events.TouchEvent;
+import react4j.dom.events.UIEvent;
+import react4j.dom.events.WheelEvent;
 import react4j.reconciler.Reconciler;
 
 final class DomEvents {
-    private static final boolean DEVELOPMENT = !"production".equals(System.getProperty("react4j.environment"));
-    private static final Map<String, JsPropertyMap<@Nullable Object>> RELEASED_PROPERTIES = new HashMap<>();
     private static final String[] EVENTS = {
         "Abort",
         "AnimationEnd",
@@ -159,8 +168,6 @@ final class DomEvents {
     private static final DomHost.WeakMap<DomHost.Node, State> STATES = new DomHost.WeakMap<>();
     private static final DomHost.WeakMap<DomHost.Node, DocumentSubscriptions> DOCUMENT_SUBSCRIPTIONS =
             new DomHost.WeakMap<>();
-    private static final LegacyMovement MOVEMENT_X = new LegacyMovement();
-    private static final LegacyMovement MOVEMENT_Y = new LegacyMovement();
     private static final int EXTERNAL_MOUSE = 1;
     private static final int EXTERNAL_POINTER = 2;
     private static final int DOCUMENT_SELECTION = 4;
@@ -512,7 +519,8 @@ final class DomEvents {
             if (!"Change".equals(name)
                     && !"TextInput".equals(name)
                     && !name.startsWith("Composition")
-                    && !("KeyPress".equals(name) && 0 == charCode(DomHost.properties(nativeEvent)))
+                    && !("KeyPress".equals(name)
+                            && 0 == SyntheticEvents.keyPressCharacterCode(Js.uncheckedCast(nativeEvent)))
                     && !("Click".equals(name) && 2 == eventNumber(DomHost.properties(nativeEvent), "button"))) {
                 collectHandlers(batch, state, target, name, nativeEvent, null);
             }
@@ -540,7 +548,7 @@ final class DomEvents {
             final var beforeInput =
                     beforeInputData(boundary, name, nativeEvent, null == composition ? null : composition.characters());
             if (Js.isTruthy(beforeInput)) {
-                collectHandlers(batch, state, target, "BeforeInput", nativeEvent, beforeInput);
+                collectHandlers(batch, state, target, "BeforeInput", nativeEvent, null);
             }
         } catch (RuntimeException | Error error) {
             batch.discard();
@@ -629,7 +637,7 @@ final class DomEvents {
         return "ko".equals(DomHost.properties(event).get("locale"));
     }
 
-    private record CompositionEvent(
+    private record Composition(
             @Nullable String name, @Nullable String characters) {}
 
     private record CompositionText(DomHost.Node target, String original) {
@@ -831,8 +839,7 @@ final class DomEvents {
             event.next = null;
             event.captures = null;
             event.bubbles = null;
-            if (!event.persistent) {
-                event.release();
+            if (SyntheticEvents.recycle(event.event)) {
                 final var pool = event.kind.pool();
                 if (pool.size() < 10) {
                     pool.addLast(event);
@@ -986,7 +993,7 @@ final class DomEvents {
         private int documentEvents;
         int hosts;
 
-        private @Nullable CompositionEvent compositionEvent(String name, DomHost.Node target, NativeEvent event) {
+        private @Nullable Composition compositionEvent(String name, DomHost.Node target, NativeEvent event) {
             final String eventName;
             if (hasCompositionEvent) {
                 eventName = name.startsWith("Composition") ? name : null;
@@ -1015,7 +1022,7 @@ final class DomEvents {
                 composition = null;
                 characters = pending.inserted();
             }
-            return null == eventName && null == characters ? null : new CompositionEvent(eventName, characters);
+            return null == eventName && null == characters ? null : new Composition(eventName, characters);
         }
 
         Boundary(final DomHost.Node node) {
@@ -1194,6 +1201,7 @@ final class DomEvents {
             case "AnimationEnd", "AnimationIteration", "AnimationStart" -> EventKind.ANIMATION;
             case "BeforeInput" -> EventKind.INPUT;
             case "Blur", "Focus" -> EventKind.FOCUS;
+            case "Change", "Input", "Submit" -> EventKind.FORM;
             case "Copy", "Cut", "Paste" -> EventKind.CLIPBOARD;
             case "CompositionEnd", "CompositionStart", "CompositionUpdate" -> EventKind.COMPOSITION;
             case "Drag", "DragEnd", "DragEnter", "DragExit", "DragLeave", "DragOver", "DragStart", "Drop" ->
@@ -1229,60 +1237,27 @@ final class DomEvents {
     }
 
     private enum EventKind {
-        EVENT("eventPhase", "bubbles", "cancelable", "isTrusted"),
-        UI(EVENT, "view", "detail"),
-        FOCUS(UI, "relatedTarget"),
-        MOUSE(
-                UI,
-                "screenX",
-                "screenY",
-                "clientX",
-                "clientY",
-                "pageX",
-                "pageY",
-                "ctrlKey",
-                "shiftKey",
-                "altKey",
-                "metaKey",
-                "button",
-                "buttons",
-                "relatedTarget",
-                "movementX",
-                "movementY"),
-        DRAG(MOUSE, "dataTransfer"),
-        POINTER(
-                MOUSE,
-                "pointerId",
-                "width",
-                "height",
-                "pressure",
-                "tangentialPressure",
-                "tiltX",
-                "tiltY",
-                "twist",
-                "pointerType",
-                "isPrimary"),
-        WHEEL(MOUSE, "deltaX", "deltaY", "deltaZ", "deltaMode"),
-        KEYBOARD(UI, "location", "ctrlKey", "shiftKey", "altKey", "metaKey", "repeat", "locale"),
-        TOUCH(UI, "touches", "targetTouches", "changedTouches", "altKey", "metaKey", "ctrlKey", "shiftKey"),
-        ANIMATION(EVENT, "animationName", "elapsedTime", "pseudoElement"),
-        TRANSITION(EVENT, "propertyName", "elapsedTime", "pseudoElement"),
-        CLIPBOARD(EVENT, "clipboardData"),
-        COMPOSITION(EVENT, "data"),
-        INPUT(EVENT, "data");
+        EVENT(SyntheticEvent::new),
+        UI(UIEvent::new),
+        FOCUS(FocusEvent::new),
+        FORM(FormEvent::new),
+        MOUSE(MouseEvent::new),
+        DRAG(DragEvent::new),
+        POINTER(SyntheticEvent::new),
+        WHEEL(WheelEvent::new),
+        KEYBOARD(KeyboardEvent::new),
+        TOUCH(TouchEvent::new),
+        ANIMATION(SyntheticEvent::new),
+        TRANSITION(SyntheticEvent::new),
+        CLIPBOARD(ClipboardEvent::new),
+        COMPOSITION(CompositionEvent::new),
+        INPUT(SyntheticEvent::new);
 
-        private final @Nullable EventKind base;
-        private final String[] ownProperties;
+        private final Supplier<SyntheticEvent<Event>> factory;
         private @Nullable ArrayDeque<Dispatch> pool;
-        private String @Nullable [] allProperties;
 
-        EventKind(final String... properties) {
-            this(null, properties);
-        }
-
-        EventKind(@Nullable final EventKind base, final String... properties) {
-            this.base = base;
-            ownProperties = properties;
+        EventKind(final Supplier<SyntheticEvent<Event>> factory) {
+            this.factory = factory;
         }
 
         ArrayDeque<Dispatch> pool() {
@@ -1291,92 +1266,11 @@ final class DomEvents {
             }
             return pool;
         }
-
-        String[] properties() {
-            if (null == base) {
-                return ownProperties;
-            }
-            if (null == allProperties) {
-                final var inherited = base.properties();
-                final var count = inherited.length;
-                allProperties = Arrays.copyOf(inherited, count + ownProperties.length);
-                System.arraycopy(ownProperties, 0, allProperties, count, ownProperties.length);
-            }
-            return allProperties;
-        }
     }
 
     private static int eventNumber(final JsPropertyMap<@Nullable Object> event, final String name) {
         final var value = event.get(name);
         return "number".equals(Js.typeof(value)) ? Js.asInt(value) : 0;
-    }
-
-    private static int charCode(final JsPropertyMap<@Nullable Object> event) {
-        final int keyCode = eventNumber(event, "keyCode");
-        final int charCode = event.has("charCode") ? eventNumber(event, "charCode") : keyCode;
-        if (10 == charCode || 0 == charCode && 13 == keyCode) {
-            return 13;
-        }
-        return 32 <= charCode || 13 == charCode ? charCode : 0;
-    }
-
-    private static String eventKey(
-            final JsPropertyMap<@Nullable Object> event, final boolean keyPress, final int code) {
-        final var key = event.get("key");
-        if (null != key && !"".equals(key)) {
-            final var text = DomHost.stringify(key);
-            final var normalized =
-                    switch (text) {
-                        case "Esc" -> "Escape";
-                        case "Spacebar" -> " ";
-                        case "Left" -> "ArrowLeft";
-                        case "Up" -> "ArrowUp";
-                        case "Right" -> "ArrowRight";
-                        case "Down" -> "ArrowDown";
-                        case "Del" -> "Delete";
-                        case "Win" -> "OS";
-                        case "Menu", "Apps" -> "ContextMenu";
-                        case "Scroll" -> "ScrollLock";
-                        case "MozPrintableKey" -> "Unidentified";
-                        default -> text;
-                    };
-            if (!"Unidentified".equals(normalized)) {
-                return normalized;
-            }
-        }
-        if (keyPress) {
-            return 13 == code ? "Enter" : String.valueOf((char) code);
-        }
-        if (112 <= code && code <= 123) {
-            return "F" + (code - 111);
-        }
-        return switch (code) {
-            case 8 -> "Backspace";
-            case 9 -> "Tab";
-            case 12 -> "Clear";
-            case 13 -> "Enter";
-            case 16 -> "Shift";
-            case 17 -> "Control";
-            case 18 -> "Alt";
-            case 19 -> "Pause";
-            case 20 -> "CapsLock";
-            case 27 -> "Escape";
-            case 32 -> " ";
-            case 33 -> "PageUp";
-            case 34 -> "PageDown";
-            case 35 -> "End";
-            case 36 -> "Home";
-            case 37 -> "ArrowLeft";
-            case 38 -> "ArrowUp";
-            case 39 -> "ArrowRight";
-            case 40 -> "ArrowDown";
-            case 45 -> "Insert";
-            case 46 -> "Delete";
-            case 144 -> "NumLock";
-            case 145 -> "ScrollLock";
-            case 224 -> "Meta";
-            default -> "Unidentified";
-        };
     }
 
     private static final class Invocation {
@@ -1400,39 +1294,16 @@ final class DomEvents {
         }
     }
 
-    private static final class LegacyMovement {
-        private @Nullable Double previous;
-
-        double read(final @Nullable Object position, final boolean moving) {
-            final var before = previous;
-            final double current = DomHost.number(position);
-            previous = current;
-            return moving && null != before ? current - before : 0;
-        }
-    }
-
     private static final class Dispatch {
-        private static final Flag TRUE = () -> true;
-        private static final Flag FALSE = () -> false;
-        private static final Action NO_OP = () -> {};
-
         private final EventKind kind;
-        private final String[] fields;
-        private final JsPropertyMap<@Nullable Object> properties = JsPropertyMap.of();
-        private final SyntheticEvent<?> event = Js.uncheckedCast(properties);
-        private final Action preventDefault = this::preventDefault;
-        private final Action stopPropagation = this::stopPropagation;
-        private final Modifier getModifierState = this::getModifierState;
-        private final Action persist = this::persist;
+        private final SyntheticEvent<Event> event;
         private @Nullable Dispatch next;
         private @Nullable Invocation captures;
         private @Nullable Invocation bubbles;
-        private boolean persistent;
-        private boolean released;
 
         Dispatch(final EventKind kind) {
             this.kind = kind;
-            fields = kind.properties();
+            event = kind.factory.get();
         }
 
         void initialize(
@@ -1441,18 +1312,7 @@ final class DomEvents {
                 final NativeEvent nativeEvent,
                 @Nullable final Object relatedTarget,
                 @Nullable final Object data) {
-            persistent = false;
-            if (DEVELOPMENT && released) {
-                RELEASED_PROPERTIES.keySet().forEach(properties::delete);
-            }
-            final var source = DomHost.properties(nativeEvent);
-            for (final var property : fields) {
-                properties.set(property, source.get(property));
-            }
-            final var timeStamp = source.get("timeStamp");
-            properties.set("timeStamp", Js.isTruthy(timeStamp) ? timeStamp : now());
-            properties.set(
-                    "type",
+            final var type =
                     switch (name) {
                         case "Blur" -> "blur";
                         case "Change" -> "change";
@@ -1460,210 +1320,24 @@ final class DomEvents {
                         case "Select" -> "select";
                         case "MouseEnter", "MouseLeave", "PointerEnter", "PointerLeave" -> nativeName(name);
                         default -> nativeEvent.type;
-                    });
-            switch (kind) {
-                case KEYBOARD -> {
-                    final boolean keyPress = "KeyPress".equals(name);
-                    final int code = keyPress ? charCode(source) : eventNumber(source, "keyCode");
-                    properties.set("key", eventKey(source, keyPress, code));
-                    properties.set("charCode", keyPress ? code : 0);
-                    if (keyPress) {
-                        properties.set("keyCode", 0);
-                        properties.set("which", code);
-                    } else {
-                        properties.set("keyCode", source.get("keyCode"));
-                        properties.set("which", source.get("keyCode"));
-                    }
-                }
-                case CLIPBOARD -> {
-                    if (!source.has("clipboardData")) {
-                        properties.set("clipboardData", Js.global().get("clipboardData"));
-                    }
-                }
-                case MOUSE, DRAG, POINTER, WHEEL -> {
-                    final boolean moving = "mousemove".equals(nativeEvent.type);
-                    if (!source.has("movementX")) {
-                        properties.set("movementX", MOVEMENT_X.read(source.get("screenX"), moving));
-                    }
-                    if (!source.has("movementY")) {
-                        properties.set("movementY", MOVEMENT_Y.read(source.get("screenY"), moving));
-                    }
-                    final var related = source.get("relatedTarget");
-                    if (!Js.isTruthy(related)) {
-                        final var from = source.get("fromElement");
-                        properties.set(
-                                "relatedTarget",
-                                Js.isTripleEqual(from, source.get("srcElement")) ? source.get("toElement") : from);
-                    }
-                    if (EventKind.WHEEL == kind) {
-                        normalizeWheel(source);
-                    }
-                }
-                default -> {}
-            }
-            properties.set("target", target);
-            if (null != relatedTarget) {
-                properties.set("relatedTarget", relatedTarget);
-            }
-            if (null != data) {
-                properties.set("data", data);
-            }
-            properties.set("currentTarget", null);
-            properties.set("nativeEvent", nativeEvent);
-            final var defaultPrevented = source.get("defaultPrevented");
-            properties.set("defaultPrevented", defaultPrevented);
-            final boolean prevented = null != defaultPrevented
-                    ? Js.isTruthy(defaultPrevented)
-                    : Js.isTripleEqual(false, source.get("returnValue"));
-            properties.set("preventDefault", preventDefault);
-            properties.set("stopPropagation", stopPropagation);
-            properties.set("isPropagationStopped", FALSE);
-            properties.set("isDefaultPrevented", prevented ? TRUE : FALSE);
-            properties.set("getModifierState", getModifierState);
-            properties.set("persist", persist);
-            properties.set("isPersistent", FALSE);
-        }
-
-        private @Nullable NativeEvent nativeEvent() {
-            return Js.uncheckedCast(properties.get("nativeEvent"));
-        }
-
-        private void preventDefault() {
-            properties.set("defaultPrevented", true);
-            final var nativeEvent = nativeEvent();
-            if (null != nativeEvent) {
-                final var source = DomHost.properties(nativeEvent);
-                if (Js.isTruthy(source.get("preventDefault"))) {
-                    nativeEvent.preventDefault();
-                } else {
-                    source.set("returnValue", false);
-                }
-                properties.set("isDefaultPrevented", TRUE);
-            }
-        }
-
-        private void stopPropagation() {
-            final var nativeEvent = nativeEvent();
-            if (null != nativeEvent) {
-                final var source = DomHost.properties(nativeEvent);
-                if (Js.isTruthy(source.get("stopPropagation"))) {
-                    nativeEvent.stopPropagation();
-                } else {
-                    source.set("cancelBubble", true);
-                }
-                properties.set("isPropagationStopped", TRUE);
-            }
-        }
-
-        private boolean getModifierState(final String key) {
-            final var nativeEvent = nativeEvent();
-            if (null == nativeEvent) {
-                return false;
-            }
-            final var source = DomHost.properties(nativeEvent);
-            if ("function".equals(Js.typeof(source.get("getModifierState")))) {
-                return nativeEvent.getModifierState(key);
-            }
-            return switch (key) {
-                case "Alt" -> Js.isTruthy(source.get("altKey"));
-                case "Control" -> Js.isTruthy(source.get("ctrlKey"));
-                case "Meta" -> Js.isTruthy(source.get("metaKey"));
-                case "Shift" -> Js.isTruthy(source.get("shiftKey"));
-                default -> false;
-            };
-        }
-
-        private void persist() {
-            persistent = true;
-            properties.set("isPersistent", TRUE);
-        }
-
-        private void normalizeWheel(final JsPropertyMap<@Nullable Object> source) {
-            if (!source.has("deltaX")) {
-                properties.set("deltaX", source.has("wheelDeltaX") ? -Js.asDouble(source.get("wheelDeltaX")) : 0);
-            }
-            if (!source.has("deltaY")) {
-                properties.set(
-                        "deltaY",
-                        source.has("wheelDeltaY")
-                                ? -Js.asDouble(source.get("wheelDeltaY"))
-                                : source.has("wheelDelta") ? -Js.asDouble(source.get("wheelDelta")) : 0);
-            }
-        }
-
-        void release() {
-            for (final var property : fields) {
-                releaseProperty(property, null);
-            }
-            if (EventKind.KEYBOARD == kind) {
-                releaseProperty("key", null);
-                releaseProperty("charCode", null);
-                releaseProperty("keyCode", null);
-                releaseProperty("which", null);
-            }
-            releaseProperty("timeStamp", null);
-            releaseProperty("type", null);
-            releaseProperty("target", null);
-            releaseProperty("currentTarget", null);
-            releaseProperty("nativeEvent", null);
-            releaseProperty("defaultPrevented", null);
-            releaseProperty("preventDefault", NO_OP);
-            releaseProperty("stopPropagation", NO_OP);
-            releaseProperty("isDefaultPrevented", FALSE);
-            releaseProperty("isPropagationStopped", FALSE);
-            releaseProperty("getModifierState", null);
-            released = true;
-        }
-
-        private void releaseProperty(final String name, @Nullable final Object replacement) {
-            if (DEVELOPMENT) {
-                final var descriptor = RELEASED_PROPERTIES.computeIfAbsent(name, key -> {
-                    final var warning = JsPropertyMap.<@Nullable Object>of();
-                    warning.set("configurable", true);
-                    warning.set("get", (ReleasedGetter) () -> {
-                        warnReleased(key, replacement, false);
-                        return replacement;
-                    });
-                    warning.set("set", (Action) () -> warnReleased(key, replacement, true));
-                    return warning;
-                });
-                DomHost.defineProperty(properties, name, descriptor);
-            } else {
-                properties.set(name, replacement);
-            }
+                    };
+            SyntheticEvents.initialize(
+                    event,
+                    Js.uncheckedCast(target),
+                    type,
+                    Js.uncheckedCast(nativeEvent),
+                    Js.uncheckedCast(relatedTarget),
+                    data);
         }
 
         void call(final Invocation call) {
-            properties.set("currentTarget", call.element);
+            SyntheticEvents.setCurrentTarget(event, Js.uncheckedCast(call.element));
             try {
                 call.handler.onReactEvent(event);
             } finally {
-                properties.set("currentTarget", null);
+                SyntheticEvents.setCurrentTarget(event, null);
             }
         }
-    }
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "Date.now")
-    private static native double now();
-
-    private static void warnReleased(final String name, @Nullable final Object value, final boolean writing) {
-        final var method = "function".equals(Js.typeof(value));
-        final var action = (writing ? "setting" : "accessing") + (method ? " the method" : " the property");
-        final var result =
-                writing ? "This is effectively a no-op" : method ? "This is a no-op function" : "This is set to null";
-        warn("Warning: This synthetic event is reused for performance reasons. If you're seeing this, you're "
-                + action + " `" + name + "` on a released/nullified synthetic event. " + result
-                + ". If you must keep the original synthetic event around, use event.persist()."
-                + " See https://fb.me/react-event-pooling for more information.");
-    }
-
-    @JsMethod(namespace = JsPackage.GLOBAL, name = "console.error")
-    private static native void warn(String message);
-
-    @JsFunction
-    private interface ReleasedGetter {
-        @Nullable
-        Object get();
     }
 
     @JsFunction
@@ -1671,31 +1345,10 @@ final class DomEvents {
         void accept(NativeEvent event);
     }
 
-    @JsFunction
-    private interface Action {
-        void run();
-    }
-
-    @JsFunction
-    private interface Flag {
-        boolean get();
-    }
-
-    @JsFunction
-    private interface Modifier {
-        boolean get(String key);
-    }
-
     @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Event")
     @SuppressWarnings("NullAway.Init")
     static class NativeEvent {
         DomHost.@Nullable Node target;
         String type;
-
-        native void preventDefault();
-
-        native void stopPropagation();
-
-        native boolean getModifierState(String key);
     }
 }

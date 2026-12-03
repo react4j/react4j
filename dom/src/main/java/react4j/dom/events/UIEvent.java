@@ -1,24 +1,41 @@
 package react4j.dom.events;
 
-import jsinterop.annotations.JsOverlay;
-import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
+import org.jspecify.annotations.Nullable;
 
-@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-@SuppressWarnings("unused")
 public class UIEvent extends SyntheticEvent<Event> {
     private int detail;
 
-    @SuppressWarnings("NullAway.Init")
-    private AbstractView view;
+    private @Nullable AbstractView view;
 
-    @JsOverlay
+    @Override
+    void initialize(
+            final Element target,
+            final String type,
+            final Event event,
+            @Nullable final EventTarget relatedTarget,
+            @Nullable final Object data) {
+        super.initialize(target, type, event, relatedTarget, data);
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        detail = number(source, "detail");
+        view = Js.uncheckedCast(source.get("view"));
+    }
+
+    @Override
+    void release() {
+        super.release();
+        detail = 0;
+        view = null;
+    }
+
     public final int getDetail() {
+        checkReleased("detail", false);
         return detail;
     }
 
-    @JsOverlay
     public final AbstractView getView() {
-        return view;
+        checkReleased("view", false);
+        return Js.uncheckedCast(view);
     }
 }

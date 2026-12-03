@@ -1,85 +1,203 @@
 package react4j.dom.events;
 
-import jsinterop.annotations.JsOverlay;
+import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
+import org.jspecify.annotations.Nullable;
 
-@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-@SuppressWarnings("unused")
 public class SyntheticEvent<E extends Event> {
+    private static final boolean DEVELOPMENT = "development".equals(System.getProperty("react4j.environment"));
     private boolean bubbles;
     private boolean cancelable;
-
-    @SuppressWarnings("NullAway.Init")
-    private Element currentTarget;
-
+    private @Nullable Element currentTarget;
     private boolean defaultPrevented;
     private int eventPhase;
-    private boolean isTrusted;
-
-    @SuppressWarnings("NullAway.Init")
-    private E nativeEvent;
-
-    @SuppressWarnings("NullAway.Init")
-    private Element target;
-
+    private boolean trusted;
+    private @Nullable E nativeEvent;
+    private @Nullable Element target;
     private double timeStamp;
+    private @Nullable String type;
+    private boolean propagationStopped;
+    private boolean persistent;
+    private boolean released;
 
-    @SuppressWarnings("NullAway.Init")
-    private String type;
+    void initialize(
+            final Element target,
+            final String type,
+            final E event,
+            @Nullable final EventTarget relatedTarget,
+            @Nullable final Object data) {
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        this.target = target;
+        this.type = type;
+        nativeEvent = event;
+        bubbles = flag(source, "bubbles");
+        cancelable = flag(source, "cancelable");
+        eventPhase = number(source, "eventPhase");
+        trusted = flag(source, "isTrusted");
+        final var stamp = source.get("timeStamp");
+        timeStamp = Js.isTruthy(stamp) ? Js.asDouble(stamp) : now();
+        final var prevented = source.get("defaultPrevented");
+        defaultPrevented =
+                null != prevented ? Js.isTruthy(prevented) : Js.isTripleEqual(false, source.get("returnValue"));
+        propagationStopped = false;
+        persistent = false;
+        released = false;
+    }
 
-    public native void preventDefault();
+    void setCurrentTarget(@Nullable final Element target) {
+        currentTarget = target;
+    }
 
-    public native boolean isDefaultPrevented();
+    boolean isPersistent() {
+        return persistent;
+    }
 
-    public native boolean isPropagationStopped();
+    void release() {
+        bubbles = false;
+        cancelable = false;
+        currentTarget = null;
+        defaultPrevented = false;
+        eventPhase = 0;
+        trusted = false;
+        nativeEvent = null;
+        target = null;
+        timeStamp = 0;
+        type = null;
+        propagationStopped = false;
+        released = true;
+    }
 
-    public native void stopPropagation();
+    public void preventDefault() {
+        checkReleased("preventDefault", true);
+        final var event = nativeEvent;
+        if (null != event) {
+            final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+            if (flag(source, "preventDefault")) {
+                event.preventDefault();
+            } else {
+                source.set("returnValue", false);
+            }
+            defaultPrevented = true;
+        }
+    }
 
-    public native void persist();
+    public boolean isDefaultPrevented() {
+        checkReleased("isDefaultPrevented", true);
+        return defaultPrevented;
+    }
 
-    @JsOverlay
+    public boolean isPropagationStopped() {
+        checkReleased("isPropagationStopped", true);
+        return propagationStopped;
+    }
+
+    public void stopPropagation() {
+        checkReleased("stopPropagation", true);
+        final var event = nativeEvent;
+        if (null != event) {
+            final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+            if (flag(source, "stopPropagation")) {
+                event.stopPropagation();
+            } else {
+                source.set("cancelBubble", true);
+            }
+            propagationStopped = true;
+        }
+    }
+
+    public void persist() {
+        persistent = true;
+    }
+
     public final boolean isBubbles() {
+        checkReleased("bubbles", false);
         return bubbles;
     }
 
-    @JsOverlay
     public final boolean isCancelable() {
+        checkReleased("cancelable", false);
         return cancelable;
     }
 
-    @JsOverlay
     public final Element getCurrentTarget() {
-        return currentTarget;
+        checkReleased("currentTarget", false);
+        return Js.uncheckedCast(currentTarget);
     }
 
-    @JsOverlay
     public final int getEventPhase() {
+        checkReleased("eventPhase", false);
         return eventPhase;
     }
 
-    @JsOverlay
     public final boolean isTrusted() {
-        return isTrusted;
+        checkReleased("isTrusted", false);
+        return trusted;
     }
 
-    @JsOverlay
     public final E getNativeEvent() {
-        return nativeEvent;
+        checkReleased("nativeEvent", false);
+        return Js.uncheckedCast(nativeEvent);
     }
 
-    @JsOverlay
     public final Element getTarget() {
-        return target;
+        checkReleased("target", false);
+        return Js.uncheckedCast(target);
     }
 
-    @JsOverlay
     public final double getTimeStamp() {
+        checkReleased("timeStamp", false);
         return timeStamp;
     }
 
-    @JsOverlay
     public final String getType() {
-        return type;
+        checkReleased("type", false);
+        return Js.uncheckedCast(type);
     }
+
+    final boolean modifierState(final String key) {
+        checkReleased("getModifierState", true);
+        final var event = nativeEvent;
+        if (null == event) {
+            return false;
+        }
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        if ("function".equals(Js.typeof(source.get("getModifierState")))) {
+            return event.getModifierState(key);
+        }
+        return switch (key) {
+            case "Alt" -> flag(source, "altKey");
+            case "Control" -> flag(source, "ctrlKey");
+            case "Meta" -> flag(source, "metaKey");
+            case "Shift" -> flag(source, "shiftKey");
+            default -> false;
+        };
+    }
+
+    static int number(final JsPropertyMap<@Nullable Object> source, final String property) {
+        final var value = source.get(property);
+        return "number".equals(Js.typeof(value)) ? (int) Js.asDouble(value) : 0;
+    }
+
+    static boolean flag(final JsPropertyMap<@Nullable Object> source, final String property) {
+        return Js.isTruthy(source.get(property));
+    }
+
+    final void checkReleased(final String name, final boolean method) {
+        if (DEVELOPMENT && released) {
+            final var action = method ? "method" : "property";
+            final var result = method ? "This is a no-op function" : "The value has been cleared";
+            warn("Warning: This synthetic event is reused for performance reasons. If you're seeing this, you're "
+                    + "accessing the " + action + " `" + name + "` on a released/nullified synthetic event. " + result
+                    + ". If you must keep the original synthetic event around, use event.persist()."
+                    + " See https://fb.me/react-event-pooling for more information.");
+        }
+    }
+
+    @JsMethod(namespace = JsPackage.GLOBAL, name = "Date.now")
+    private static native double now();
+
+    @JsMethod(namespace = JsPackage.GLOBAL, name = "console.error")
+    private static native void warn(String message);
 }

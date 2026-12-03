@@ -24,6 +24,7 @@ filegroup(
         "ReactEventHandler.java",
         "StyleMedia.java",
         "SyntheticEvent.java",
+        "SyntheticEvents.java",
         "TouchEvent.java",
         "TouchEventHandler.java",
         "TouchList.java",
