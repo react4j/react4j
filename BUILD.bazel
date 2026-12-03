@@ -60,7 +60,6 @@ java_format_check(
         "//core:tests",
         "//dom",
         "//dom:tests",
-        "//core/src/j2cl/java/react4j/internal:sources",
         "//reconciler/src/main/java/react4j/reconciler",
         "//reconciler/src/main/java/react4j/reconciler:reconciler-j2cl",
         "//reconciler/src/test/java/react4j/reconciler:jvm_isolated_development",

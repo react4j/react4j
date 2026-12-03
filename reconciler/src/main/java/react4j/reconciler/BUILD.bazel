@@ -13,9 +13,11 @@ exports_files(
 _SOURCES = [
     "ChildReconciler.java",
     "ClassComponent.java",
+    "ClassInvocation.java",
     "CommitPhase.java",
     "Fiber.java",
     "FiberDevTools.java",
+    "GwtIncompatible.java",
     "Portal.java",
     "PropTypeValidator.java",
     "Reconciler.java",
@@ -23,16 +25,14 @@ _SOURCES = [
     "ReconcilerScheduler.java",
     "RootWorkLoop.java",
     "UserTiming.java",
+    "WeakKeys.java",
     "WorkScheduler.java",
     "package-info.java",
 ]
 
 java_library(
     name = "reconciler",
-    srcs = _SOURCES + [
-        "//reconciler/src/jvm/java/react4j/reconciler:ClassInvocation.java",
-        "//reconciler/src/jvm/java/react4j/reconciler:WeakKeys.java",
-    ],
+    srcs = _SOURCES,
     deps = [
         "//core",
         "//third_party/java:base",
@@ -45,8 +45,6 @@ j2cl_library(
     srcs = _SOURCES + [
         "ChildReconciler.native.js",
         "Reconciler.native.js",
-        "//reconciler/src/j2cl/java/react4j/reconciler:ClassInvocation.java",
-        "//reconciler/src/j2cl/java/react4j/reconciler:WeakKeys.java",
     ],
     ide = False,
     deps = [

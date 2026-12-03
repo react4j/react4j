@@ -1,10 +1,10 @@
-FixtureConsole.warnings = function(action) {
+FixtureConsole.nativeWarnings = function(action) {
   const messages = [];
-  FixtureConsole.observeErrors(action, (...args) => messages.push(args.join(' ')));
+  FixtureConsole.nativeObserveErrors(action, (...args) => messages.push(args.join(' ')));
   return messages.join('\u001e');
 };
 
-FixtureConsole.lowPriorityWarnings = function(action) {
+FixtureConsole.nativeLowPriorityWarnings = function(action) {
   const previous = console.warn;
   const warnings = [];
   console.warn = message => { warnings.push(String(message)); };
@@ -16,7 +16,7 @@ FixtureConsole.lowPriorityWarnings = function(action) {
   return warnings.join('\u001e');
 };
 
-FixtureConsole.observeErrors = function(action, log) {
+FixtureConsole.nativeObserveErrors = function(action, log) {
   const previous = console.error;
   console.error = log;
   try {

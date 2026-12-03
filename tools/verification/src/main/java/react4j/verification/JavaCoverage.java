@@ -137,6 +137,20 @@ final class JavaCoverage {
                     if (null == tree) {
                         return null;
                     }
+                    var modifiers =
+                            switch (tree) {
+                                case ClassTree type -> type.getModifiers();
+                                case MethodTree method -> method.getModifiers();
+                                case VariableTree variable -> variable.getModifiers();
+                                default -> null;
+                            };
+                    if (null != modifiers
+                            && modifiers.getAnnotations().stream().anyMatch(annotation -> {
+                                String name = annotation.getAnnotationType().toString();
+                                return "GwtIncompatible".equals(name.substring(name.lastIndexOf('.') + 1));
+                            })) {
+                        return null;
+                    }
                     if (tree instanceof ClassTree
                             && (Tree.Kind.CLASS == tree.getKind()
                                     || Tree.Kind.ENUM == tree.getKind()

@@ -51,8 +51,7 @@ def _source_inventory_impl(ctx):
     files = depset([file for target in ctx.attr.libraries for file in target[_JavaSourcesInfo].files]).to_list()
     output = ctx.actions.declare_file(ctx.label.name + ".txt")
 
-    # The published J2CL compilation substitutes the implementation at the same package path.
-    paths = [file.short_path.replace("/src/jvm/java/", "/src/j2cl/java/") for file in files]
+    paths = [file.short_path for file in files]
     ctx.actions.write(output, "\n".join(sorted(paths)) + "\n")
     return [DefaultInfo(files = depset([output]), runfiles = ctx.runfiles([output]))]
 

@@ -4,9 +4,6 @@ allow_manual_targets_sync: true
 
 directories:
   .
-  -core/src/j2cl
-  -reconciler/src/j2cl
-  -reconciler/src/test/j2cl
   -css/processor/src/test/fixtures
   -processor/src/test/fixtures
   -tools/webtesting/tests

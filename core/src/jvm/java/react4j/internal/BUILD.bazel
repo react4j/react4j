@@ -1,4 +1,0 @@
-exports_files(
-    ["RuntimeValues.java"],
-    visibility = ["//:__subpackages__"],
-)

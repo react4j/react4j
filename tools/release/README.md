@@ -4,7 +4,7 @@
 
 Public `//:core` and `//:dom` provide J2CL libraries from the assembled source archives; `//:processor` wraps the shaded processor jar as a plugin. The JVM build rules also supply bytecode to internal tools and the managed IDE project. Publication bytecode and generated sources target Java 21; annotation processing requires Java 21 or later. Processor dependencies are shaded into its jar.
 
-Binary jars contain bytecode and metadata. Source jars supply the J2CL compiler with authored and generated Java, native bridges and Closure externs. The core and DOM source jars substitute the browser implementations of platform-specific classes at their Java package paths. Their binary jars contain the JVM implementations. Building the source archives also builds the checked JVM classes. Downstream application sources use native J2CL and their own checker selection.
+Binary jars contain bytecode and metadata. Source jars supply the J2CL compiler with authored and generated Java, native bridges and Closure externs. Shared classes contain browser providers with `@GwtIncompatible` JVM overrides; J2CL strips the JVM declarations. Building the source archives also builds the checked JVM classes. Downstream application sources use native J2CL and their own checker selection.
 
 ## Dependency publication prerequisite
 

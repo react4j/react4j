@@ -56,6 +56,8 @@ j2cl_library(
 )
 
 _ISOLATED_CASE_SOURCES = [
+    "FixtureConsole.java",
+    "FixtureConsole.native.js",
     "IsolatedCasesRunner.java",
     "IsolatedChildDiagnosticsTest.java",
     "IsolatedContextTest.java",
@@ -84,9 +86,7 @@ _ISOLATED_CASE_SOURCES = [
 java_library(
     name = "jvm_isolated_cases",
     testonly = True,
-    srcs = [src for src in _ISOLATED_CASE_SOURCES if src.endswith(".java")] + [
-        "//reconciler/src/test/jvm/java/react4j/reconciler:FixtureConsole.java",
-    ],
+    srcs = [src for src in _ISOLATED_CASE_SOURCES if src.endswith(".java")],
     deps = [
         ":jvm_memory_renderer",
         "//core",
@@ -125,10 +125,7 @@ java_testng(
 j2cl_library(
     name = "isolated_reconciler_tests",
     testonly = True,
-    srcs = _ISOLATED_CASE_SOURCES + [
-        "//reconciler/src/test/j2cl/java/react4j/reconciler:FixtureConsole.java",
-        "//reconciler/src/test/j2cl/java/react4j/reconciler:FixtureConsole.native.js",
-    ],
+    srcs = _ISOLATED_CASE_SOURCES,
     ide = False,
     visibility = [
         "//:__pkg__",
@@ -150,8 +147,6 @@ j2cl_library(
     testonly = True,
     srcs = _ISOLATED_CASE_SOURCES + [
         "HostFixture.java",
-        "//reconciler/src/test/j2cl/java/react4j/reconciler:FixtureConsole.java",
-        "//reconciler/src/test/j2cl/java/react4j/reconciler:FixtureConsole.native.js",
     ],
     ide = False,
     visibility = ["//reconciler/src/test/js/react4j/testing:__pkg__"],

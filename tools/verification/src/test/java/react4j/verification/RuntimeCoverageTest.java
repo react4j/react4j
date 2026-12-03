@@ -45,6 +45,31 @@ public final class RuntimeCoverageTest {
     }
 
     @Test
+    public void browserObligationsExcludeStrippedDeclarations() throws Exception {
+        var empty = new LcovReport.Source(Map.of(), Map.of(), Map.of());
+        for (String declaration :
+                List.of("@GwtIncompatible int jvmOnly(boolean choose) { return choose ? 1 : 2; }", """
+                    @GwtIncompatible
+                    private static final Runnable FIELD = new Runnable() {
+                        public void run() { throw new AssertionError(); }
+                    };
+                    """, """
+                    @example.GwtIncompatible
+                    static class JvmOnly {
+                        int value(boolean choose) { return choose ? 3 : 4; }
+                    }
+                    """)) {
+            String text = "class Fixture {\n" + declaration + "\n}";
+            var source = new JavaCoverage("Fixture.java", text, empty);
+            assertTrue(source.methods.isEmpty());
+            assertTrue(source.report(Set.of(), Set.of()).branches().isEmpty());
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> new JavaCoverage("Fixture.java", text.replace("GwtIncompatible", "OtherAnnotation"), empty));
+        }
+    }
+
+    @Test
     public void actualJ2clDenominatorAndExecution() throws Exception {
         var inventory = inventory();
         String bundle = Files.readString(Path.of(System.getProperty("coverage.fixture.bundle")));

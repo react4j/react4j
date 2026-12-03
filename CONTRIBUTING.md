@@ -46,7 +46,7 @@ bazel test //reconciler/src/test/java/react4j/reconciler:jvm_isolated_production
 bazel test //reconciler/src/test/js/react4j/testing:isolated_cases_test
 ```
 
-The [engine package](reconciler/src/main/java/react4j/reconciler) contains the per-root work loop, Fiber state, child matching, cross-root scheduling and commit passes. The [test package](reconciler/src/test/java/react4j/reconciler) contains the in-memory host, shared case registry and plain Java fixture components. The [upstream mappings](tools/verification/runtime/upstream/README.md) identify the original assertions and the cases that exercise JavaScript directly. See the [runtime source-set decision](docs/adr/0010-run-the-reconciler-on-the-jvm-and-j2cl.md) for the JVM and browser boundaries.
+The [engine package](reconciler/src/main/java/react4j/reconciler) contains the per-root work loop, Fiber state, child matching, cross-root scheduling and commit passes. The [test package](reconciler/src/test/java/react4j/reconciler) contains the in-memory host, shared case registry and plain Java fixture components. The [upstream mappings](tools/verification/runtime/upstream/README.md) identify the original assertions and the cases that exercise JavaScript directly. See the [runtime implementation decision](docs/adr/0010-run-the-reconciler-on-the-jvm-and-j2cl.md) for the JVM and browser boundaries.
 
 ## Browser and distribution boundaries
 
@@ -54,7 +54,7 @@ Public `//:core` and `//:dom` provide J2CL libraries derived from the complete p
 
 Use the checked rules in `third_party/java/rules.bzl` for owned Java packages, including the examples and browser tests. Use a JVM target for JVM execution or when a consumer needs JVM bytecode, such as a publication or bytecode check. Use J2CL for browser and Node JavaScript. When the same sources have both kinds of consumer, import the JVM target in the IDE. In other packages, the J2CL rule creates an `*_ide` target that exposes its authored sources and generated jars through `JavaInfo`. Downstream applications can use native J2CL with their own checker selection. CSS linking requests J2CL's javac outputs as validations so JavaScript-only builds run those checks.
 
-Open the workspace in IntelliJ IDEA with the JetBrains Bazel plugin. The [managed project view](tools/intellij/.managed.bazelproject) syncs manual IDE targets and excludes the browser overlays and deliberately invalid fixtures. After a build or sync, use navigation from a checked example such as `DrumMachineView.java` into its generated builder to check generated sources.
+Open the workspace in IntelliJ IDEA with the JetBrains Bazel plugin. The [managed project view](tools/intellij/.managed.bazelproject) syncs manual IDE targets and excludes deliberately invalid fixtures. After a build or sync, use navigation from a checked example such as `DrumMachineView.java` into its generated builder to check generated sources.
 
 Browser applications compile the Java renderer into `app.js`. Development uses BUNDLE with runtime Closure defines. `-c opt` selects ADVANCED production. Both modes exercise generated inputs, context and runtime configuration.
 

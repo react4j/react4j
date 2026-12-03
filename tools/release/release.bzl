@@ -83,7 +83,6 @@ def _release_source_jar_impl(ctx):
     args.add("merge")
     args.add("--output", out)
     args.add_all(source_jars, before_each = "--input")
-    args.add_all(ctx.attr.exclude_prefixes, before_each = "--exclude-prefix")
     for index in range(len(resource_files)):
         args.add("--resource")
         args.add("%s=%s" % (resource_files[index].path, ctx.attr.resource_entries[index]))
@@ -102,7 +101,6 @@ def _release_source_jar_impl(ctx):
 release_source_jar = rule(
     implementation = _release_source_jar_impl,
     attrs = {
-        "exclude_prefixes": attr.string_list(),
         "java_targets": attr.label_list(providers = [JavaInfo]),
         "out": attr.string(mandatory = True),
         "resource_entries": attr.string_list(),

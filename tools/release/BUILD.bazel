@@ -46,19 +46,16 @@ release_jar(
 release_source_jar(
     name = "core_sources",
     out = "react4j-core-sources.jar",
-    exclude_prefixes = ["jvm/java/"],
     java_targets = ["//core/src/main/java/react4j"],
     resource_entries = [
         "META-INF/LICENSE",
         "react4j/ReactConfig.native.js",
-        "react4j/internal/RuntimeValues.java",
         "react4j/react4j.js",
         "react4j/react.externs.js",
     ],
     resource_files = [
         "//:LICENSE",
         "//core/src/main/java/react4j:ReactConfig.native.js",
-        "//core/src/j2cl/java/react4j/internal:RuntimeValues.java",
         "//core/src/main/java/react4j:react4j.js",
         "//core/src/main/java/react4j:react.externs.js",
     ],
@@ -125,7 +122,6 @@ release_jar(
 release_source_jar(
     name = "dom_sources",
     out = "react4j-dom-sources.jar",
-    exclude_prefixes = ["jvm/java/"],
     java_targets = [
         "//dom/src/main/java/react4j/dom",
         "//reconciler/src/main/java/react4j/reconciler",
@@ -135,8 +131,6 @@ release_source_jar(
         "META-INF/LICENSE.react",
         "react4j/dom/Renderer.native.js",
         "react4j/reconciler/ChildReconciler.native.js",
-        "react4j/reconciler/WeakKeys.java",
-        "react4j/reconciler/ClassInvocation.java",
         "react4j/reconciler/Reconciler.native.js",
     ],
     resource_files = [
@@ -144,8 +138,6 @@ release_source_jar(
         "//third_party:react/LICENSE",
         "//dom/src/main/java/react4j/dom:Renderer.native.js",
         "//reconciler/src/main/java/react4j/reconciler:ChildReconciler.native.js",
-        "//reconciler/src/j2cl/java/react4j/reconciler:WeakKeys.java",
-        "//reconciler/src/j2cl/java/react4j/reconciler:ClassInvocation.java",
         "//reconciler/src/main/java/react4j/reconciler:Reconciler.native.js",
     ],
 )
