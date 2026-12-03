@@ -25,10 +25,10 @@ CleanClientElementsBrowserTest.constructable = function(factory) {
   return View;
 };
 
-/** @param {!Object} instance */
+/** @param {!NativeView} instance */
 CleanClientElementsBrowserTest.mockRender = function(instance) {
-  const render = instance['render'];
+  const render = instance.render;
   const mocked = render.bind(instance);
   mocked['_isMockFunction'] = true;
-  instance['render'] = mocked;
+  instance.render = mocked;
 };

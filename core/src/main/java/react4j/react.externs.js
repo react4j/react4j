@@ -25,17 +25,10 @@ React4jExterns.DevToolsHook.prototype.onCommitFiberRoot = function(id, root) {};
 React4jExterns.DevToolsHook.prototype.onCommitFiberUnmount = function(id, fiber) {};
 
 /** @record */
-React4jExterns.ViewInstance = function() {};
+React4jExterns.DevToolsClassInstance = function() {};
 
-/** @type {?Object} */
-React4jExterns.ViewInstance.prototype.props;
-
-/** @return {*} */
-React4jExterns.ViewInstance.prototype.render = function() {};
-
-React4jExterns.ViewInstance.prototype.invalidate = function() {};
-
-React4jExterns.ViewInstance.prototype.forceUpdate = function() {};
+/** React DevTools calls this on the class instance after a props edit. */
+React4jExterns.DevToolsClassInstance.prototype.forceUpdate = function() {};
 
 /**
  * Properties shared by the host input maps and their typed overlays.
