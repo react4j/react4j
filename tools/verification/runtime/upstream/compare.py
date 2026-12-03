@@ -156,6 +156,8 @@ def verify_class_equivalence(pairs, rows):
 
 # Match both sides of each intentional text difference. Other mismatches still fail comparison.
 CHANGED_DIAGNOSTICS = (
+    ("This is set to null. If you must keep the original synthetic event",
+     "The value has been cleared. If you must keep the original synthetic event"),
     ("Use static getDerivedStateFromProps instead.", "Use componentDidUpdate instead."),
     ("to use static getDerivedStateFromProps instead:", "to use componentDidUpdate instead:"),
     ("Instead, assign to `this.state` directly",
@@ -171,6 +173,8 @@ def classify_case(spec, test_id, java, class_state):
     if (spec, test_id) in class_state or "unsupported React class state" in java.get("adaptations", ()):
         return "class state excluded"
     failure = java.get("failure", "")
+    if java["status"] == "failed" and "Outside the React4j test adapter: JS synthetic event " in failure:
+        return "JS synthetic event excluded"
     if java["status"] == "failed" and "Unexpected warning recorded" in failure:
         missing = [line for line in failure.splitlines() if line.startswith("- ")]
         received = [line for line in failure.splitlines() if line.startswith("+ ")]

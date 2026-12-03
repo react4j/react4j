@@ -9,7 +9,7 @@
 * Remove React class state, including `setState` and derived-state lifecycles. Keep view data in Java fields or Arez observables. Generated views continue to support `@ScheduleRender`. Arez diagnostic data appears in React DevTools without scheduling another render.
 * Validate JavaScript PropTypes on class props, inherited and provided context, and Context.Provider values in development.
 * Warn in development when a component requests another render during render.
-* Honor a synthetic event's current `isPropagationStopped()` result before invoking the next listener.
+* DOM handlers receive Java synthetic event objects. Use their typed getters and call `getNativeEvent()` to access the browser event. Tests that cast a JavaScript property map to a synthetic event should dispatch a browser event through a mounted element. Call `persist()` to retain an event after dispatch.
 * Unmount event handlers in iframe documents and diagnose attempts to replace or unmount managed children through the wrong DOM container.
 * Inspect and highlight generated views and record component render timings with React Developer Tools in development and optimized production builds.
 * Expose generated view props on the JavaScript instance. Error boundaries receive React 16.6 component frames and development owner names.

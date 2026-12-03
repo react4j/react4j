@@ -12,4 +12,10 @@ import jsinterop.annotations.JsType;
 @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Event")
 public class Event {
     protected Event() {}
+
+    native void preventDefault();
+
+    native void stopPropagation();
+
+    native boolean getModifierState(String key);
 }

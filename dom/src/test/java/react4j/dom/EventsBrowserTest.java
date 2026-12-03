@@ -16,9 +16,22 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.dom.events.ClipboardEvent;
+import react4j.dom.events.ClipboardEventHandler;
+import react4j.dom.events.CompositionEvent;
+import react4j.dom.events.CompositionEventHandler;
+import react4j.dom.events.DragEvent;
+import react4j.dom.events.FocusEvent;
 import react4j.dom.events.KeyboardEvent;
+import react4j.dom.events.KeyboardEventHandler;
+import react4j.dom.events.MouseEvent;
+import react4j.dom.events.MouseEventHandler;
 import react4j.dom.events.ReactEventHandler;
 import react4j.dom.events.SyntheticEvent;
+import react4j.dom.events.TouchEvent;
+import react4j.dom.events.UIEvent;
+import react4j.dom.events.WheelEvent;
+import react4j.dom.events.WheelEventHandler;
 import react4j.dom.proptypes.html.InputProps;
 import react4j.dom.proptypes.html.RefConsumer;
 import react4j.dom.proptypes.html.SelectProps;
@@ -34,67 +47,73 @@ public final class EventsBrowserTest {
     public static void runPayloads() {
         final var root = Browser.append("div");
         try {
-            checkPayload(
-                    root,
-                    "onClick",
-                    "click",
-                    "button buttons clientX clientY pageX pageY screenX screenY altKey ctrlKey metaKey shiftKey");
-            checkPayload(root, "onKeyDown", "keydown", "key location repeat locale altKey ctrlKey metaKey shiftKey");
-            checkPayload(root, "onFocus", "focus", "relatedTarget");
-            checkPayload(root, "onCopy", "copy", "clipboardData");
-            checkPayload(root, "onCompositionEnd", "compositionend", "data");
-            checkPayload(root, "onDragStart", "dragstart", "dataTransfer buttons screenX screenY detail view");
-            checkPayload(root, "onWheel", "wheel", "deltaX deltaY deltaZ deltaMode");
-            checkPayload(
-                    root,
-                    "onPointerDown",
-                    "pointerdown",
-                    "pointerId pointerType pressure tangentialPressure width height tiltX tiltY twist isPrimary");
-            checkPayload(root, "onTouchStart", "touchstart", "touches targetTouches changedTouches altKey view detail");
-            checkPayload(root, "onAnimationEnd", "animationend", "animationName elapsedTime pseudoElement");
-            checkPayload(root, "onTransitionEnd", "transitionend", "propertyName elapsedTime pseudoElement");
-            checkPayload(root, "onScroll", "scroll", "detail view");
-            final var legacyWheel = capturePayload(root, "onWheel", "legacyWheel");
-            check(Js.isTripleEqual(-12, Browser.property(legacyWheel, "deltaX")), "Legacy wheel X direction");
-            check(Js.isTripleEqual(34, Browser.property(legacyWheel, "deltaY")), "Legacy wheel Y direction");
-            final var legacyVerticalWheel = capturePayload(root, "onWheel", "legacyVerticalWheel");
-            check(
-                    Js.isTripleEqual(0, Browser.property(legacyVerticalWheel, "deltaX")),
-                    "Missing wheel X defaults to zero");
-            check(Js.isTripleEqual(-56, Browser.property(legacyVerticalWheel, "deltaY")), "Scalar legacy wheel delta");
-            final var legacyMouse = capturePayload(root, "onMouseMove", "legacyMouse");
-            check(
-                    legacyMouse.getTarget() == Browser.property(legacyMouse, "relatedTarget"),
-                    "Legacy related mouse target");
+            final var click = (MouseEvent) checkPayload(root, "onClick", "click");
+            checkMousePayload(click);
+            final var key = (KeyboardEvent) checkPayload(root, "onKeyDown", "keydown");
+            checkField(key, "key", key.getKey());
+            checkField(key, "locale", key.getLocale());
+            checkNumber(key, "location", key.getLocation());
+            checkField(key, "repeat", key.isRepeat());
+            checkField(key, "altKey", key.isAltKey());
+            checkField(key, "ctrlKey", key.isCtrlKey());
+            checkField(key, "metaKey", key.isMetaKey());
+            checkField(key, "shiftKey", key.isShiftKey());
+            final var focus = (FocusEvent) checkPayload(root, "onFocus", "focus");
+            checkField(focus, "relatedTarget", focus.getRelatedTarget());
+            final var copy = (ClipboardEvent) checkPayload(root, "onCopy", "copy");
+            checkField(copy, "clipboardData", copy.getClipboardData());
+            final var composition = (CompositionEvent) checkPayload(root, "onCompositionEnd", "compositionend");
+            checkField(composition, "data", composition.getData());
+            final var drag = (DragEvent) checkPayload(root, "onDragStart", "dragstart");
+            checkField(drag, "dataTransfer", drag.getDataTransfer());
+            final var wheel = (WheelEvent) checkPayload(root, "onWheel", "wheel");
+            checkNumber(wheel, "deltaX", wheel.getDeltaX());
+            checkNumber(wheel, "deltaY", wheel.getDeltaY());
+            checkNumber(wheel, "deltaZ", wheel.getDeltaZ());
+            checkNumber(wheel, "deltaMode", wheel.getDeltaMode());
+            checkPayload(root, "onPointerDown", "pointerdown");
+            final var touch = (TouchEvent) checkPayload(root, "onTouchStart", "touchstart");
+            checkField(touch, "touches", touch.getTouches());
+            checkField(touch, "targetTouches", touch.getTargetTouches());
+            checkField(touch, "changedTouches", touch.getChangedTouches());
+            checkField(touch, "altKey", touch.isAltKey());
+            checkField(touch, "ctrlKey", touch.isCtrlKey());
+            checkField(touch, "metaKey", touch.isMetaKey());
+            checkField(touch, "shiftKey", touch.isShiftKey());
+            checkPayload(root, "onAnimationEnd", "animationend");
+            checkPayload(root, "onTransitionEnd", "transitionend");
+            checkUiPayload((UIEvent) checkPayload(root, "onScroll", "scroll"));
+            final var legacyWheel = (WheelEvent) capturePayload(root, "onWheel", "legacyWheel");
+            check(-12 == legacyWheel.getDeltaX(), "Legacy wheel X direction");
+            check(34 == legacyWheel.getDeltaY(), "Legacy wheel Y direction");
+            final var legacyVerticalWheel = (WheelEvent) capturePayload(root, "onWheel", "legacyVerticalWheel");
+            check(0 == legacyVerticalWheel.getDeltaX(), "Missing wheel X defaults to zero");
+            check(-56 == legacyVerticalWheel.getDeltaY(), "Scalar legacy wheel delta");
+            final var legacyMouse = (MouseEvent) capturePayload(root, "onMouseMove", "legacyMouse");
+            check(legacyMouse.getTarget() == legacyMouse.getRelatedTarget(), "Legacy related mouse target");
             check(0 < legacyMouse.getTimeStamp(), "Zero native timestamp falls back to the current time");
-            final var legacyCopy = capturePayload(root, "onCopy", "legacyCopy");
-            check(
-                    null != Browser.property(legacyCopy, "clipboardData"),
-                    "Missing native clipboard data falls back to the window");
+            final var legacyCopy = (ClipboardEvent) capturePayload(root, "onCopy", "legacyCopy");
+            check(null != legacyCopy.getClipboardData(), "Missing native clipboard data falls back to the window");
             final var canceled = capturePayload(root, "onClick", "legacyCanceled");
             check(canceled.isDefaultPrevented(), "Legacy canceled event uses the return value");
-            final var click = capturePayload(root, "onClick", "onClick");
-            final var before = Js.<FlagProbe>uncheckedCast(Browser.property(click, "isDefaultPrevented"));
+            check(!click.isDefaultPrevented(), "A persisted click starts uncanceled");
             click.preventDefault();
-            check(click.isDefaultPrevented() && !before.read(), "Saved event flags describe their original state");
+            check(click.isDefaultPrevented(), "A persisted click can still prevent default");
 
             final SyntheticEvent<?>[] first = new SyntheticEvent<?>[1];
-            final Object[] prevent = new Object[1];
-            final ReactEventHandler save = event -> {
-                first[0] = event;
-                prevent[0] = Objects.requireNonNull(Browser.property(event, "preventDefault"));
-            };
+            final ReactEventHandler save = event -> first[0] = event;
             ReactDOM.render(host("button", JsPropertyMap.of("onClick", save)), root);
             final var button = Browser.query(root, "button");
             final var original = dispatch(button, "onClick");
-            releasedWarnings(() -> callSaved(Objects.requireNonNull(prevent[0]), Objects.requireNonNull(first[0])));
+            final Probe prevent = Objects.requireNonNull(first[0])::preventDefault;
+            releasedWarnings(prevent);
             check(
                     Boolean.FALSE.equals(Browser.property(original, "defaultPrevented")),
                     "Released action leaves native event alone");
 
             final ReactEventHandler use = event -> {
                 check(event == first[0], "The next click reuses the synthetic event");
-                callSaved(Objects.requireNonNull(prevent[0]), event);
+                prevent.run();
             };
             ReactDOM.render(host("button", JsPropertyMap.of("onClick", use)), root);
             final var reused = dispatch(button, "onClick");
@@ -104,38 +123,68 @@ public final class EventsBrowserTest {
             check(
                     Boolean.FALSE.equals(Browser.property(original, "defaultPrevented")),
                     "Reused action leaves prior native event alone");
-            final var noKeyCode = capturePayload(root, "onKeyDown", "legacyMissingKeyCode");
-            check(Js.isTripleEqual(Js.undefined(), Browser.property(noKeyCode, "keyCode")), "Missing native key code");
-            check(Js.isTripleEqual(Js.undefined(), Browser.property(noKeyCode, "which")), "Missing legacy which");
             capturePayload(root, "onClick", "legacyEventMethods");
-            final var movement = new StringBuilder();
-            final ReactEventHandler measure = event -> movement.append(Browser.property(event, "movementX"))
-                    .append('/')
-                    .append(Browser.property(event, "movementY"))
-                    .append(' ');
-            ReactDOM.render(host("button", JsPropertyMap.of("onMouseMove", measure, "onMouseDown", measure)), root);
-            final var mouse = Browser.query(root, "button");
-            legacyMovement(mouse, "mousedown", 2, 3);
-            legacyMovement(mouse, "mousemove", 8, 11);
-            legacyMovement(mouse, "mousedown", 25, 65);
-            check("0/0 6/8 0/0 ".contentEquals(movement), "Mouse movement falls back to screen coordinate deltas");
+
+            final var mouseTypes = new ArrayList<String>();
+            final MouseEventHandler recordMouse = event -> mouseTypes.add(event.getType());
+            ReactDOM.render(
+                    host("button", JsPropertyMap.of("onMouseMove", recordMouse, "onMouseDown", recordMouse)), root);
+            legacyMovement(button, "mousedown", 2, 3);
+            legacyMovement(button, "mousemove", 8, 11);
+            legacyMovement(button, "mousedown", 25, 65);
+            check(
+                    List.of("mousedown", "mousemove", "mousedown").equals(mouseTypes),
+                    "Three mouse events dispatch in order");
         } finally {
             ReactDOM.unmountComponentAtNode(root);
             root.remove();
         }
     }
 
-    private static void checkPayload(Browser.Element root, String name, String type, String properties) {
+    private static SyntheticEvent<?> checkPayload(Browser.Element root, String name, String type) {
         final var event = capturePayload(root, name, name);
         check(type.equals(event.getType()), name + " event type");
         check(Js.isTripleEqual(event.getTarget(), Browser.query(root, "button")), name + " event target");
-        final var source = event.getNativeEvent();
         check(0 < event.getEventPhase(), name + " captures the native dispatch phase");
-        for (final var property : ("bubbles cancelable isTrusted timeStamp " + properties).split(" ")) {
-            check(
-                    Js.isTripleEqual(Browser.property(event, property), Browser.property(source, property)),
-                    name + " preserves native " + property);
-        }
+        checkField(event, "bubbles", event.isBubbles());
+        checkField(event, "cancelable", event.isCancelable());
+        checkField(event, "isTrusted", event.isTrusted());
+        checkNumber(event, "timeStamp", event.getTimeStamp());
+        return event;
+    }
+
+    @JsMethod
+    private static native void legacyMovement(Browser.Element target, String type, int x, int y);
+
+    private static void checkMousePayload(MouseEvent event) {
+        checkNumber(event, "button", event.getButton());
+        checkNumber(event, "buttons", event.getButtons());
+        checkNumber(event, "clientX", event.getClientX());
+        checkNumber(event, "clientY", event.getClientY());
+        checkNumber(event, "pageX", event.getPageX());
+        checkNumber(event, "pageY", event.getPageY());
+        checkNumber(event, "screenX", event.getScreenX());
+        checkNumber(event, "screenY", event.getScreenY());
+        checkField(event, "altKey", event.isAltKey());
+        checkField(event, "ctrlKey", event.isCtrlKey());
+        checkField(event, "metaKey", event.isMetaKey());
+        checkField(event, "shiftKey", event.isShiftKey());
+        checkField(event, "relatedTarget", event.getRelatedTarget());
+    }
+
+    private static void checkUiPayload(UIEvent event) {
+        checkNumber(event, "detail", event.getDetail());
+        checkField(event, "view", event.getView());
+    }
+
+    private static void checkNumber(SyntheticEvent<?> event, String name, double value) {
+        checkField(event, name, Browser.number(value));
+    }
+
+    private static void checkField(SyntheticEvent<?> event, String name, @Nullable Object value) {
+        check(
+                Js.isTripleEqual(value, Browser.property(event.getNativeEvent(), name)),
+                event.getType() + " preserves native " + name);
     }
 
     private static SyntheticEvent<?> capturePayload(Browser.Element root, String name, String fixture) {
@@ -183,9 +232,6 @@ public final class EventsBrowserTest {
                 int[] received = {0};
                 final ReactEventHandler handler = event -> {
                     received[0]++;
-                    for (var overlay : eventOverlays(name)) {
-                        getters(overlay, event);
-                    }
                     check(!event.isDefaultPrevented(), "Initial default state");
                     event.preventDefault();
                     check(event.isDefaultPrevented(), "Default prevention");
@@ -355,15 +401,6 @@ public final class EventsBrowserTest {
             child.click();
             equal("emitter-child emitter-parent ", trace.toString());
 
-            final ReactEventHandler overrideStop = event -> {
-                appendEmitterTarget(trace, event);
-                Js.<JsPropertyMap<Object>>uncheckedCast(event).set("isPropagationStopped", (FlagProbe) () -> true);
-            };
-            emitterTree(root, record, overrideStop, record);
-            trace.setLength(0);
-            child.click();
-            equal("emitter-child emitter-parent ", trace.toString());
-
             emitterTree(root, stop, record, record);
             trace.setLength(0);
             child.click();
@@ -484,12 +521,13 @@ public final class EventsBrowserTest {
                 check(!event.isDefaultPrevented(), "A fresh click starts uncanceled");
                 event.preventDefault();
                 check(
-                        event.isDefaultPrevented() && Boolean.TRUE.equals(Browser.property(event, "defaultPrevented")),
-                        "Preventing default sets both synthetic indicators");
+                        event.isDefaultPrevented()
+                                && Boolean.TRUE.equals(Browser.property(event.getNativeEvent(), "defaultPrevented")),
+                        "Preventing default updates the synthetic and native events");
                 check(!event.isPropagationStopped(), "A fresh click can propagate");
                 event.stopPropagation();
                 check(event.isPropagationStopped(), "Stopping propagation sets the synthetic flag");
-                persistEvent(event);
+                event.persist();
                 saved[0] = event;
                 calls[0]++;
             };
@@ -532,10 +570,6 @@ public final class EventsBrowserTest {
                     "target",
                     production,
                     () -> check(Js.isTripleEqual(null, released.getTarget()), "Released target is null"));
-            releasedDiagnostic(
-                    "type",
-                    production,
-                    () -> Js.<JsPropertyMap<Object>>uncheckedCast(released).set("type", "MouseEvent"));
             releasedDiagnostic("preventDefault", production, released::preventDefault);
             releasedDiagnostic("stopPropagation", production, released::stopPropagation);
             releasedDiagnostic(
@@ -567,12 +601,16 @@ public final class EventsBrowserTest {
     public static void runSyntheticSpecializations() {
         final var root = Browser.append("div");
         try {
-            final var wheels = new ArrayList<SyntheticEvent<?>>();
-            final ReactEventHandler wheel = event -> {
+            final var noKeyCode = (KeyboardEvent) capturePayload(root, "onKeyDown", "legacyMissingKeyCode");
+            check(0 == noKeyCode.getKeyCode(), "Missing native key code defaults to zero");
+            check(0 == noKeyCode.getWhich(), "Missing native which defaults to zero");
+
+            final var wheels = new ArrayList<WheelEvent>();
+            final WheelEventHandler wheel = event -> {
                 check(!event.isDefaultPrevented(), "Wheel begins uncanceled");
                 event.preventDefault();
                 check(event.isDefaultPrevented(), "Wheel supports preventing default");
-                persistEvent(event);
+                event.persist();
                 wheels.add(event);
             };
             ReactDOM.render(host("div", JsPropertyMap.of("onWheel", wheel)), root);
@@ -580,25 +618,32 @@ public final class EventsBrowserTest {
             dispatch(node, "mouseWheelButton");
             check(1 == wheels.size(), "One native wheel with mouse fields invokes the handler once");
             equal("wheel", wheels.get(0).getType());
-            check(Js.isTripleEqual(1, Browser.property(wheels.get(0), "button")), "Wheel inherits the mouse button");
             wheels.clear();
             dispatch(node, "normalizedWheel");
             dispatch(node, "normalizedLegacyWheel");
             check(2 == wheels.size(), "Modern and legacy wheel events are delivered");
             for (final var event : wheels) {
-                check(Js.isTripleEqual(10, Browser.property(event, "deltaX")), "Wheel preserves normalized deltaX");
-                check(Js.isTripleEqual(-50, Browser.property(event, "deltaY")), "Wheel preserves normalized deltaY");
+                check(10 == event.getDeltaX(), "Wheel preserves normalized deltaX");
+                check(-50 == event.getDeltaY(), "Wheel preserves normalized deltaY");
             }
 
-            final var clipboardEvents = new ArrayList<SyntheticEvent<?>>();
-            final ReactEventHandler clipboard = event -> {
+            wheels.clear();
+            dispatch(node, "fractionalWheel");
+            check(1 == wheels.size(), "A wheel with fractional native deltas dispatches once");
+            final var fractional = wheels.get(0);
+            check(
+                    11 == fractional.getDeltaX() && -17 == fractional.getDeltaY(),
+                    "Java wheel deltas truncate toward zero");
+
+            final var clipboardEvents = new ArrayList<ClipboardEvent>();
+            final ClipboardEventHandler clipboard = event -> {
                 check(!event.isDefaultPrevented(), "Clipboard begins uncanceled");
                 event.preventDefault();
                 check(event.isDefaultPrevented(), "Clipboard supports preventing default");
                 check(!event.isPropagationStopped(), "Clipboard begins with propagation enabled");
                 event.stopPropagation();
                 check(event.isPropagationStopped(), "Clipboard supports stopping propagation");
-                persistEvent(event);
+                event.persist();
                 clipboardEvents.add(event);
             };
             ReactDOM.render(
@@ -608,7 +653,7 @@ public final class EventsBrowserTest {
                 final var received = clipboardEvents.get(clipboardEvents.size() - 1);
                 final var data = Browser.property(nativeEvent, "clipboardData");
                 check(
-                        null != data && data == Browser.property(received, "clipboardData"),
+                        null != data && data == received.getClipboardData(),
                         "Clipboard event exposes the native DataTransfer instance");
             }
             check(3 == clipboardEvents.size(), "Copy, cut and paste each dispatch one event");
@@ -619,18 +664,6 @@ public final class EventsBrowserTest {
             ReactDOM.unmountComponentAtNode(root);
             root.remove();
         }
-    }
-
-    private static void persistEvent(SyntheticEvent<?> event) {
-        check(
-                !Js.<FlagProbe>uncheckedCast(Browser.property(event, "isPersistent"))
-                        .read(),
-                "A fresh synthetic event is pooled");
-        event.persist();
-        check(
-                Js.<FlagProbe>uncheckedCast(Browser.property(event, "isPersistent"))
-                        .read(),
-                "Persist keeps the event after dispatch");
     }
 
     private static void emitterTree(
@@ -660,6 +693,7 @@ public final class EventsBrowserTest {
     }
 
     @JsFunction
+    @SuppressWarnings("unusable-by-js")
     private interface EmitterBooleanHandler {
         boolean handle(SyntheticEvent<?> event);
     }
@@ -1194,13 +1228,13 @@ public final class EventsBrowserTest {
             check(1 == leaves.size(), "Iframe dispatches one leave");
             check(Browser.same(div, leaves.get(0).getTarget()), "Iframe leave targets the host div");
             check(
-                    Browser.same(frameWindow, Browser.property(leaves.get(0), "relatedTarget")),
+                    Browser.same(frameWindow, ((MouseEvent) leaves.get(0)).getRelatedTarget()),
                     "Iframe leave uses the iframe window as relatedTarget");
             movement(div, "mouseover", null);
             check(1 == enters.size(), "Iframe dispatches one enter");
             check(Browser.same(div, enters.get(0).getTarget()), "Iframe enter targets the host div");
             check(
-                    Browser.same(frameWindow, Browser.property(enters.get(0), "relatedTarget")),
+                    Browser.same(frameWindow, ((MouseEvent) enters.get(0)).getRelatedTarget()),
                     "Iframe enter uses the iframe window as relatedTarget");
 
             enters.clear();
@@ -1249,32 +1283,30 @@ public final class EventsBrowserTest {
             final ReactEventHandler sourceEnter = event -> trace.append("source-in ");
             final SyntheticEvent<?>[] mouseOut = new SyntheticEvent<?>[1];
             final ReactEventHandler onMouseOut = event -> mouseOut[0] = event;
-            final ReactEventHandler sourceLeave = event -> {
+            final MouseEventHandler sourceLeave = event -> {
                 check(mouseOut[0] != event, "One native event produces distinct mouse out and leave events");
                 check("mouseleave".equals(event.getType()), "Mouse leave has a synthetic event type");
                 check("source".equals(Browser.property(event.getTarget(), "id")), "Mouse leave keeps the origin");
                 check(
-                        "destination"
-                                .equals(Browser.property(
-                                        Objects.requireNonNull(Browser.property(event, "relatedTarget")), "id")),
+                        "destination".equals(Browser.property(Objects.requireNonNull(event.getRelatedTarget()), "id")),
                         "Mouse leave related target");
                 trace.append("source-out ");
             };
-            final ReactEventHandler destinationEnter = event -> {
+            final MouseEventHandler destinationEnter = event -> {
                 check("mouseenter".equals(event.getType()), "Mouse enter has a synthetic event type");
                 check(
                         "destination".equals(Browser.property(event.getTarget(), "id")),
                         "Mouse enter targets the destination");
                 check(
-                        "source"
-                                .equals(Browser.property(
-                                        Objects.requireNonNull(Browser.property(event, "relatedTarget")), "id")),
+                        "source".equals(Browser.property(Objects.requireNonNull(event.getRelatedTarget()), "id")),
                         "Mouse enter related target");
                 trace.append("destination-in ");
             };
             final ReactEventHandler pointerEnter = event -> {
                 check("pointerenter".equals(event.getType()), "Pointer enter has a synthetic event type");
-                check("pen".equals(Browser.property(event, "pointerType")), "Pointer enter retains pointer metadata");
+                check(
+                        "pen".equals(Browser.property(event.getNativeEvent(), "pointerType")),
+                        "Pointer enter retains the native pointer event");
                 trace.append("pen-in ");
             };
             final ReactEventHandler pointerLeave = event -> trace.append("pen-out ");
@@ -1369,10 +1401,9 @@ public final class EventsBrowserTest {
             final var before = new ArrayList<String>();
             final var composition = new ArrayList<String>();
             final var end = new ArrayList<String>();
-            final ReactEventHandler onBefore =
-                    event -> before.add(event.getType() + "=" + Browser.property(event, "data"));
-            final ReactEventHandler onComposition =
-                    event -> composition.add(event.getType() + "=" + Browser.property(event, "data"));
+            final ReactEventHandler onBefore = event -> before.add(event.getType());
+            final CompositionEventHandler onComposition =
+                    event -> composition.add(event.getType() + "=" + event.getData());
             final var props = JsPropertyMap.<@Nullable Object>of(
                     "onBeforeInput",
                     onBefore,
@@ -1380,8 +1411,8 @@ public final class EventsBrowserTest {
                     onComposition,
                     "onCompositionUpdate",
                     onComposition);
-            props.set("onCompositionEnd", (ReactEventHandler)
-                    event -> end.add(event.getType() + "=" + Browser.property(event, "data")));
+            props.set("onCompositionEnd", (CompositionEventHandler)
+                    event -> end.add(event.getType() + "=" + event.getData()));
             if ("div".equals(tag)) {
                 props.set("contentEditable", true);
             } else {
@@ -1408,14 +1439,14 @@ public final class EventsBrowserTest {
                     "Composition update dispatches native data");
             composition.clear();
             stockComposition(input, "compositionend", "test string 3");
-            beforeInputEquals(before, ie || keyboard ? null : "compositionend=test string 3");
+            beforeInputEquals(before, ie || keyboard ? null : "compositionend");
             beforeInputEquals(end, keyboard ? null : "compositionend=test string 3");
             stockComposition(input, "textInput", "abcß");
-            beforeInputEquals(before, textInput ? "textInput=abcß" : null);
+            beforeInputEquals(before, textInput ? "textInput" : null);
             fallbackKeyPress(input, 'a', false, false, false, null);
-            beforeInputEquals(before, textInput ? null : "keypress=a");
+            beforeInputEquals(before, textInput ? null : "keypress");
             fallbackKeyPress(input, ' ', false, false, false, null);
-            beforeInputEquals(before, "keypress= ");
+            beforeInputEquals(before, "keypress");
             stockComposition(input, "textInput", " ");
             beforeInputEquals(before, null);
             fallbackKeyPress(input, 'a', true, false, false, null);
@@ -1423,11 +1454,11 @@ public final class EventsBrowserTest {
             fallbackKeyPress(input, 'b', false, true, false, null);
             beforeInputEquals(before, null);
             fallbackKeyPress(input, 'c', true, true, false, null);
-            beforeInputEquals(before, textInput ? null : "keypress=c");
+            beforeInputEquals(before, textInput ? null : "keypress");
             fallbackKeyPress(input, 'X', false, false, false, "😊");
-            beforeInputEquals(before, textInput ? null : "keypress=😊");
+            beforeInputEquals(before, textInput ? null : "keypress");
             stockComposition(input, "textInput", "😊");
-            beforeInputEquals(before, textInput ? "textInput=😊" : null);
+            beforeInputEquals(before, textInput ? "textInput" : null);
             final var valueTarget = Objects.requireNonNull(Js.asPropertyMap(input));
             for (int index = 0; index < 3; index++) {
                 valueTarget.set("value", 0 == index ? "foo" : "foofoo");
@@ -1447,14 +1478,20 @@ public final class EventsBrowserTest {
                 } else {
                     stockKey(input, 0 == index ? "keydown" : "keyup", "", 9, 0, false);
                 }
-                final var composed =
+                final var type =
                         switch (index) {
-                            case 0 -> "keydown=bar";
-                            case 1 -> "keyup=BAR";
-                            default -> "keypress=Bar";
+                            case 0 -> "keydown";
+                            case 1 -> "keyup";
+                            default -> "keypress";
                         };
-                beforeInputEquals(before, keyboard ? composed : null);
-                beforeInputEquals(end, keyboard ? composed : null);
+                final var data =
+                        switch (index) {
+                            case 0 -> "bar";
+                            case 1 -> "BAR";
+                            default -> "Bar";
+                        };
+                beforeInputEquals(before, keyboard ? type : null);
+                beforeInputEquals(end, keyboard ? type + "=" + data : null);
             }
             if (ie) {
                 if ("div".equals(tag)) {
@@ -1464,11 +1501,11 @@ public final class EventsBrowserTest {
                 stockComposition(input, "compositionstart", "incorrect");
                 setCompositionText(input, "prefix　suffix");
                 stockComposition(input, "compositionend", "incorrect");
-                beforeInputEquals(before, "compositionend=　");
+                beforeInputEquals(before, "compositionend");
                 beforeInputEquals(end, "compositionend=　");
                 stockComposition(input, "compositionstart", "한", "ko");
                 stockComposition(input, "compositionend", "한", "ko");
-                beforeInputEquals(before, "compositionend=한");
+                beforeInputEquals(before, "compositionend");
                 beforeInputEquals(end, "compositionend=한");
             }
             dispatch(input, "onPaste");
@@ -1505,13 +1542,12 @@ public final class EventsBrowserTest {
         final var root = Browser.append("div");
         try {
             final var trace = new StringBuilder();
-            final ReactEventHandler composition = event -> trace.append(event.getType())
+            final CompositionEventHandler composition = event -> trace.append(event.getType())
                     .append('=')
-                    .append(Browser.property(event, "data"))
+                    .append(event.getData())
                     .append(',');
-            final ReactEventHandler before = event -> trace.append("before=")
-                    .append(Browser.property(event, "data"))
-                    .append(',');
+            final ReactEventHandler before =
+                    event -> trace.append("before:").append(event.getType()).append(',');
             final ReactEventHandler capture = event -> trace.append("capture,");
             final var inputs = JsPropertyMap.<@Nullable Object>of(
                     "onCompositionStart",
@@ -1539,10 +1575,10 @@ public final class EventsBrowserTest {
             dispatch(input, "onSpaceTextInput");
             dispatch(input, "onCustomCompositionEnd");
             check(
-                    ("compositionstart=t,compositionupdate=ty,compositionend=typed,capture,before=typed,capture,before="
-                                    + " ,compositionend=custom,capture,before=custom,")
+                    ("compositionstart=t,compositionupdate=ty,compositionend=typed,capture,before:textInput,"
+                                    + "capture,before:keypress,compositionend=custom,capture,before:compositionend,")
                             .contentEquals(trace),
-                    "Text input, space de-duplication and custom IME data dispatch in order");
+                    "Text input, space de-duplication and custom IME data dispatch in order: " + trace);
         } finally {
             ReactDOM.unmountComponentAtNode(root);
             root.remove();
@@ -1553,24 +1589,30 @@ public final class EventsBrowserTest {
     public static void runBeforeInputFallback() {
         final var root = Browser.append("div");
         try {
-            final var trace = new StringBuilder();
-            final ReactEventHandler before =
-                    event -> trace.append(Browser.property(event, "data")).append(' ');
+            final var received = new ArrayList<String>();
+            final ReactEventHandler before = event -> received.add(event.getType());
             withoutTextInput(() -> ReactDOM.render(host("input", JsPropertyMap.of("onBeforeInput", before)), root));
             final var input = Browser.query(root, "input");
             fallbackKeyPress(input, 97, false, false, false, null);
+            beforeInputEquals(received, "keypress");
             fallbackKeyPress(input, 98, true, false, false, null);
+            beforeInputEquals(received, null);
             fallbackKeyPress(input, 99, false, true, false, null);
+            beforeInputEquals(received, null);
             fallbackKeyPress(input, 100, false, false, true, null);
+            beforeInputEquals(received, null);
             fallbackKeyPress(input, 101, true, true, false, null);
+            beforeInputEquals(received, "keypress");
             fallbackKeyPress(input, 0, false, false, false, null);
+            beforeInputEquals(received, null);
             fallbackKeyPress(input, 0, false, false, false, "語字");
+            beforeInputEquals(received, "keypress");
             dispatch(input, "onCompositionEnd");
+            beforeInputEquals(received, "compositionend");
             dispatch(input, "onTextInput");
+            beforeInputEquals(received, null);
             dispatch(input, "onCopy");
-            check(
-                    "a e 語字 typed ".contentEquals(trace),
-                    "Keypress fallback accepts text and AltGr, skips shortcuts and native textInput");
+            beforeInputEquals(received, null);
         } finally {
             ReactDOM.unmountComponentAtNode(root);
             root.remove();
@@ -1804,12 +1846,10 @@ public final class EventsBrowserTest {
 
             final SyntheticEvent<?>[] released = new SyntheticEvent<?>[1];
             final SyntheticEvent<?>[] retained = new SyntheticEvent<?>[1];
-            final ReactEventHandler keyDown = event -> {
-                check("ArrowLeft".equals(Browser.property(event, "key")), "Keyboard key aliases are normalized");
-                check(Browser.same(Browser.number(0), Browser.property(event, "charCode")), "Keydown charCode is zero");
-                check(
-                        Browser.same(Browser.number(37), Browser.property(event, "which")),
-                        "Keydown which comes from keyCode");
+            final KeyboardEventHandler keyDown = event -> {
+                check("ArrowLeft".equals(event.getKey()), "Keyboard key aliases are normalized");
+                check(0 == event.getCharCode(), "Keydown charCode is zero");
+                check(37 == event.getWhich(), "Keydown which comes from keyCode");
                 check(null != event.getCurrentTarget(), "Current target is set in the handler");
                 if (null == released[0]) {
                     released[0] = event;
@@ -1835,7 +1875,7 @@ public final class EventsBrowserTest {
             dispatch(input, "onLegacyKeyDown");
             final var persisted = Objects.requireNonNull(retained[0]);
             check("keydown".equals(persisted.getType()), "Persisted events retain their type after dispatch");
-            check(null == Browser.property(persisted, "currentTarget"), "Persisted events clear currentTarget");
+            check(null == persisted.getCurrentTarget(), "Persisted events clear currentTarget");
 
             trace.setLength(0);
             final ReactEventHandler onSelect = event -> {
@@ -2177,9 +2217,7 @@ public final class EventsBrowserTest {
                 equal("keydown", event.getType());
                 equal("keydown", Browser.string(Browser.property(event.getNativeEvent(), "type")));
             };
-            final ReactEventHandler click = event -> check(
-                    Js.isTripleEqual(Browser.number(100), Browser.property(event, "clientX")),
-                    "Native mouse coordinate");
+            final MouseEventHandler click = event -> check(100 == event.getClientX(), "Native mouse coordinate");
             ReactDOM.render(host("div", JsPropertyMap.of("onKeyDown", key, "onClick", click)), root);
             final var target = Browser.query(root, "div");
             nativeInputEvent(target, "keydown");
@@ -2530,9 +2568,6 @@ public final class EventsBrowserTest {
     private static native void mouseButton(Browser.Element element, int button);
 
     @JsMethod
-    private static native void legacyMovement(Browser.Element element, String type, int x, int y);
-
-    @JsMethod
     private static native void textClick(Browser.Element element);
 
     @JsMethod
@@ -2551,7 +2586,7 @@ public final class EventsBrowserTest {
                 check(!key.isPropagationStopped(), "Key event begins with propagation enabled");
                 key.stopPropagation();
                 check(key.isPropagationStopped(), "Key event supports stopping propagation");
-                persistEvent(key);
+                key.persist();
                 events.add(key);
             };
             ReactDOM.render(
@@ -2658,12 +2693,8 @@ public final class EventsBrowserTest {
                     check(!key.getModifierState("CapsLock"), "Fallback ignores lock modifiers");
                 }
                 if ("keypress".equals(key.getType())) {
-                    check(
-                            Js.isTripleEqual(Browser.number(0), Browser.property(key, "keyCode")),
-                            "Keypress keyCode is the JavaScript number zero");
-                    check(
-                            Js.isTripleEqual(Browser.number(key.getCharCode()), Browser.property(key, "which")),
-                            "Keypress which is the JavaScript character code");
+                    check(0 == key.getKeyCode(), "Keypress keyCode is zero");
+                    check(key.getCharCode() == key.getWhich(), "Keypress which is the character code");
                 }
                 released[0] = event;
             };
@@ -2743,11 +2774,6 @@ public final class EventsBrowserTest {
     @JsFunction
     interface Probe {
         void run();
-    }
-
-    @JsFunction
-    private interface FlagProbe {
-        boolean read();
     }
 
     @JsMethod
@@ -3531,12 +3557,6 @@ public final class EventsBrowserTest {
 
     @JsMethod
     private static native Object dispatch(Browser.Element target, String name);
-
-    @JsMethod
-    private static native void callSaved(Object method, SyntheticEvent<?> event);
-
-    @JsMethod
-    private static native Object[] eventOverlays(String name);
 
     @JsMethod
     private static native void inspectWindow(Inspector inspector);

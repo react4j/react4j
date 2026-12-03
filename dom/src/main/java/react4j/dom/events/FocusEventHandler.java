@@ -5,5 +5,6 @@ import jsinterop.annotations.JsFunction;
 @JsFunction
 @FunctionalInterface
 public interface FocusEventHandler {
+    @SuppressWarnings("unusable-by-js")
     void onFocusEvent(FocusEvent event);
 }

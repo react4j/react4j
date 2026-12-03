@@ -1,17 +1,35 @@
 package react4j.dom.events;
 
-import jsinterop.annotations.JsOverlay;
-import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
+import org.jspecify.annotations.Nullable;
 
-@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-@SuppressWarnings("unused")
 public class ClipboardEvent extends SyntheticEvent<Event> {
-    @SuppressWarnings("NullAway.Init")
-    private DataTransfer clipboardData;
+    private @Nullable DataTransfer clipboardData;
 
-    @JsOverlay
+    @Override
+    void initialize(
+            final Element target,
+            final String type,
+            final Event event,
+            @Nullable final EventTarget relatedTarget,
+            @Nullable final Object data) {
+        super.initialize(target, type, event, relatedTarget, data);
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        clipboardData = Js.uncheckedCast(
+                source.has("clipboardData")
+                        ? source.get("clipboardData")
+                        : Js.global().get("clipboardData"));
+    }
+
+    @Override
+    void release() {
+        super.release();
+        clipboardData = null;
+    }
+
     public final DataTransfer getClipboardData() {
-        return clipboardData;
+        checkReleased("clipboardData", false);
+        return Js.uncheckedCast(clipboardData);
     }
 }

@@ -12,5 +12,5 @@ UpdateSchedulingBrowserTest.captureWarnings = function(action) {
 
 UpdateSchedulingBrowserTest.dispatchInput = function(input, value) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
-  input.dispatchEvent(new MouseEvent('input', {bubbles: true}));
+  input.dispatchEvent(new window.MouseEvent('input', {bubbles: true}));
 };

@@ -1,17 +1,32 @@
 package react4j.dom.events;
 
-import jsinterop.annotations.JsOverlay;
-import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
 
-@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-@SuppressWarnings("unused")
 public class FocusEvent extends SyntheticEvent<Event> {
     private @Nullable EventTarget relatedTarget;
 
-    @JsOverlay
+    @Override
+    void initialize(
+            final Element target,
+            final String type,
+            final Event event,
+            @Nullable final EventTarget relatedTarget,
+            @Nullable final Object data) {
+        super.initialize(target, type, event, relatedTarget, data);
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        this.relatedTarget = Js.uncheckedCast(source.get("relatedTarget"));
+    }
+
+    @Override
+    void release() {
+        super.release();
+        relatedTarget = null;
+    }
+
     public final @Nullable EventTarget getRelatedTarget() {
+        checkReleased("relatedTarget", false);
         return relatedTarget;
     }
 }

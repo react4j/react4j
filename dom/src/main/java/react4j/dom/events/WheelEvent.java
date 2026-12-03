@@ -1,34 +1,61 @@
 package react4j.dom.events;
 
-import jsinterop.annotations.JsOverlay;
-import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
+import org.jspecify.annotations.Nullable;
 
-@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-@SuppressWarnings("unused")
 public class WheelEvent extends SyntheticEvent<Event> {
     private int deltaMode;
     private int deltaX;
     private int deltaY;
     private int deltaZ;
 
-    @JsOverlay
+    @Override
+    void initialize(
+            final Element target,
+            final String type,
+            final Event event,
+            @Nullable final EventTarget relatedTarget,
+            @Nullable final Object data) {
+        super.initialize(target, type, event, relatedTarget, data);
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        deltaMode = number(source, "deltaMode");
+        deltaX = wheelDelta(source, "deltaX", "wheelDeltaX");
+        deltaY = wheelDelta(source, "deltaY", source.has("wheelDeltaY") ? "wheelDeltaY" : "wheelDelta");
+        deltaZ = number(source, "deltaZ");
+    }
+
+    @Override
+    void release() {
+        super.release();
+        deltaMode = 0;
+        deltaX = 0;
+        deltaY = 0;
+        deltaZ = 0;
+    }
+
+    private static int wheelDelta(
+            final JsPropertyMap<@Nullable Object> source, final String property, final String legacyProperty) {
+        return source.has(property) ? number(source, property) : -number(source, legacyProperty);
+    }
+
     public final int getDeltaMode() {
+        checkReleased("deltaMode", false);
         return deltaMode;
     }
 
-    @JsOverlay
     public final int getDeltaX() {
+        checkReleased("deltaX", false);
         return deltaX;
     }
 
-    @JsOverlay
     public final int getDeltaY() {
+        checkReleased("deltaY", false);
         return deltaY;
     }
 
-    @JsOverlay
     public final int getDeltaZ() {
+        checkReleased("deltaZ", false);
         return deltaZ;
     }
 }
