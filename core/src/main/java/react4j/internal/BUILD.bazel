@@ -3,6 +3,7 @@ filegroup(
     srcs = [
         "ArrayKeyStrategy.java",
         "CurrentOwner.java",
+        "GeneratedView.java",
         "InputKeys.java",
         "IntrospectUtil.java",
         "NativeView.java",

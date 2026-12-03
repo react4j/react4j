@@ -3,7 +3,6 @@ package react4j.internal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsFunction;
 import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsPackage;
@@ -30,7 +29,6 @@ public abstract class NativeView {
     private boolean _invalidated;
     private boolean _forceUpdate;
 
-    @JsConstructor
     protected NativeView(@Nullable final JsPropertyMap<@Nullable Object> inputs) {
         _inputs = inputs;
         RuntimeValues.properties(this).set("refs", EMPTY_REFS);

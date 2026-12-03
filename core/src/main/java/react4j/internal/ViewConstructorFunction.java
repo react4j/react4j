@@ -1,8 +1,10 @@
 package react4j.internal;
 
 import jsinterop.annotations.JsFunction;
+import jsinterop.annotations.JsOverlay;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
+import react4j.React;
 
 /**
  * A function interface to create component instances.
@@ -12,6 +14,14 @@ import org.jspecify.annotations.Nullable;
 @FunctionalInterface
 @JsFunction
 public interface ViewConstructorFunction {
+    @JsOverlay
+    static ViewConstructorFunction named(String displayName, ViewConstructorFunction constructor) {
+        if (React.enableViewNames()) {
+            RuntimeValues.properties(constructor).set("displayName", displayName);
+        }
+        return constructor;
+    }
+
     /**
      * Construct a component based on specified inputs.
      *

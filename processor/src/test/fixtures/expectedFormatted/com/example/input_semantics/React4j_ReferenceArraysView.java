@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
-import jsinterop.annotations.JsConstructor;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -18,8 +17,7 @@ import react4j.Keyed;
 import react4j.React;
 import react4j.ReactNode;
 import react4j.Renderable;
-import react4j.internal.OnComponentWillUnmount;
-import react4j.internal.OnShouldComponentUpdate;
+import react4j.internal.GeneratedView;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -32,7 +30,7 @@ import react4j.internal.ViewConstructorFunction;
     allowEmpty = true)
 @Generated("react4j.processor.React4jProcessor")
 abstract class React4j_ReferenceArraysView<T extends @Nullable Object>
-    extends ReferenceArraysView<T> {
+    extends ReferenceArraysView<T> implements GeneratedView.Component {
   React4j_ReferenceArraysView(
       final react4j.internal.NativeView $$react4j$$_nativeView,
       final ReferenceArraysView.Choice[] choices,
@@ -56,15 +54,6 @@ abstract class React4j_ReferenceArraysView<T extends @Nullable Object>
     super(
         choices, keys, refs, likes, values, lists, concrete, objects, generic, nested, booleans,
         bytes, shorts, ints, longs, chars, floats, doubles);
-  }
-
-  private static ViewConstructorFunction getConstructorFunction() {
-    final ViewConstructorFunction viewConstructor = NativeView::new;
-    if (React.enableViewNames()) {
-      Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(viewConstructor)
-          .set("displayName", "ReferenceArrays");
-    }
-    return viewConstructor;
   }
 
   private static void $$react4j$$_validateInputValues(
@@ -190,27 +179,28 @@ abstract class React4j_ReferenceArraysView<T extends @Nullable Object>
     }
   }
 
-  private boolean $$react4j$$_shouldComponentUpdate(
-      final @Nullable JsPropertyMap<@Nullable Object> nextInputs) {
-    assert null != nextInputs;
+  @Override
+  public boolean $$react4j$$_shouldUpdateView(final JsPropertyMap<@Nullable Object> nextInputs) {
     if (React.shouldValidateInputValues()) {
       $$react4j$$_validateInputValues(nextInputs);
     }
     return false;
   }
 
-  private void $$react4j$$_componentWillUnmount() {
+  @Override
+  public void $$react4j$$_componentWillUnmount() {
     ((Arez_React4j_ReferenceArraysView) this).dispose();
   }
 
-  @Nullable
-  ReactNode $$react4j$$_render() {
+  @Override
+  public @Nullable ReactNode $$react4j$$_renderView() {
     assert Disposable.isNotDisposed(this);
     return Renderable.toReactNode(render());
   }
 
   static final class Factory {
-    static final ViewConstructorFunction TYPE = getConstructorFunction();
+    static final ViewConstructorFunction TYPE =
+        ViewConstructorFunction.named("ReferenceArrays", NativeView::new);
 
     private Factory() {}
   }
@@ -256,74 +246,82 @@ abstract class React4j_ReferenceArraysView<T extends @Nullable Object>
   }
 
   private static final class NativeView<T extends @Nullable Object>
-      extends react4j.internal.NativeView
-      implements OnShouldComponentUpdate, OnComponentWillUnmount {
-    private final React4j_ReferenceArraysView<T> view;
-
-    @JsConstructor
-    NativeView(final @Nullable JsPropertyMap<@Nullable Object> inputs) {
-      super(inputs);
-      assert null != inputs;
-      final ReferenceArraysView.Choice[] choices =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.choices)).cast();
-      final Keyed[] keys = Objects.requireNonNull(inputs.getAsAny(Inputs.keys)).cast();
-      final ReferenceArraysView.Ref[][] refs =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.refs)).cast();
-      final ReferenceArraysView.Like[] likes =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.likes)).cast();
-      final ReferenceArraysView.Value[] values =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.values)).cast();
-      final List<String>[] lists =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.lists)).cast();
-      final ArrayList<String>[] concrete =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.concrete)).cast();
-      final Object[][] objects =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.objects)).cast();
-      final T[][] generic =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.generic)).cast();
-      @Nullable String[] @Nullable [] nested;
-      if (React.shouldCheckInvariants()) {
-        final var raw$nested = inputs.getAsAny(Inputs.nested);
-        nested = null != raw$nested ? raw$nested.cast() : null;
-      } else {
-        nested = Js.uncheckedCast(inputs.getAsAny(Inputs.nested));
-      }
-      final Boolean[] booleans =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.booleans)).cast();
-      final Byte[] bytes = Objects.requireNonNull(inputs.getAsAny(Inputs.bytes)).cast();
-      final Short[] shorts =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.shorts)).cast();
-      final Integer[] ints =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.ints)).cast();
-      final Long[] longs = Objects.requireNonNull(inputs.getAsAny(Inputs.longs)).cast();
-      final Character[] chars =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.chars)).cast();
-      final Float[] floats =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.floats)).cast();
-      final Double[] doubles =
-          Objects.requireNonNull(inputs.getAsAny(Inputs.doubles)).cast();
-      view = new Arez_React4j_ReferenceArraysView<T>(
-          this, choices, keys, refs, likes, values, lists, concrete, objects, generic, nested,
-          booleans, bytes, shorts, ints, longs, chars, floats, doubles);
-      if (React.shouldValidateInputValues()) {
-        assert null != inputs;
-        React4j_ReferenceArraysView.$$react4j$$_validateInputValues(inputs);
-      }
-    }
-
-    @Override
-    public final boolean shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
-      return view.$$react4j$$_shouldComponentUpdate(nextInputs);
-    }
-
-    @Override
-    public final void componentWillUnmount() {
-      view.$$react4j$$_componentWillUnmount();
-    }
-
-    @Override
-    public final @Nullable ReactNode render() {
-      return view.$$react4j$$_render();
+      extends GeneratedView<React4j_ReferenceArraysView<T>> {
+    NativeView(final @Nullable JsPropertyMap<@Nullable Object> $$react4j$$_inputs) {
+      super(
+          $$react4j$$_inputs,
+          (react4j.internal.NativeView $$react4j$$_nativeView,
+              @Nullable JsPropertyMap<@Nullable Object> inputs) -> {
+            assert null != inputs;
+            final ReferenceArraysView.Choice[] choices =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.choices)).cast();
+            final Keyed[] keys =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.keys)).cast();
+            final ReferenceArraysView.Ref[][] refs =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.refs)).cast();
+            final ReferenceArraysView.Like[] likes =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.likes)).cast();
+            final ReferenceArraysView.Value[] values =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.values)).cast();
+            final List<String>[] lists =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.lists)).cast();
+            final ArrayList<String>[] concrete =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.concrete)).cast();
+            final Object[][] objects =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.objects)).cast();
+            final T[][] generic =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.generic)).cast();
+            @Nullable String[] @Nullable [] nested;
+            if (React.shouldCheckInvariants()) {
+              final var raw$nested = inputs.getAsAny(Inputs.nested);
+              nested = null != raw$nested ? raw$nested.cast() : null;
+            } else {
+              nested = Js.uncheckedCast(inputs.getAsAny(Inputs.nested));
+            }
+            final Boolean[] booleans =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.booleans)).cast();
+            final Byte[] bytes =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.bytes)).cast();
+            final Short[] shorts =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.shorts)).cast();
+            final Integer[] ints =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.ints)).cast();
+            final Long[] longs =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.longs)).cast();
+            final Character[] chars =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.chars)).cast();
+            final Float[] floats =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.floats)).cast();
+            final Double[] doubles =
+                Objects.requireNonNull(inputs.getAsAny(Inputs.doubles)).cast();
+            final React4j_ReferenceArraysView<T> $$react4j$$_nativeView$view =
+                new Arez_React4j_ReferenceArraysView<T>(
+                    $$react4j$$_nativeView,
+                    choices,
+                    keys,
+                    refs,
+                    likes,
+                    values,
+                    lists,
+                    concrete,
+                    objects,
+                    generic,
+                    nested,
+                    booleans,
+                    bytes,
+                    shorts,
+                    ints,
+                    longs,
+                    chars,
+                    floats,
+                    doubles);
+            if (React.shouldValidateInputValues()) {
+              assert null != inputs;
+              React4j_ReferenceArraysView.$$react4j$$_validateInputValues(inputs);
+            }
+            return $$react4j$$_nativeView$view;
+          },
+          false);
     }
   }
 }
