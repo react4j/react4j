@@ -9,11 +9,13 @@ const Forms = goog.require('react4j.dom.FormsBrowserTest');
 const Mode = goog.require('react4j.browser.Mode');
 const OriginalHost = goog.require('react4j.dom.OriginalHostCasesBrowserTest');
 const Parity = goog.require('react4j.dom.RuntimeParityBrowserTest');
+const Properties = goog.require('react4j.dom.PropertiesBrowserTest');
 const Runtime = goog.require('react4j.dom.RuntimeBrowserTest');
 const Subscription = goog.require('react4j.dom.SubscriptionBrowserTest');
 const TestCase = goog.require('goog.testing.TestCase');
 const testSuite = goog.require('goog.testing.testSuite');
 testSuite({
+  testTypedDomProps() { Properties.typedDomProps(); },
   testRootValuesAndCallbacks() { DomRoot.valuesAndCallbacks(); },
   testFragmentFirstHosts() { DomRoot.fragmentFirstHosts(); },
   testCleanFragments() { DomRoot.cleanFragments(); },
