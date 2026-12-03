@@ -11,12 +11,25 @@ import react4j.dom.events.KeyboardEventHandler;
 import react4j.dom.events.MouseEventHandler;
 import react4j.dom.events.TouchEventHandler;
 import react4j.dom.proptypes.html.attributeTypes.ButtonType;
+import react4j.dom.proptypes.html.attributeTypes.PopoverTargetAction;
 
 /**
  * Props for button elements. Refer to http://www.w3schools.com/tags/tag_button.asp
  */
 @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
 public class BtnProps extends HtmlGlobalFields<BtnProps> {
+    @JsOverlay
+    public final BtnProps popoverTarget(@Nullable String value) {
+        setPopoverTarget(value);
+        return self();
+    }
+
+    @JsOverlay
+    public final BtnProps popoverTargetAction(@Nullable @PopoverTargetAction String value) {
+        setPopoverTargetAction(value);
+        return self();
+    }
+
     @JsOverlay
     public final BtnProps autoFocus() {
         return autoFocus(true);

@@ -1,12 +1,17 @@
 package react4j.dom;
 
 import static react4j.webtesting.Checks.check;
+import static react4j.webtesting.Checks.equal;
 
 import java.util.Arrays;
 import java.util.Objects;
 import jsinterop.annotations.JsMethod;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.dom.proptypes.html.BtnProps;
+import react4j.dom.proptypes.html.HtmlProps;
+import react4j.dom.proptypes.html.InputProps;
+import react4j.dom.proptypes.html.attributeTypes.AriaTristate;
 import react4j.webtesting.Browser;
 
 @NullMarked
@@ -24,6 +29,9 @@ public final class PropertiesBrowserTest {
                 }
                 var signature = method.split("__");
                 var name = signature[0].substring(2);
+                if (name.startsWith("get") || name.startsWith("set")) {
+                    continue;
+                }
                 var types = Arrays.copyOfRange(signature, 3, signature.length - 1);
                 var object = Browser.object();
                 var args = new Object[types.length];
@@ -42,6 +50,14 @@ public final class PropertiesBrowserTest {
                             expected = "13";
                         }
                     }
+                    case "ariaLabel" -> property = "aria-label";
+                    case "ariaLabelledBy" -> property = "aria-labelledby";
+                    case "ariaPressed" -> {
+                        property = "aria-pressed";
+                        expected = "boolean".equals(types[0]) ? "true" : args[0];
+                    }
+                    case "popoverTarget" -> property = "popovertarget";
+                    case "popoverTargetAction" -> property = "popovertargetaction";
                     case "from" -> property = "form";
                     case "preLoad" -> property = "preload";
                     case "placeHolder" -> property = "placeholder";
@@ -77,7 +93,9 @@ public final class PropertiesBrowserTest {
                 if (1 == types.length && "boolean".equals(types[0])) {
                     invoke(overlay, method, object, new Object[] {Browser.bool(false)});
                     check(
-                            Browser.same(Browser.bool(false), Browser.property(object, property)),
+                            Browser.same(
+                                    "ariaPressed".equals(name) ? "false" : Browser.bool(false),
+                                    Browser.property(object, property)),
                             "False update: " + method);
                 }
                 found++;
@@ -86,6 +104,91 @@ public final class PropertiesBrowserTest {
             count += found;
         }
         check(500 < count, "Incomplete property API exercise: " + count);
+        typedDomProps();
+    }
+
+    @JsMethod
+    public static void typedDomProps() {
+        final var container = Browser.append("div");
+        final var button = new BtnProps()
+                .type("button")
+                .ariaLabel("Details")
+                .ariaLabelledBy("details-title")
+                .ariaPressed(true)
+                .popoverTarget("typed-props-panel")
+                .popoverTargetAction("show");
+        final var panel = new HtmlProps().id("typed-props-panel").role("dialog").popover("auto");
+        final var input = new InputProps()
+                .type("button")
+                .popoverTarget("typed-props-panel")
+                .popoverTargetAction("hide");
+        equal("Details", button.getAriaLabel());
+        equal("details-title", button.getAriaLabelledBy());
+        equal("true", button.getAriaPressed());
+        equal("typed-props-panel", button.getPopoverTarget());
+        equal("show", button.getPopoverTargetAction());
+        equal("dialog", panel.getRole());
+        equal("auto", panel.getPopover());
+        try {
+            ReactDOM.render(DOM.div(DOM.button(button, "Details"), DOM.div(panel), DOM.input(input)), container);
+            final var element = Browser.query(container, "button");
+            final var popover = Browser.query(container, "[popover]");
+            equal("Details", element.getAttribute("aria-label"));
+            equal("details-title", element.getAttribute("aria-labelledby"));
+            equal("true", element.getAttribute("aria-pressed"));
+            equal("dialog", popover.getAttribute("role"));
+            equal("typed-props-panel", element.getAttribute("popovertarget"));
+            equal("show", element.getAttribute("popovertargetaction"));
+            equal("typed-props-panel", Browser.query(container, "input").getAttribute("popovertarget"));
+            equal("hide", Browser.query(container, "input").getAttribute("popovertargetaction"));
+            element.click();
+            check(popover.matches(":popover-open"), "Button target opens popover");
+            Browser.query(container, "input").click();
+            check(!popover.matches(":popover-open"), "Input target closes popover");
+
+            button.ariaPressed(false).popoverTargetAction("toggle");
+            ReactDOM.render(DOM.div(DOM.button(button, "Details"), DOM.div(panel), DOM.input(input)), container);
+            equal("false", element.getAttribute("aria-pressed"));
+            element.click();
+            check(popover.matches(":popover-open"), "Updated target action toggles popover");
+            element.click();
+            check(!popover.matches(":popover-open"), "Toggle closes popover");
+
+            button.ariaPressed(AriaTristate.mixed);
+            panel.popover("manual");
+            ReactDOM.render(DOM.div(DOM.button(button, "Details"), DOM.div(panel), DOM.input(input)), container);
+            equal("mixed", element.getAttribute("aria-pressed"));
+            equal("manual", popover.getAttribute("popover"));
+
+            button.ariaLabel(null)
+                    .ariaLabelledBy(null)
+                    .ariaPressed(null)
+                    .popoverTarget(null)
+                    .popoverTargetAction(null);
+            panel.role(null).popover(null);
+            input.popoverTarget(null).popoverTargetAction(null);
+            ReactDOM.render(DOM.div(DOM.button(button, "Details"), DOM.div(panel), DOM.input(input)), container);
+            for (final var name : new String[] {
+                "aria-label", "aria-labelledby", "aria-pressed", "popovertarget", "popovertargetaction"
+            }) {
+                check(!element.hasAttribute(name), "Removed " + name);
+            }
+            check(!popover.hasAttribute("role") && !popover.hasAttribute("popover"), "Removed panel attributes");
+            final var inputElement = Browser.query(container, "input");
+            check(
+                    !inputElement.hasAttribute("popovertarget") && !inputElement.hasAttribute("popovertargetaction"),
+                    "Removed input targets");
+            check(
+                    null == button.getAriaLabel()
+                            && null == button.getAriaLabelledBy()
+                            && null == button.getAriaPressed(),
+                    "Cleared ARIA props");
+            check(null == button.getPopoverTarget() && null == button.getPopoverTargetAction(), "Cleared target props");
+            check(null == panel.getRole() && null == panel.getPopover(), "Cleared panel props");
+        } finally {
+            ReactDOM.unmountComponentAtNode(container);
+            container.remove();
+        }
     }
 
     private static Object sample(String type) {

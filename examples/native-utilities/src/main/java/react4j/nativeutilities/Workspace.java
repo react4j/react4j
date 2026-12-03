@@ -1,6 +1,5 @@
 package react4j.nativeutilities;
 
-import jsinterop.base.Js;
 import react4j.ReactNode;
 import react4j.annotations.Render;
 import react4j.annotations.ScheduleRender;
@@ -37,7 +36,7 @@ abstract class Workspace {
         var styles = Styles.get();
         var buttons = Buttons.get();
         return DOM.section(
-                new HtmlProps().className(styles.style()).prop("role", Js.asAny("main")),
+                new HtmlProps().className(styles.style()).role("main"),
                 DOM.h1("Native utility rules"),
                 DOM.p("Resize the container, change a button state, and open details anchored to their own trigger."),
                 DOM.div(
@@ -46,14 +45,14 @@ abstract class Workspace {
                                 new BtnProps()
                                         .id("resize")
                                         .className(buttons.style(), buttons.quiet())
-                                        .prop("aria-pressed", Js.asAny(_narrow))
+                                        .ariaPressed(_narrow)
                                         .onClick(e -> toggleWidth()),
                                 _narrow ? "Use wide container" : "Use narrow container"),
                         DOM.button(
                                 new BtnProps()
                                         .id("save")
                                         .className(buttons.style(), _saved ? buttons.saved() : buttons.ready())
-                                        .prop("aria-pressed", Js.asAny(_saved))
+                                        .ariaPressed(_saved)
                                         .onClick(e -> toggleSaved()),
                                 _saved ? "Saved" : "Save changes")),
                 DOM.div(
@@ -85,24 +84,24 @@ abstract class Workspace {
                         new BtnProps()
                                 .id(id + "-trigger")
                                 .className(buttons.style(), buttons.quiet(), buttons.trigger())
-                                .prop("aria-label", Js.asAny("Details: " + title))
-                                .prop("popovertarget", Js.asAny(panel)),
+                                .ariaLabel("Details: " + title)
+                                .popoverTarget(panel),
                         "Details"),
                 DOM.div(
                         new HtmlProps()
                                 .id(panel)
                                 .className(styles.panel())
-                                .prop("popover", Js.asAny("auto"))
-                                .prop("role", Js.asAny("dialog"))
-                                .prop("aria-labelledby", Js.asAny(id + "-title")),
+                                .popover("auto")
+                                .role("dialog")
+                                .ariaLabelledBy(id + "-title"),
                         DOM.h3(new HtmlProps().id(id + "-title"), title),
                         DOM.p(detail),
                         DOM.button(
                                 new BtnProps()
                                         .id(id + "-close")
                                         .className(buttons.style(), buttons.quiet())
-                                        .prop("popovertarget", Js.asAny(panel))
-                                        .prop("popovertargetaction", Js.asAny("hide")),
+                                        .popoverTarget(panel)
+                                        .popoverTargetAction("hide"),
                                 "Close details")));
     }
 
