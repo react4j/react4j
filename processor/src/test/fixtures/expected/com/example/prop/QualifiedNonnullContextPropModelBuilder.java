@@ -9,6 +9,7 @@ import react4j.Context;
 import react4j.Contexts;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -42,11 +43,11 @@ final class QualifiedNonnullContextPropModelBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_QualifiedNonnullContextPropModel.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_QualifiedNonnullContextPropModel.Factory.TYPE );
 
     private final Context.ConsumerRenderFunction<String> _$context_myProp = this::$context_myProp;
 
-    private ReactNode build(final ReactElement element) {
+    private ReactNode build(final ViewElement element) {
       return element;
     }
 
@@ -59,7 +60,7 @@ final class QualifiedNonnullContextPropModelBuilder {
 
     private ReactNode $context_myProp(final @Nullable String myProp) {
       _element.input( React4j_QualifiedNonnullContextPropModel.Inputs.myProp, myProp );
-      return build( _element.dup() );
+      return build( _element.dupView() );
     }
   }
 }

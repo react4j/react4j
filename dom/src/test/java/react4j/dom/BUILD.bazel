@@ -43,11 +43,13 @@ j2cl_library(
     ],
     ide_overrides = {
         "//reconciler/src/test/java/react4j/reconciler:browser_memory_renderer": "//reconciler/src/test/java/react4j/reconciler:jvm_memory_renderer",
+        "//reconciler/src/test/java/react4j:fixture_element": "//reconciler/src/test/java/react4j:fixture_element_jvm",
     },
     deps = [
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//reconciler/src/test/java/react4j/reconciler:browser_memory_renderer",
         "//third_party:arez_core-j2cl",
@@ -69,10 +71,14 @@ j2cl_library(
         "PropTypeValidatorBrowserTest.java",
         "ReactComponentRecordsBrowserTest.java",
     ],
+    ide_overrides = {
+        "//reconciler/src/test/java/react4j:fixture_element": "//reconciler/src/test/java/react4j:fixture_element_jvm",
+    },
     deps = [
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
@@ -87,6 +93,9 @@ j2cl_library(
         "UpdateSchedulingBrowserTest.java",
         "UpdateSchedulingBrowserTest.native.js",
     ],
+    ide_overrides = {
+        "//reconciler/src/test/java/react4j:fixture_element": "//reconciler/src/test/java/react4j:fixture_element_jvm",
+    },
     plugins = [
         "//:processor",
         "//third_party:arez_processor_plugin",
@@ -95,6 +104,7 @@ j2cl_library(
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//third_party:arez_core-j2cl",
         "//third_party:braincheck_core-j2cl",
@@ -112,10 +122,14 @@ j2cl_library(
         "ConcurrentEventBrowserTest.native.js",
         "EmitterRegistrationBrowserTest.java",
     ],
+    ide_overrides = {
+        "//reconciler/src/test/java/react4j:fixture_element": "//reconciler/src/test/java/react4j:fixture_element_jvm",
+    },
     deps = [
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
@@ -129,10 +143,14 @@ j2cl_library(
         "DomHostBrowserTest.java",
         "DomHostBrowserTest.native.js",
     ],
+    ide_overrides = {
+        "//reconciler/src/test/java/react4j:fixture_element": "//reconciler/src/test/java/react4j:fixture_element_jvm",
+    },
     deps = [
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
@@ -146,10 +164,14 @@ j2cl_library(
         "FormsBrowserTest.java",
         "FormsBrowserTest.native.js",
     ],
+    ide_overrides = {
+        "//reconciler/src/test/java/react4j:fixture_element": "//reconciler/src/test/java/react4j:fixture_element_jvm",
+    },
     deps = [
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",
         "//third_party:jspecify-j2cl",
@@ -176,10 +198,14 @@ j2cl_library(
         "ErrorBoundariesBrowserTest.native.js",
         "ErrorBoundaryTraces.java",
     ],
+    ide_overrides = {
+        "//reconciler/src/test/java/react4j:fixture_element": "//reconciler/src/test/java/react4j:fixture_element_jvm",
+    },
     deps = [
         "//:core",
         "//:dom",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
         "//third_party:jsinterop_annotations-j2cl",
         "//third_party:jsinterop_base-j2cl",

@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
 import static react4j.reconciler.FixtureValues.defineHiddenProperty;
 
 import java.util.ArrayList;
@@ -294,7 +295,7 @@ public final class MemoryRenderer {
             node.set("type", element.type());
             node.set("children", keepChildren ? children(instance) : children.toArray());
             defineHiddenProperty(node, "props", null);
-            final var content = RuntimeValues.nodeValue(element.inputs().get("children"));
+            final var content = RuntimeValues.nodeValue(inputs(element).get("children"));
             defineHiddenProperty(node, "text", isDirectText(content) ? RuntimeValues.text(content) : null);
             writeProps(node, element);
             _clones++;
@@ -423,7 +424,7 @@ public final class MemoryRenderer {
 
         @Override
         public boolean deferHiddenChildren(ReactElement element) {
-            return _directText && RuntimeValues.truthy(element.inputs().get("hidden"));
+            return _directText && RuntimeValues.truthy(inputs(element).get("hidden"));
         }
 
         @Override
@@ -450,13 +451,13 @@ public final class MemoryRenderer {
             if ("errorInBeginPhase".equals(element.type())) {
                 throw new IllegalStateException("Error in host config.");
             }
-            final var content = RuntimeValues.nodeValue(element.inputs().get("children"));
+            final var content = RuntimeValues.nodeValue(inputs(element).get("children"));
             final var directText = isDirectText(content);
             final var reset = !directText
                     && null != previous
-                    && isDirectText(RuntimeValues.nodeValue(previous.inputs().get("children")));
+                    && isDirectText(RuntimeValues.nodeValue(inputs(previous).get("children")));
             final ReactElement update;
-            if (!mounting && null != previous && previous.inputs() != element.inputs()) {
+            if (!mounting && null != previous && inputs(previous) != inputs(element)) {
                 verifyCompletePhase(element);
                 _diffs++;
                 update = element;
@@ -495,7 +496,7 @@ public final class MemoryRenderer {
         public void updateElement(JsPropertyMap<@Nullable Object> instance, @Nullable Void state, MemoryPlan plan) {
             final var element = Objects.requireNonNull(plan.update());
             writeProps(instance, element);
-            final var content = RuntimeValues.nodeValue(element.inputs().get("children"));
+            final var content = RuntimeValues.nodeValue(inputs(element).get("children"));
             if (isDirectText(content)) {
                 instance.set("text", RuntimeValues.text(content));
             }
@@ -582,8 +583,7 @@ public final class MemoryRenderer {
         @Override
         public void setHidden(JsPropertyMap<@Nullable Object> instance, ReactElement element, boolean hidden) {
             instance.set("suspended", hidden);
-            instance.set(
-                    "hidden", hidden || Boolean.TRUE.equals(element.inputs().get("hidden")));
+            instance.set("hidden", hidden || Boolean.TRUE.equals(inputs(element).get("hidden")));
         }
 
         @Override
@@ -605,7 +605,7 @@ public final class MemoryRenderer {
         }
 
         private static void writeProps(JsPropertyMap<@Nullable Object> node, ReactElement element) {
-            final var props = element.inputs();
+            final var props = inputs(element);
             node.set("props", props);
             node.set("prop", props.get("prop"));
             node.set("hidden", Boolean.TRUE.equals(node.get("suspended")) || Boolean.TRUE.equals(props.get("hidden")));

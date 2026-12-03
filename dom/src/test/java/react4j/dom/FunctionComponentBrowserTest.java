@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -13,6 +14,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -47,15 +49,15 @@ final class FunctionComponentBrowserTest {
     private static void renderAndUnmount(Browser.Element host) {
         final var child = ReactElement.createViewElement(type("FunctionComponent", true))
                 .input("draw", (Draw) view -> text("div", view.requireInputs().get("name")));
-        check(null == render(child.dup().input("name", "A"), host), "A function root has no public instance");
+        check(null == render(withInput(child.dup(), "name", "A"), host), "A function root has no public instance");
         equal("A", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
         equal("", host.getTextContent());
         final var parent = ReactElement.createViewElement(type("Parent", false)).input("draw", (Draw)
-                view -> child.dup().input("name", view.requireInputs().get("name")));
-        render(parent.dup().input("name", "A"), host);
+                view -> withInput(child.dup(), "name", view.requireInputs().get("name")));
+        render(withInput(parent.dup(), "name", "A"), host);
         equal("A", host.getTextContent());
-        render(parent.dup().input("name", "B"), host);
+        render(withInput(parent.dup(), "name", "B"), host);
         equal("B", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
     }
@@ -70,9 +72,9 @@ final class FunctionComponentBrowserTest {
         final var provider = type("GrandParent", false);
         ReconcilerTestAccess.properties(provider).set("childContextTypes", scope);
         final var app = ReactElement.createViewElement(provider).input("draw", (Draw) ignored -> middle);
-        render(app.dup().input("supplied", JsPropertyMap.of("lang", "test")), host);
+        render(withInput(app.dup(), "supplied", JsPropertyMap.of("lang", "test")), host);
         equal("test", host.getTextContent());
-        render(app.dup().input("supplied", JsPropertyMap.of("lang", "mest")), host);
+        render(withInput(app.dup(), "supplied", JsPropertyMap.of("lang", "mest")), host);
         equal("mest", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
 
@@ -81,7 +83,8 @@ final class FunctionComponentBrowserTest {
         final var inner = ReactElement.createViewElement(consumer).input("draw", (Draw)
                 component -> text("div", context(component).get("lang")));
         render(
-                app.dup().input("supplied", JsPropertyMap.of("lang", "en")).input("draw", (Draw) ignored -> inner),
+                withInput(withInput(app.dup(), "supplied", JsPropertyMap.of("lang", "en")), "draw", (Draw)
+                        ignored -> inner),
                 host);
         equal("en", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
@@ -188,7 +191,7 @@ final class FunctionComponentBrowserTest {
 
     private static void functionAsStringRefOwner(Browser.Element host) {
         final var view = ReactElement.createViewElement(type("StringRefFunctionOwner", true))
-                .input("draw", (Draw) ignored -> ReactElement.createHostElement("div", null, "me", JsPropertyMap.of()));
+                .input("draw", (Draw) ignored -> HostElements.create("div", null, "me", JsPropertyMap.of()));
         expectFailure("Function components cannot have refs", () -> render(view, host));
     }
 
@@ -204,7 +207,7 @@ final class FunctionComponentBrowserTest {
                         : error("Invalid prop `test` of type `number` supplied to `DefaultFunctionValue`, expected"
                                 + " `string`.");
         description.set("propTypes", JsPropertyMap.of("test", validate));
-        final var wrapped = text("div", null).input("draw", (Draw)
+        final var wrapped = withInput(text("div", null), "draw", (Draw)
                 view -> text("div", view.requireInputs().get("test")));
         ReconcilerTestAccess.properties(wrapped)
                 .set("type", JsPropertyMap.of("$$typeof", React.Memo, "type", component));
@@ -216,11 +219,11 @@ final class FunctionComponentBrowserTest {
     private static void emptyReturns(Browser.Element host) {
         final var type = type("Empty", true);
         final var element = ReactElement.createViewElement(type);
-        render(element.dup().input("draw", (Draw) ignored -> text("div", "bound wrapper")), host);
+        render(withInput(element.dup(), "draw", (Draw) ignored -> text("div", "bound wrapper")), host);
         equal("bound wrapper", host.getTextContent());
         render(element.dup(), host);
         equal("", host.getTextContent());
-        render(element.dup().input("draw", (Draw) ignored -> Js.uncheckedCast(Boolean.FALSE)), host);
+        render(withInput(element.dup(), "draw", (Draw) ignored -> Js.uncheckedCast(Boolean.FALSE)), host);
         equal("", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
     }
@@ -265,7 +268,7 @@ final class FunctionComponentBrowserTest {
     }
 
     private static ReactElement text(String tag, @Nullable Object value) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of("children", value));
+        return HostElements.create(tag, null, null, JsPropertyMap.of("children", value));
     }
 
     private interface Draw {

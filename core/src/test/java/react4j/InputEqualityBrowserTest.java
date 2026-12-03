@@ -1,5 +1,6 @@
 package react4j;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 
 import arez.Arez;
@@ -139,7 +140,7 @@ final class InputEqualityBrowserTest {
                 check(first.has("Arez.id") && first.has("Arez.name"), "Snapshot contains Arez component identity");
                 check(hasDependency(first, "extra"), "Snapshot tracks the first observable");
                 check(before + 1 == _renders, "Mount snapshot does not request another render");
-                RuntimeBrowserTest.render(mount.dup().input("tick", 1), root);
+                RuntimeBrowserTest.render(withInput(mount.dup(), "tick", 1), root);
                 final var next = Objects.requireNonNull(view.debugData());
                 check(
                         !hasDependency(next, "extra") && hasDependency(next, "alternate"),

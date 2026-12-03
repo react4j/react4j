@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -14,6 +16,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.ElementInputs;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -168,8 +171,10 @@ public final class Reconciler {
     static native ReactElement retarget(ReactElement element, Object target, JsPropertyMap<@Nullable Object> inputs);
 
     static ReactElement retarget(ReactElement element, Object target) {
-        final var inputs = withDefaultProps(element.inputs(), target);
-        return RuntimeValues.IS_JAVASCRIPT ? retarget(element, target, inputs) : element.retarget(target, inputs);
+        final var inputs = withDefaultProps(inputs(element), target);
+        return RuntimeValues.IS_JAVASCRIPT
+                ? retarget(element, target, inputs)
+                : ElementInputs.retarget(element, target, inputs);
     }
 
     static JsPropertyMap<@Nullable Object> withDefaultProps(JsPropertyMap<@Nullable Object> inputs, Object target) {

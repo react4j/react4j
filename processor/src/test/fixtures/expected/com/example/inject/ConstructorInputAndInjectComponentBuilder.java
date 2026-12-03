@@ -8,6 +8,7 @@ import react4j.Buildable;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -46,7 +47,7 @@ final class ConstructorInputAndInjectComponentBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_ConstructorInputAndInjectComponent.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_ConstructorInputAndInjectComponent.Factory.TYPE );
 
     @Override
     @Contract(

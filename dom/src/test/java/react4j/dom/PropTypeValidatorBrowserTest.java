@@ -1,5 +1,7 @@
 package react4j.dom;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -14,6 +16,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -82,19 +85,21 @@ final class PropTypeValidatorBrowserTest {
         final var element = ReactElement.createViewElement(provider);
         expectWarnings(
                 production,
-                () -> render(element.dup().input("supplied", JsPropertyMap.of("bar", number(123))), host),
+                () -> render(withInput(element.dup(), "supplied", JsPropertyMap.of("bar", number(123))), host),
                 "Failed child context type: The child context `foo` is marked as required in `Component`, but its"
                         + " value is `undefined`.");
         expectWarnings(
                 production,
-                () -> render(element.dup().input("supplied", JsPropertyMap.of("foo", number(123))), host),
+                () -> render(withInput(element.dup(), "supplied", JsPropertyMap.of("foo", number(123))), host),
                 "Failed child context type: Invalid child context `foo` of type `number` supplied to `Component`,"
                         + " expected `string`.");
         expectWarnings(
                 production,
                 () -> render(
-                        element.dup().input("supplied", JsPropertyMap.of("foo", "foo", "bar", number(123))), host));
-        expectWarnings(production, () -> render(element.dup().input("supplied", JsPropertyMap.of("foo", "foo")), host));
+                        withInput(element.dup(), "supplied", JsPropertyMap.of("foo", "foo", "bar", number(123))),
+                        host));
+        expectWarnings(
+                production, () -> render(withInput(element.dup(), "supplied", JsPropertyMap.of("foo", "foo")), host));
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -104,7 +109,7 @@ final class PropTypeValidatorBrowserTest {
         ReconcilerTestAccess.properties(valid.type()).set("propTypes", JsPropertyMap.of("value", type("string", true)));
         expectWarnings(production, () -> render(valid, host));
         final var missing = valid.dup();
-        missing.inputs().delete("value");
+        inputs(missing).delete("value");
         final ViewConstructorFunction parent = Child::new;
         descriptor(parent, "ProviderOwner");
         expectWarnings(
@@ -155,14 +160,14 @@ final class PropTypeValidatorBrowserTest {
                 "The prop `value` is marked as required in `RequiredPropComponent`, but its value is `undefined`.");
         expectWarnings(
                 production,
-                () -> render(element.dup().input("value", null), host),
+                () -> render(withInput(element.dup(), "value", null), host),
                 "The prop `value` is marked as required in `RequiredPropComponent`, but its value is `null`.");
         expectWarnings(
                 production,
-                () -> render(element.dup().input("value", number(42)), host),
+                () -> render(withInput(element.dup(), "value", number(42)), host),
                 "Invalid prop `value` of type `number` supplied to `RequiredPropComponent`, expected `string`.");
-        expectWarnings(production, () -> render(element.dup().input("value", number(42)), host));
-        expectWarnings(production, () -> render(element.dup().input("value", "valid"), host));
+        expectWarnings(production, () -> render(withInput(element.dup(), "value", number(42)), host));
+        expectWarnings(production, () -> render(withInput(element.dup(), "value", "valid"), host));
         ReactDOM.unmountComponentAtNode(host);
     }
 
@@ -177,7 +182,7 @@ final class PropTypeValidatorBrowserTest {
         final var parent = ReactElement.createViewElement(parentType);
         expectWarnings(
                 production,
-                () -> render(parent.dup().input("child", leaf.dup().input("color", number(123))), host),
+                () -> render(withInput(parent.dup(), "child", withInput(leaf.dup(), "color", number(123))), host),
                 "Invalid prop `color` of type `number` supplied to `MyComp`, expected `string`.\n"
                         + "    in MyComp\n    in ParentComp");
         ReactDOM.unmountComponentAtNode(host);
@@ -189,24 +194,18 @@ final class PropTypeValidatorBrowserTest {
         expectWarnings(
                 production,
                 () -> render(
-                        parent.dup()
-                                .input(
-                                        "child",
-                                        middle.dup()
-                                                .input(
-                                                        "child",
-                                                        updatedLeaf.dup().input("color", "blue"))),
+                        withInput(
+                                parent.dup(),
+                                "child",
+                                withInput(middle.dup(), "child", withInput(updatedLeaf.dup(), "color", "blue"))),
                         host));
         expectWarnings(
                 production,
                 () -> render(
-                        parent.dup()
-                                .input(
-                                        "child",
-                                        middle.dup()
-                                                .input(
-                                                        "child",
-                                                        updatedLeaf.dup().input("color", number(42)))),
+                        withInput(
+                                parent.dup(),
+                                "child",
+                                withInput(middle.dup(), "child", withInput(updatedLeaf.dup(), "color", number(42)))),
                         host),
                 "Invalid prop `color` of type `number` supplied to `UpdatedMyComp`, expected `string`.\n"
                         + "    in UpdatedMyComp\n    in MiddleComp\n    in ParentComp");
@@ -260,7 +259,7 @@ final class PropTypeValidatorBrowserTest {
         final var definition = descriptor(required, "DefaultPropComponent");
         definition.set("propTypes", JsPropertyMap.of("value", type("string", true)));
         definition.set("defaultProps", JsPropertyMap.<@Nullable Object>of("value", null));
-        final var wrapper = ReactElement.createHostElement("div", null, null, JsPropertyMap.of());
+        final var wrapper = HostElements.create("div", null, null, JsPropertyMap.of());
         ReconcilerTestAccess.properties(wrapper)
                 .set("type", JsPropertyMap.of("$$typeof", React.Memo, "type", required));
         expectWarnings(

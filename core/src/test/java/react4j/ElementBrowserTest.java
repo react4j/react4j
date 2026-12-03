@@ -1,5 +1,7 @@
 package react4j;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -52,11 +54,11 @@ final class ElementBrowserTest {
         final var empty = ReactElement.createViewElement(constructor);
         check(Browser.same(constructor, record(empty).get("type")), "The view element retains its constructor");
         check(null == empty.key() && null == record(empty).get("ref"), "The view key and ref default to null");
-        equal("{}", Browser.json(empty.inputs()));
-        final var host = ReactElement.createHostElement("div", null, null, JsPropertyMap.of());
+        equal("{}", Browser.json(inputs(empty)));
+        final var host = HostElements.create("div", null, null, JsPropertyMap.of());
         equal("div", (String) record(host).get("type"));
         check(null == host.key() && null == record(host).get("ref"), "The host key and ref default to null");
-        equal("{}", Browser.json(host.inputs()));
+        equal("{}", Browser.json(inputs(host)));
         check(
                 Browser.same(
                         record(host).get("constructor"),
@@ -66,24 +68,24 @@ final class ElementBrowserTest {
         final var inputs = newNullPrototypeInputs(null);
         inputs.set("foo", "56");
         final Ref reference = ignored -> {};
-        final var keyed = ReactElement.createHostElement("div", "12", reference, inputs);
-        equal("56", (String) keyed.inputs().get("foo"));
+        final var keyed = HostElements.create("div", "12", reference, inputs);
+        equal("56", (String) inputs(keyed).get("foo"));
         equal("12", keyed.key());
         check(Browser.same(reference, record(keyed).get("ref")), "The callback ref remains separate from host inputs");
-        equal("{\"foo\":\"56\"}", Browser.json(keyed.inputs()));
+        equal("{\"foo\":\"56\"}", Browser.json(inputs(keyed)));
         final var copy = keyed.dup();
         equal("12", copy.key());
         check(Browser.same(reference, record(copy).get("ref")), "Duplication preserves the callback ref");
-        equal("{\"foo\":\"56\"}", Browser.json(copy.inputs()));
+        equal("{\"foo\":\"56\"}", Browser.json(inputs(copy)));
         inputs.set("foo", "updated");
-        equal("56", (String) copy.inputs().get("foo"));
-        copy.input("foo", "ef");
-        equal("{\"foo\":\"ef\"}", Browser.json(copy.inputs()));
-        equal("updated", (String) keyed.inputs().get("foo"));
+        equal("56", (String) inputs(copy).get("foo"));
+        withInput(copy, "foo", "ef");
+        equal("{\"foo\":\"ef\"}", Browser.json(inputs(copy)));
+        equal("updated", (String) inputs(keyed).get("foo"));
         copy.setKey("new");
         equal("new", copy.key());
         equal("12", keyed.key());
-        final var noMetadata = ReactElement.createHostElement("div", null, null, keyed.inputs());
+        final var noMetadata = HostElements.create("div", null, null, inputs(keyed));
         check(
                 null == noMetadata.key() && null == record(noMetadata).get("ref"),
                 "Reusing inputs does not copy element metadata");
@@ -95,17 +97,17 @@ final class ElementBrowserTest {
             final var view = ReactElement.createViewElement(type).input("foo", value);
             check(Browser.same(type, view.type()), "A view retains its construction type with inputs");
             check(Js.isTripleEqual(null, view.key()) && Js.isTripleEqual(null, view.ref()), "Omitted metadata is null");
-            equal("{\"foo\":\"" + value + "\"}", Browser.json(view.inputs()));
+            equal("{\"foo\":\"" + value + "\"}", Browser.json(inputs(view)));
         }
-        final var explicit = ReactElement.createHostElement("div", "12", "34", JsPropertyMap.of("foo", "56"));
+        final var explicit = HostElements.create("div", "12", "34", JsPropertyMap.of("foo", "56"));
         equal("12", explicit.key());
         equal("34", Js.asString(explicit.ref()));
-        equal("{\"foo\":\"56\"}", Browser.json(explicit.inputs()));
-        final var copy = explicit.dup().input("foo", "ef");
+        equal("{\"foo\":\"56\"}", Browser.json(inputs(explicit)));
+        final var copy = withInput(explicit.dup(), "foo", "ef");
         equal("12", copy.key());
         equal("34", Js.asString(copy.ref()));
-        equal("{\"foo\":\"ef\"}", Browser.json(copy.inputs()));
-        final var cleared = ReactElement.createHostElement("div", null, null, copy.inputs());
+        equal("{\"foo\":\"ef\"}", Browser.json(inputs(copy)));
+        final var cleared = HostElements.create("div", null, null, inputs(copy));
         check(Js.isTripleEqual(null, cleared.ref()), "An explicitly omitted ref remains null on the replacement");
     }
 
@@ -113,9 +115,9 @@ final class ElementBrowserTest {
         final ViewConstructorFunction type = InputView::new;
         final var source = JsPropertyMap.<@Nullable Object>of("foo", 1d);
         final var element = ReactElement.createViewElement(type).input("foo", source.get("foo"));
-        check(1d == Js.asDouble(element.inputs().get("foo")), "The element retains the supplied numeric input");
+        check(1d == Js.asDouble(element.input("foo")), "The element retains the supplied numeric input");
         source.set("foo", 2d);
-        check(1d == Js.asDouble(element.inputs().get("foo")), "The element retains the supplied numeric input");
+        check(1d == Js.asDouble(element.input("foo")), "The element retains the supplied numeric input");
     }
 
     private static void hiddenMetadataGetters() {
@@ -127,7 +129,7 @@ final class ElementBrowserTest {
         };
         defineProperty(inputs, "key", JsPropertyMap.of("get", getter));
         defineProperty(inputs, "ref", JsPropertyMap.of("get", getter));
-        final var original = ReactElement.createHostElement("div", null, null, inputs);
+        final var original = HostElements.create("div", null, null, inputs);
         final var clone = original.dup();
         check(
                 Js.isTripleEqual(null, original.key()) && Js.isTripleEqual(null, original.ref()),
@@ -136,7 +138,7 @@ final class ElementBrowserTest {
                 Js.isTripleEqual(null, clone.key()) && Js.isTripleEqual(null, clone.ref()),
                 "Duplication does not promote input accessors to metadata");
         check(0 == reads[0], "Neither construction nor copying invokes metadata getters");
-        equal("{\"foo\":\"value\"}", Browser.json(clone.inputs()));
+        equal("{\"foo\":\"value\"}", Browser.json(inputs(clone)));
     }
 
     private static void typedDupStringRef(Browser.Element root) {
@@ -203,7 +205,7 @@ final class ElementBrowserTest {
 
     private static void validElements(ElementCheck isElement) {
         final ViewConstructorFunction constructor = InputView::new;
-        final var host = ReactElement.createHostElement("div", null, null, JsPropertyMap.of());
+        final var host = HostElements.create("div", null, null, JsPropertyMap.of());
         check(isElement.test(host), "A host record is an element");
         check(isElement.test(ReactElement.createViewElement(constructor)), "A view record is an element");
         check(!isElement.test(null), "Null is not an element");
@@ -218,26 +220,26 @@ final class ElementBrowserTest {
     }
 
     private static void childrenInputs(Browser.Element root) {
-        final var element = ReactElement.createHostElement("div", null, null, JsPropertyMap.of("children", "text"));
+        final var element = HostElements.create("div", null, null, JsPropertyMap.of("children", "text"));
         final var unchanged = element.dup();
-        equal("text", (String) unchanged.inputs().get("children"));
+        equal("text", (String) inputs(unchanged).get("children"));
         RuntimeBrowserTest.render(unchanged, root);
         equal("text", root.getTextContent());
-        final var number = unchanged.dup().input("children", ReactNode.of(1));
-        check(1 == Js.asDouble(number.inputs().get("children")), "One numeric child remains a scalar");
+        final var number = withInput(unchanged.dup(), "children", ReactNode.of(1));
+        check(1 == Js.asDouble(inputs(number).get("children")), "One numeric child remains a scalar");
         RuntimeBrowserTest.render(number, root);
         equal("1", root.getTextContent());
-        final var empty = unchanged.dup().input("children", null);
-        check(Js.isTripleEqual(null, empty.inputs().get("children")), "Explicit null replaces the old child");
+        final var empty = withInput(unchanged.dup(), "children", null);
+        check(Js.isTripleEqual(null, inputs(empty).get("children")), "Explicit null replaces the old child");
         RuntimeBrowserTest.render(empty, root);
         equal("", root.getTextContent());
-        final var undefined = unchanged.dup().input("children", Js.undefined());
-        check("undefined".equals(Js.typeof(undefined.inputs().get("children"))), "Undefined replaces the old child");
+        final var undefined = withInput(unchanged.dup(), "children", Js.undefined());
+        check("undefined".equals(Js.typeof(inputs(undefined).get("children"))), "Undefined replaces the old child");
         RuntimeBrowserTest.render(undefined, root);
         equal("", root.getTextContent());
         final var ordered =
-                unchanged.dup().input("children", ReactNode.of(ReactNode.of(1), ReactNode.of(2), ReactNode.of(3)));
-        equal("[1,2,3]", Browser.json(ordered.inputs().get("children")));
+                withInput(unchanged.dup(), "children", ReactNode.of(ReactNode.of(1), ReactNode.of(2), ReactNode.of(3)));
+        equal("[1,2,3]", Browser.json(inputs(ordered).get("children")));
         RuntimeBrowserTest.render(ordered, root);
         equal("123", root.getTextContent());
     }
@@ -280,8 +282,7 @@ final class ElementBrowserTest {
 
         @Override
         public ReactNode render() {
-            return ReactElement.createHostElement(
-                    "div", null, (Ref) node -> _host = Js.uncheckedCast(node), JsPropertyMap.of());
+            return HostElements.create("div", null, (Ref) node -> _host = Js.uncheckedCast(node), JsPropertyMap.of());
         }
 
         @Override
@@ -295,27 +296,27 @@ final class ElementBrowserTest {
         final ViewConstructorFunction type = InputView::new;
         final var original =
                 ReactElement.createViewElement(type).input("className", "old").input("children", "xyz");
-        final var copy = original.dup().input("className", "xyz");
+        final var copy = original.dupView().input("className", "xyz");
         check(Browser.same(type, record(copy).get("type")), "A copied view retains its constructor");
-        equal("xyz", (String) copy.inputs().get("children"));
+        equal("xyz", (String) copy.input("children"));
         RuntimeBrowserTest.render(copy, root);
         equal("xyz", root.getFirstElementChild().getAttribute("class"));
         equal("xyz", root.getTextContent());
-        RuntimeBrowserTest.render(copy.dup().input("children", "new"), root);
+        RuntimeBrowserTest.render(copy.dupView().input("children", "new"), root);
         equal("new", root.getTextContent());
-        equal("old", (String) original.inputs().get("className"));
+        equal("old", (String) original.input("className"));
     }
 
     private static void copiedChildrenAndRefs(Browser.Element root) {
         final var originalRef = new @Nullable Object[1];
         final var nextRef = new @Nullable Object[1];
-        final var first = ReactElement.createHostElement(
+        final var first = HostElements.create(
                 "div", "first", (Ref) value -> originalRef[0] = value, JsPropertyMap.of("className", "old"));
-        final var second = ReactElement.createHostElement("span", "second", null, JsPropertyMap.of());
-        final var children = new ReactElement[] {first.dup().input("className", "xyz"), second};
-        final var original = ReactElement.createHostElement("section", null, null, JsPropertyMap.of());
-        final var copy = original.dup().input("children", children);
-        check(Browser.same(children, copy.inputs().get("children")), "The two supplied nodes stay in order");
+        final var second = HostElements.create("span", "second", null, JsPropertyMap.of());
+        final var children = new ReactElement[] {withInput(first.dup(), "className", "xyz"), second};
+        final var original = HostElements.create("section", null, null, JsPropertyMap.of());
+        final var copy = withInput(original.dup(), "children", children);
+        check(Browser.same(children, inputs(copy).get("children")), "The two supplied nodes stay in order");
         RuntimeBrowserTest.render(copy, root);
         final var parent = root.getFirstElementChild();
         final var host = parent.getFirstElementChild();
@@ -326,8 +327,9 @@ final class ElementBrowserTest {
         equal("xyz", host.getAttribute("class"));
         check(Browser.same(host, originalRef[0]), "The copied callback receives its host");
         final var replacement =
-                ReactElement.createHostElement("div", "first", (Ref) value -> nextRef[0] = value, children[0].inputs());
-        RuntimeBrowserTest.render(original.dup().input("children", new ReactElement[] {replacement, second}), root);
+                HostElements.create("div", "first", (Ref) value -> nextRef[0] = value, inputs(children[0]));
+        RuntimeBrowserTest.render(
+                withInput(original.dup(), "children", new ReactElement[] {replacement, second}), root);
         check(null == originalRef[0], "Replacing a ref releases the earlier callback");
         check(Browser.same(host, nextRef[0]), "The replacement callback receives the same host");
     }
@@ -348,19 +350,19 @@ final class ElementBrowserTest {
     }
 
     private static void mutableHostInputs(Browser.Element root) {
-        final var existing = ReactElement.createHostElement("div", null, null, JsPropertyMap.of("className", "moo"));
+        final var existing = HostElements.create("div", null, null, JsPropertyMap.of("className", "moo"));
         RuntimeBrowserTest.render(existing, root);
         final var host = root.getFirstElementChild();
         equal("moo", host.getAttribute("class"));
-        final var changed = existing.dup().input("className", "quack");
-        equal("quack", (String) changed.inputs().get("className"));
+        final var changed = withInput(existing.dup(), "className", "quack");
+        equal("quack", (String) inputs(changed).get("className"));
         RuntimeBrowserTest.render(changed, root);
         check(host == root.getFirstElementChild(), "Updating inputs reuses the host");
         equal("quack", host.getAttribute("class"));
-        final var added = ReactElement.createHostElement("div", null, null, JsPropertyMap.of("children", "meow"));
-        check("undefined".equals(Js.typeof(added.inputs().get("className"))), "Omitted class is undefined");
-        added.input("className", "quack");
-        equal("quack", (String) added.inputs().get("className"));
+        final var added = HostElements.create("div", null, null, JsPropertyMap.of("children", "meow"));
+        check("undefined".equals(Js.typeof(inputs(added).get("className"))), "Omitted class is undefined");
+        withInput(added, "className", "quack");
+        equal("quack", (String) inputs(added).get("className"));
         RuntimeBrowserTest.render(added, root);
         equal("meow", host.getTextContent());
         equal("quack", host.getAttribute("class"));
@@ -407,7 +409,7 @@ final class ElementBrowserTest {
         @Render
         ReactNode render() {
             final var prop = prop();
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "span", null, null, JsPropertyMap.of("children", Js.isTripleEqual(null, prop) ? "<null>" : prop));
         }
     }
@@ -427,17 +429,17 @@ final class ElementBrowserTest {
                 Js.<Ref>uncheckedCast(observer).set(value);
             }
             final var text = null == value ? inputs.get("children") : value;
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "span", null, null, JsPropertyMap.of("children", text, "className", inputs.get("className")));
         }
     }
 
     private static void elementAndCopy(Browser.Element root) {
-        final var child = ReactElement.createHostElement("b", null, null, JsPropertyMap.of("children", "nested"));
+        final var child = HostElements.create("b", null, null, JsPropertyMap.of("children", "nested"));
         final var children = ReactNode.of(ReactNode.of("prefix:"), null, child);
         final var attached = new @Nullable Object[1];
         final Ref reference = node -> attached[0] = node;
-        final var original = ReactElement.createHostElement(
+        final var original = HostElements.create(
                 "span", "row:42", reference, JsPropertyMap.of("children", children, "title", "original"));
         final var originalRecord = record(original);
         check(Browser.same(React.Element, originalRecord.get("$$typeof")), "Host records carry the element marker");
@@ -449,20 +451,20 @@ final class ElementBrowserTest {
         equal("row:42", original.key());
         check(Browser.same(reference, originalRecord.get("ref")), "The record keeps the supplied reference");
         check(null == originalRecord.get("_owner"), "An element created outside render has no owner");
-        check(!original.inputs().has("key") && !original.inputs().has("ref"), "Key and ref are separate from inputs");
+        check(!inputs(original).has("key") && !inputs(original).has("ref"), "Key and ref are separate from inputs");
         check(null == child.key() && null == record(child).get("ref"), "Absent key and ref are null");
-        final var copy = original.dup().input("title", "copy");
-        check(original.inputs() != copy.inputs(), "Duplication allocates independent inputs");
-        equal("original", (String) original.inputs().get("title"));
+        final var copy = withInput(original.dup(), "title", "copy");
+        check(inputs(original) != inputs(copy), "Duplication allocates independent inputs");
+        equal("original", (String) inputs(original).get("title"));
         equal("row:42", copy.key());
         check(Browser.same(reference, record(copy).get("ref")), "Duplication keeps the reference");
-        check(Browser.same(children, copy.inputs().get("children")), "Duplication retains the shallow children array");
+        check(Browser.same(children, inputs(copy).get("children")), "Duplication retains the shallow children array");
         RuntimeBrowserTest.render(copy, root);
         final var host = root.getFirstElementChild();
         check(Browser.same(host, attached[0]), "The copied ref receives the mounted host");
         equal("copy", host.getAttribute("title"));
         equal("prefix:nested", host.getTextContent());
-        RuntimeBrowserTest.render(copy.dup().input("children", null), root);
+        RuntimeBrowserTest.render(withInput(copy.dup(), "children", null), root);
         check(host == root.getFirstElementChild(), "Replacing children preserves the keyed host");
         equal("", host.getTextContent());
         RuntimeBrowserTest.render(null, root);
@@ -474,7 +476,7 @@ final class ElementBrowserTest {
         final var view = ReactElement.createViewElement(constructor);
         check(Browser.same(constructor, record(view).get("type")), "A view record preserves its constructor");
         check(null == view.key() && null == record(view).get("ref"), "View key and ref start unset");
-        equal("{}", Browser.json(view.inputs()));
+        equal("{}", Browser.json(inputs(view)));
         RuntimeBrowserTest.render(view, root);
         equal("one:two", root.getTextContent());
         check(null == CurrentOwner.get(), "Rendering restores the previous owner");
@@ -501,7 +503,7 @@ final class ElementBrowserTest {
             final var copier = Js.<ViewConstructorFunction>uncheckedCast(inputs.get("copier"));
             final var kind = (CopyKind) Objects.requireNonNull(inputs.get("kind"));
             final boolean replace = CopyKind.EXTERNAL_REPLACEMENT == kind;
-            final var child = ReactElement.createHostElement(
+            final var child = HostElements.create(
                     replace ? "span" : "div",
                     "abc",
                     replace ? "child" : "yolo",
@@ -525,16 +527,16 @@ final class ElementBrowserTest {
             final var child = Js.<ReactElement>uncheckedCast(inputs.get("child"));
             final var kind = (CopyKind) Objects.requireNonNull(inputs.get("kind"));
             return switch (kind) {
-                case TYPED_DUP -> child.dup().input("className", "xyz");
+                case TYPED_DUP -> withInput(child.dup(), "className", "xyz");
                 case EXTERNAL_CLONE -> {
-                    final var incoming = ReactElement.createHostElement(
+                    final var incoming = HostElements.create(
                             "div", child.key(), record(child).get("ref"), JsPropertyMap.of("className", "xyz"));
                     record(incoming).set("_owner", record(child).get("_owner"));
                     yield incoming;
                 }
                 case EXTERNAL_REPLACEMENT -> {
                     final var incoming =
-                            ReactElement.createHostElement("span", "xyz", "xyz", JsPropertyMap.of("className", "xyz"));
+                            HostElements.create("span", "xyz", "xyz", JsPropertyMap.of("className", "xyz"));
                     equal("xyz", incoming.key());
                     equal("xyz", Js.asString(record(incoming).get("ref")));
                     yield incoming;
@@ -551,7 +553,7 @@ final class ElementBrowserTest {
 
         @Override
         public ReactNode render() {
-            final var first = ReactElement.createHostElement("i", "first", null, JsPropertyMap.of("children", "one:"));
+            final var first = HostElements.create("i", "first", null, JsPropertyMap.of("children", "one:"));
             final var frame = ReactElement.createFragment("pair", first, ReactNode.of("two"));
             final var owner = CurrentOwner.get();
             check(

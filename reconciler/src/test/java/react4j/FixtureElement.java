@@ -1,5 +1,8 @@
 package react4j;
 
+import static react4j.ElementInputs.inputs;
+
+import javaemul.internal.annotations.DoNotAutobox;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -23,6 +26,11 @@ public final class FixtureElement {
         return derive(element, element.type(), ref, element.owner());
     }
 
+    public static <T extends ReactElement> T withInput(T element, String name, @DoNotAutobox @Nullable Object value) {
+        inputs(element).set(name, value);
+        return element;
+    }
+
     public static ReactElement withOwner(ReactElement element, @Nullable Object owner) {
         return derive(element, element.type(), element.ref(), owner);
     }
@@ -31,7 +39,7 @@ public final class FixtureElement {
             ReactElement element, @Nullable Object type, @Nullable Object ref, @Nullable Object owner) {
         final var previous = CurrentOwner.swap(owner);
         try {
-            return create(type, element.key(), ref, element.inputs());
+            return create(type, element.key(), ref, inputs(element));
         } finally {
             CurrentOwner.swap(previous);
         }

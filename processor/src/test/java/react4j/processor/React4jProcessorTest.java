@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.annotation.processing.Processor;
+import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
 import org.realityforge.proton.qa.AbstractProcessorTest;
 import org.realityforge.proton.qa.Compilation;
@@ -572,6 +573,34 @@ public final class React4jProcessorTest extends AbstractProcessorTest {
         final String output2 = toFilename("com.example.inheritance.rose.MyBuilder");
         assertGoldenCompile(
                 Arrays.asList(fixture(input1), fixture(input2), fixture(input3)), Arrays.asList(output1, output2));
+    }
+
+    @DataProvider(name = "removedElementMethods")
+    public Object[][] removedElementMethods() {
+        return new Object[][] {
+            new Object[] {"WriteRawInput", "input"},
+            new Object[] {"ReadRawInputs", "inputs"},
+            new Object[] {"CreateHostElement", "createHostElement"},
+        };
+    }
+
+    @Test(dataProvider = "removedElementMethods")
+    public void applicationCannotUseRawElementInputs(String fixtureName, String method) {
+        final var source = fixture("bad_input/com/example/application/" + fixtureName + ".java");
+        final var compilation =
+                CompileTestUtil.compile(javaCompiler(), List.of(source), List.of("-proc:none"), List.of(), List.of());
+        try {
+            assertFalse(compilation.success());
+            final var errors = compilation.diagnostics().stream()
+                    .filter(diagnostic -> Diagnostic.Kind.ERROR == diagnostic.getKind())
+                    .toList();
+            assertEquals(errors.size(), 1, CompileTestUtil.asMessage(compilation.diagnostics()));
+            assertEquals(errors.getFirst().getCode(), "compiler.err.cant.resolve.location.args");
+            assertErrorDiagnostic(compilation, "method " + method + "(");
+        } finally {
+            deleteDir(compilation.sourceOutput());
+            deleteDir(compilation.classOutput());
+        }
     }
 
     @DataProvider(name = "failedCompiles")

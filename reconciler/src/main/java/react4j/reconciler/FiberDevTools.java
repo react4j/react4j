@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
+
 import jsinterop.annotations.JsFunction;
 import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsPackage;
@@ -166,7 +168,7 @@ public final class FiberDevTools {
                 "memoizedProps",
                 Reconciler.Kind.TEXT == fiber.kind
                         ? fiber.devToolsText()
-                        : null == fiber.node ? null : fiber.node.inputs());
+                        : null == fiber.node ? null : inputs(fiber.node));
         if (Reconciler.Kind.ROOT == fiber.kind) {
             final var state = RuntimeValues.properties();
             state.set("element", 0 == fiber.children.length ? null : fiber.children[0].type);

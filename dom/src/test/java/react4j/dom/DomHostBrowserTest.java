@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -14,6 +15,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -246,7 +248,7 @@ public final class DomHostBrowserTest {
     }
 
     private static ReactElement style(String tag, @Nullable Object style) {
-        return host(tag).input("style", style);
+        return withInput(host(tag), "style", style);
     }
 
     private static void styleEquals(Browser.Element element, String... values) {
@@ -274,215 +276,250 @@ public final class DomHostBrowserTest {
         try {
             for (final var vector : new AttributeCase[] {
                 new AttributeCase(
-                        host("div").input("width", Browser.number(30)), element -> attribute(element, "width", "30")),
-                new AttributeCase(host("div").input("width", "30"), element -> attribute(element, "width", "30")),
-                new AttributeCase(true, host("a").input("href", true), element -> attribute(element, "href", false)),
-                new AttributeCase(true, host("a").input("href", false), element -> attribute(element, "href", false)),
-                new AttributeCase(host("div").input("width", null), element -> attribute(element, "width", false)),
+                        withInput(host("div"), "width", Browser.number(30)),
+                        element -> attribute(element, "width", "30")),
+                new AttributeCase(withInput(host("div"), "width", "30"), element -> attribute(element, "width", "30")),
+                new AttributeCase(
+                        true, withInput(host("a"), "href", true), element -> attribute(element, "href", false)),
+                new AttributeCase(
+                        true, withInput(host("a"), "href", false), element -> attribute(element, "href", false)),
+                new AttributeCase(withInput(host("div"), "width", null), element -> attribute(element, "width", false)),
                 new AttributeCase(
                         true,
-                        host("div").input("width", attributeFunction),
+                        withInput(host("div"), "width", attributeFunction),
                         element -> attribute(element, "width", false)),
                 new AttributeCase(
-                        true, host("div").input("width", symbol("foo")), element -> attribute(element, "width", false)),
-                new AttributeCase(host("div").input("hidden", true), element -> attribute(element, "hidden", "")),
-                new AttributeCase(host("div").input("hidden", false), element -> attribute(element, "hidden", null)),
-                new AttributeCase(host("div").input("hidden", "hidden"), element -> attribute(element, "hidden", "")),
-                new AttributeCase(host("div").input("hidden", ""), element -> attribute(element, "hidden", null)),
-                new AttributeCase(host("div").input("hidden", "foo"), element -> attribute(element, "hidden", "")),
+                        true,
+                        withInput(host("div"), "width", symbol("foo")),
+                        element -> attribute(element, "width", false)),
+                new AttributeCase(withInput(host("div"), "hidden", true), element -> attribute(element, "hidden", "")),
                 new AttributeCase(
-                        host("div").input("hidden", new Object[] {"foo", "bar"}),
+                        withInput(host("div"), "hidden", false), element -> attribute(element, "hidden", null)),
+                new AttributeCase(
+                        withInput(host("div"), "hidden", "hidden"), element -> attribute(element, "hidden", "")),
+                new AttributeCase(withInput(host("div"), "hidden", ""), element -> attribute(element, "hidden", null)),
+                new AttributeCase(withInput(host("div"), "hidden", "foo"), element -> attribute(element, "hidden", "")),
+                new AttributeCase(
+                        withInput(host("div"), "hidden", new Object[] {"foo", "bar"}),
                         element -> attribute(element, "hidden", "")),
                 new AttributeCase(
-                        host("div").input("hidden", JsPropertyMap.of("foo", "bar")),
+                        withInput(host("div"), "hidden", JsPropertyMap.of("foo", "bar")),
                         element -> attribute(element, "hidden", "")),
                 new AttributeCase(
-                        host("div").input("hidden", Browser.number(10)), element -> attribute(element, "hidden", "")),
+                        withInput(host("div"), "hidden", Browser.number(10)),
+                        element -> attribute(element, "hidden", "")),
                 new AttributeCase(
-                        host("div").input("hidden", Browser.number(0)), element -> attribute(element, "hidden", null)),
-                new AttributeCase(host("div").input("hidden", null), element -> attribute(element, "hidden", false)),
+                        withInput(host("div"), "hidden", Browser.number(0)),
+                        element -> attribute(element, "hidden", null)),
+                new AttributeCase(
+                        withInput(host("div"), "hidden", null), element -> attribute(element, "hidden", false)),
                 new AttributeCase(
                         true,
-                        host("div").input("hidden", attributeFunction),
+                        withInput(host("div"), "hidden", attributeFunction),
                         element -> attribute(element, "hidden", false)),
                 new AttributeCase(
                         true,
-                        host("div").input("hidden", symbol("foo")),
+                        withInput(host("div"), "hidden", symbol("foo")),
                         element -> attribute(element, "hidden", false)),
-                new AttributeCase(host("a").input("download", true), element -> attribute(element, "download", "")),
-                new AttributeCase(host("a").input("download", false), element -> attribute(element, "download", null)),
                 new AttributeCase(
-                        host("a").input("download", "myfile"), element -> attribute(element, "download", "myfile")),
+                        withInput(host("a"), "download", true), element -> attribute(element, "download", "")),
                 new AttributeCase(
-                        host("a").input("download", "false"), element -> attribute(element, "download", "false")),
+                        withInput(host("a"), "download", false), element -> attribute(element, "download", null)),
                 new AttributeCase(
-                        host("a").input("download", "true"), element -> attribute(element, "download", "true")),
+                        withInput(host("a"), "download", "myfile"),
+                        element -> attribute(element, "download", "myfile")),
                 new AttributeCase(
-                        host("a").input("download", Browser.number(0)), element -> attribute(element, "download", "0")),
+                        withInput(host("a"), "download", "false"), element -> attribute(element, "download", "false")),
                 new AttributeCase(
-                        host("div").input("download", null), element -> attribute(element, "download", false)),
+                        withInput(host("a"), "download", "true"), element -> attribute(element, "download", "true")),
                 new AttributeCase(
-                        host("div").input("download", Js.undefined()),
+                        withInput(host("a"), "download", Browser.number(0)),
+                        element -> attribute(element, "download", "0")),
+                new AttributeCase(
+                        withInput(host("div"), "download", null), element -> attribute(element, "download", false)),
+                new AttributeCase(
+                        withInput(host("div"), "download", Js.undefined()),
                         element -> attribute(element, "download", false)),
                 new AttributeCase(
                         true,
-                        host("div").input("download", attributeFunction),
+                        withInput(host("div"), "download", attributeFunction),
                         element -> attribute(element, "download", false)),
                 new AttributeCase(
                         true,
-                        host("div").input("download", symbol("foo")),
+                        withInput(host("div"), "download", symbol("foo")),
                         element -> attribute(element, "download", false)),
                 new AttributeCase(
-                        host("div").input("className", "myClassName"),
+                        withInput(host("div"), "className", "myClassName"),
                         element -> attribute(element, "class", "myClassName")),
-                new AttributeCase(host("div").input("className", ""), element -> attribute(element, "class", "")),
+                new AttributeCase(withInput(host("div"), "className", ""), element -> attribute(element, "class", "")),
                 new AttributeCase(
-                        true, host("div").input("className", true), element -> attribute(element, "class", false)),
+                        true, withInput(host("div"), "className", true), element -> attribute(element, "class", false)),
                 new AttributeCase(
-                        true, host("div").input("className", false), element -> attribute(element, "class", false)),
+                        true,
+                        withInput(host("div"), "className", false),
+                        element -> attribute(element, "class", false)),
                 new AttributeCase(
-                        host("div").input("className", null), element -> attribute(element, "className", false)),
-                new AttributeCase(true, host("div").input("classname", "test"), element -> {
+                        withInput(host("div"), "className", null), element -> attribute(element, "className", false)),
+                new AttributeCase(true, withInput(host("div"), "classname", "test"), element -> {
                     attribute(element, "class", false);
                     attribute(element, "classname", true);
                 }),
                 new AttributeCase(
-                        true, host("div").input("class", "test"), element -> property(element, "className", "test")),
+                        true,
+                        withInput(host("div"), "class", "test"),
+                        element -> property(element, "className", "test")),
                 new AttributeCase(
-                        true, host("div").input("cLASs", "test"), element -> property(element, "className", "test")),
-                new AttributeCase(host("div").input("htmlFor", "myFor"), element -> attribute(element, "for", "myFor")),
-                new AttributeCase(true, host("div").input("htmlfor", "myFor"), element -> {
+                        true,
+                        withInput(host("div"), "cLASs", "test"),
+                        element -> property(element, "className", "test")),
+                new AttributeCase(
+                        withInput(host("div"), "htmlFor", "myFor"), element -> attribute(element, "for", "myFor")),
+                new AttributeCase(true, withInput(host("div"), "htmlfor", "myFor"), element -> {
                     attribute(element, "for", false);
                     attribute(element, "htmlfor", "myFor");
                 }),
-                new AttributeCase(host("div").input("htmlFor", ""), element -> attribute(element, "for", "")),
+                new AttributeCase(withInput(host("div"), "htmlFor", ""), element -> attribute(element, "for", "")),
                 new AttributeCase(
-                        true, host("div").input("htmlFor", true), element -> attribute(element, "for", false)),
+                        true, withInput(host("div"), "htmlFor", true), element -> attribute(element, "for", false)),
                 new AttributeCase(
-                        true, host("div").input("htmlFor", false), element -> attribute(element, "for", false)),
-                new AttributeCase(host("div").input("htmlFor", null), element -> attribute(element, "htmlFor", false)),
+                        true, withInput(host("div"), "htmlFor", false), element -> attribute(element, "for", false)),
                 new AttributeCase(
-                        host("input").input("size", Browser.number(2)), element -> attribute(element, "size", "2")),
+                        withInput(host("div"), "htmlFor", null), element -> attribute(element, "htmlFor", false)),
                 new AttributeCase(
-                        host("ol").input("start", Browser.number(0)), element -> attribute(element, "start", "0")),
+                        withInput(host("input"), "size", Browser.number(2)),
+                        element -> attribute(element, "size", "2")),
                 new AttributeCase(
-                        host("input").input("size", Browser.number(0)), element -> attribute(element, "size", false)),
+                        withInput(host("ol"), "start", Browser.number(0)), element -> attribute(element, "start", "0")),
                 new AttributeCase(
-                        true,
-                        host("ol").input("start", attributeFunction),
-                        element -> attribute(element, "start", false)),
-                new AttributeCase(
-                        true, host("ol").input("start", symbol("foo")), element -> attribute(element, "start", false)),
-                new AttributeCase(
-                        true,
-                        host("input").input("size", attributeFunction),
+                        withInput(host("input"), "size", Browser.number(0)),
                         element -> attribute(element, "size", false)),
                 new AttributeCase(
-                        true, host("input").input("size", symbol("foo")), element -> attribute(element, "size", false)),
+                        true,
+                        withInput(host("ol"), "start", attributeFunction),
+                        element -> attribute(element, "start", false)),
                 new AttributeCase(
-                        ReactElement.createHostElement("div", "foo", null, JsPropertyMap.of()),
+                        true,
+                        withInput(host("ol"), "start", symbol("foo")),
+                        element -> attribute(element, "start", false)),
+                new AttributeCase(
+                        true,
+                        withInput(host("input"), "size", attributeFunction),
+                        element -> attribute(element, "size", false)),
+                new AttributeCase(
+                        true,
+                        withInput(host("input"), "size", symbol("foo")),
+                        element -> attribute(element, "size", false)),
+                new AttributeCase(
+                        HostElements.create("div", "foo", null, JsPropertyMap.of()),
                         element -> attribute(element, "key", null)),
                 new AttributeCase(
-                        host("div").input("dangerouslySetInnerHTML", JsPropertyMap.of("__html", "<foo />")),
+                        withInput(host("div"), "dangerouslySetInnerHTML", JsPropertyMap.of("__html", "<foo />")),
                         element -> attribute(element, "dangerouslySetInnerHTML", null)),
                 new AttributeCase(
-                        host("div").input("suppressContentEditableWarning", true),
+                        withInput(host("div"), "suppressContentEditableWarning", true),
                         element -> attribute(element, "suppressContentEditableWarning", null)),
                 new AttributeCase(
-                        host("span").input("suppressHydrationWarning", true),
+                        withInput(host("span"), "suppressHydrationWarning", true),
                         element -> attribute(element, "suppressHydrationWarning", null)),
                 new AttributeCase(
-                        host("div").input("aria-label", "hello"), element -> attribute(element, "aria-label", "hello")),
+                        withInput(host("div"), "aria-label", "hello"),
+                        element -> attribute(element, "aria-label", "hello")),
                 new AttributeCase(
-                        host("div").input("aria-label", false), element -> attribute(element, "aria-label", "false")),
+                        withInput(host("div"), "aria-label", false),
+                        element -> attribute(element, "aria-label", "false")),
                 new AttributeCase(
-                        host("div").input("aria-label", null), element -> attribute(element, "aria-label", false)),
+                        withInput(host("div"), "aria-label", null), element -> attribute(element, "aria-label", false)),
                 new AttributeCase(
-                        true, host("div").input("aria", "hello"), element -> attribute(element, "aria", "hello")),
-                new AttributeCase(true, host("meta").input("httpequiv", "refresh"), element -> {
+                        true, withInput(host("div"), "aria", "hello"), element -> attribute(element, "aria", "hello")),
+                new AttributeCase(true, withInput(host("meta"), "httpequiv", "refresh"), element -> {
                     attribute(element, "http-equiv", false);
                     attribute(element, "httpequiv", "refresh");
                 }),
-                new AttributeCase(true, children("svg", host("text").input("textlength", "10")), element -> {
+                new AttributeCase(true, children("svg", withInput(host("text"), "textlength", "10")), element -> {
                     attribute(Js.uncheckedCast(child(element, 0)), "textlength", "10");
                     attribute(Js.uncheckedCast(child(element, 0)), "textLength", false);
                 }),
-                new AttributeCase(true, children("svg", host("text").input("strokedasharray", "10 10")), element -> {
-                    attribute(Js.uncheckedCast(child(element, 0)), "stroke-dasharray", false);
-                    attribute(Js.uncheckedCast(child(element, 0)), "strokedasharray", "10 10");
-                }),
+                new AttributeCase(
+                        true, children("svg", withInput(host("text"), "strokedasharray", "10 10")), element -> {
+                            attribute(Js.uncheckedCast(child(element, 0)), "stroke-dasharray", false);
+                            attribute(Js.uncheckedCast(child(element, 0)), "strokedasharray", "10 10");
+                        }),
                 new AttributeCase(
                         true,
-                        children("svg", host("text").input("stroke-dasharray", "10 10")),
+                        children("svg", withInput(host("text"), "stroke-dasharray", "10 10")),
                         element -> attribute(Js.uncheckedCast(child(element, 0)), "stroke-dasharray", "10 10")),
-                new AttributeCase(host("div").input("foo", "bar"), element -> attribute(element, "foo", "bar")),
+                new AttributeCase(withInput(host("div"), "foo", "bar"), element -> attribute(element, "foo", "bar")),
                 new AttributeCase(
-                        host("div").input("data-foo", "bar"), element -> attribute(element, "data-foo", "bar")),
+                        withInput(host("div"), "data-foo", "bar"), element -> attribute(element, "data-foo", "bar")),
                 new AttributeCase(
-                        true, host("div").input("CHILDREN", "5"), element -> attribute(element, "CHILDREN", "5")),
+                        true, withInput(host("div"), "CHILDREN", "5"), element -> attribute(element, "CHILDREN", "5")),
                 new AttributeCase(
-                        host("object").input("data", "hello"), element -> attribute(element, "data", "hello")),
+                        withInput(host("object"), "data", "hello"), element -> attribute(element, "data", "hello")),
                 new AttributeCase(
-                        host("div").input("data-foo", null), element -> attribute(element, "data-foo", false)),
+                        withInput(host("div"), "data-foo", null), element -> attribute(element, "data-foo", false)),
                 new AttributeCase(
                         true,
-                        host("div").input("data-fooBar", "true"),
+                        withInput(host("div"), "data-fooBar", "true"),
                         element -> attribute(element, "data-foobar", "true")),
                 new AttributeCase(
-                        host("div").input("data-foobar", true), element -> attribute(element, "data-foobar", "true")),
+                        withInput(host("div"), "data-foobar", true),
+                        element -> attribute(element, "data-foobar", "true")),
                 new AttributeCase(
-                        host("div").input("data-foobar", false), element -> attribute(element, "data-foobar", "false")),
+                        withInput(host("div"), "data-foobar", false),
+                        element -> attribute(element, "data-foobar", "false")),
                 new AttributeCase(
                         true,
-                        host("div").input("data-fooBar", null),
+                        withInput(host("div"), "data-fooBar", null),
                         element -> attribute(element, "data-foobar", false)),
                 new AttributeCase(
-                        children("svg", host("font-face").input("accentHeight", Browser.number(10))), element -> {
+                        children("svg", withInput(host("font-face"), "accentHeight", Browser.number(10))), element -> {
                             attribute(Js.uncheckedCast(child(element, 0)), "accentHeight", false);
                             attribute(Js.uncheckedCast(child(element, 0)), "accent-height", "10");
                         }),
                 new AttributeCase(
-                        true, host("div").input("fooBar", "test"), element -> attribute(element, "foobar", "test")),
-                new AttributeCase(host("div").input("onClick", attributeFunction), element -> {
+                        true,
+                        withInput(host("div"), "fooBar", "test"),
+                        element -> attribute(element, "foobar", "test")),
+                new AttributeCase(withInput(host("div"), "onClick", attributeFunction), element -> {
                     attribute(element, "onClick", null);
                     attribute(element, "onClick", null);
                     attribute(element, "click", null);
                 }),
                 new AttributeCase(
                         true,
-                        host("div").input("onunknownevent", "alert(\"hack\")"),
+                        withInput(host("div"), "onunknownevent", "alert(\"hack\")"),
                         element -> attribute(element, "onunknownevent", null)),
                 new AttributeCase(
-                        host("div").input("on", "tap:do-something"),
+                        withInput(host("div"), "on", "tap:do-something"),
                         element -> attribute(element, "on", "tap:do-something")),
                 new AttributeCase(
-                        host("div").input("is", "custom-element").input("class", "test"),
+                        withInput(withInput(host("div"), "is", "custom-element"), "class", "test"),
                         element -> attribute(element, "class", "test")),
                 new AttributeCase(
-                        host("div").input("is", "custom-element").input("className", "test"),
+                        withInput(withInput(host("div"), "is", "custom-element"), "className", "test"),
                         element -> attribute(element, "className", "test")),
                 new AttributeCase(
-                        host("div").input("is", "custom-element").input("htmlFor", "test"),
+                        withInput(withInput(host("div"), "is", "custom-element"), "htmlFor", "test"),
                         element -> attribute(element, "htmlFor", "test")),
                 new AttributeCase(
-                        host("div").input("is", "custom-element").input("for", "test"),
+                        withInput(withInput(host("div"), "is", "custom-element"), "for", "test"),
                         element -> attribute(element, "for", "test")),
                 new AttributeCase(
-                        host("custom-element").input("foo", "bar"), element -> attribute(element, "foo", "bar")),
+                        withInput(host("custom-element"), "foo", "bar"), element -> attribute(element, "foo", "bar")),
                 new AttributeCase(
-                        host("custom-element").input("onunknown", "bar"),
+                        withInput(host("custom-element"), "onunknown", "bar"),
                         element -> attribute(element, "onunknown", "bar")),
                 new AttributeCase(
-                        host("custom-element").input("foo", true), element -> attribute(element, "foo", "true")),
+                        withInput(host("custom-element"), "foo", true), element -> attribute(element, "foo", "true")),
                 new AttributeCase(
-                        host("custom-element").input("foo", false), element -> attribute(element, "foo", "false")),
+                        withInput(host("custom-element"), "foo", false), element -> attribute(element, "foo", "false")),
                 new AttributeCase(
-                        host("custom-element").input("foo", null), element -> attribute(element, "foo", false)),
+                        withInput(host("custom-element"), "foo", null), element -> attribute(element, "foo", false)),
                 new AttributeCase(
-                        host("div").input("is", "custom-element").input("foo", "bar"),
+                        withInput(withInput(host("div"), "is", "custom-element"), "foo", "bar"),
                         element -> attribute(element, "foo", "bar")),
                 new AttributeCase(
-                        host("div").input("is", "custom-element").input("foo", null),
+                        withInput(withInput(host("div"), "is", "custom-element"), "foo", null),
                         element -> attribute(element, "foo", false)),
             }) {
                 final var warnings = captureWarnings(() -> ReactDOM.render(vector.input(), root));
@@ -505,18 +542,17 @@ public final class DomHostBrowserTest {
             }
             final Ref ref = element -> {};
             expectWarnings(
-                    production,
-                    () -> ReactDOM.render(ReactElement.createHostElement("div", null, ref, JsPropertyMap.of()), root));
+                    production, () -> ReactDOM.render(HostElements.create("div", null, ref, JsPropertyMap.of()), root));
             attribute(Browser.query(root, "div"), "ref", (String) null);
             ReactDOM.unmountComponentAtNode(root);
-            expectWarnings(production, () -> ReactDOM.render(host("div").input("children", "foo"), root));
+            expectWarnings(production, () -> ReactDOM.render(withInput(host("div"), "children", "foo"), root));
             attribute(Browser.query(root, "div"), "children", (String) null);
             expectWarnings(
                     production,
                     () -> ReactDOM.render(host("nonstandard"), root),
                     "The tag <nonstandard> is unrecognized in this browser.");
             ReactDOM.unmountComponentAtNode(root);
-            expectWarnings(production, () -> ReactDOM.render(host("nonstandard").input("foo", "bar"), root));
+            expectWarnings(production, () -> ReactDOM.render(withInput(host("nonstandard"), "foo", "bar"), root));
             attribute(Browser.query(root, "nonstandard"), "foo", "bar");
         } finally {
             close(root);
@@ -561,7 +597,7 @@ public final class DomHostBrowserTest {
             }) {
                 updateUnknown(root, Objects.requireNonNull((String) vector[0]), vector[1], (String) vector[2]);
             }
-            ReactDOM.render(host("div").input("unknown", "something"), root);
+            ReactDOM.render(withInput(host("div"), "unknown", "something"), root);
             final var div = Browser.query(root, "div");
             attribute(div, "unknown", "something");
             ReactDOM.render(host("div"), root);
@@ -585,7 +621,7 @@ public final class DomHostBrowserTest {
                     "Invalid value for prop `unknownfunction` on <div>");
             expectWarnings(
                     production,
-                    () -> ReactDOM.render(host("div").input("helloWorld", "something"), root),
+                    () -> ReactDOM.render(withInput(host("div"), "helloWorld", "something"), root),
                     "spell it as lowercase `helloworld` instead");
             attribute(Browser.query(root, "div"), "helloworld", "something");
         } finally {
@@ -595,10 +631,10 @@ public final class DomHostBrowserTest {
 
     private static void updateUnknown(
             Browser.Element root, String key, @Nullable Object value, @Nullable String expected) {
-        ReactDOM.render(host("div").input(key, "something"), root);
+        ReactDOM.render(withInput(host("div"), key, "something"), root);
         final var div = Browser.query(root, "div");
         attribute(div, key, "something");
-        ReactDOM.render(host("div").input(key, value), root);
+        ReactDOM.render(withInput(host("div"), key, value), root);
         attribute(div, key, expected);
     }
 
@@ -606,48 +642,55 @@ public final class DomHostBrowserTest {
     public static void propertyOperations(boolean production) {
         final var root = Browser.append("div");
         try {
-            ReactDOM.render(host("div").input("title", "Tip!").input("role", "#"), root);
+            ReactDOM.render(withInput(withInput(host("div"), "title", "Tip!"), "role", "#"), root);
             final var div = Browser.query(root, "div");
             property(div, "title", "Tip!");
             attribute(div, "role", "#");
             // Current Chromium reflects role through the ARIAMixin property as well.
             property(div, "role", "#");
 
-            ReactDOM.render(children("svg", host("image").input("xlinkHref", "about:blank")), root);
+            ReactDOM.render(children("svg", withInput(host("image"), "xlinkHref", "about:blank")), root);
             equal("about:blank", attributeNS(Browser.query(root, "image"), XLINK, "href"));
             for (final var disabled : new @Nullable Object[] {"disabled", true, false, null, Js.undefined()}) {
-                ReactDOM.render(host("div").input("disabled", true), root);
-                ReactDOM.render(host("div").input("disabled", disabled), root);
+                ReactDOM.render(withInput(host("div"), "disabled", true), root);
+                ReactDOM.render(withInput(host("div"), "disabled", disabled), root);
                 attribute(Browser.query(root, "div"), "disabled", Js.isTruthy(disabled) ? "" : null);
             }
 
             final Stringifier cssClass = () -> "css-class";
-            ReactDOM.render(host("div").input("className", JsPropertyMap.of("toString", cssClass)), root);
+            ReactDOM.render(withInput(host("div"), "className", JsPropertyMap.of("toString", cssClass)), root);
             attribute(Browser.query(root, "div"), "class", "css-class");
             final ReactEventHandler ignore = event -> {};
-            ReactDOM.render(host("input").input("value", "").input("onChange", ignore), root);
+            ReactDOM.render(withInput(withInput(host("input"), "value", ""), "onChange", ignore), root);
             var input = Browser.query(root, "input");
             attribute(input, "value", "");
             equal("", input.getValue());
             ReactDOM.render(
                     children(
                             "select",
-                            host("option").input("value", "").input("children", "empty"),
-                            host("option").input("children", "filled")),
+                            withInput(withInput(host("option"), "value", ""), "children", "empty"),
+                            withInput(host("option"), "children", "filled")),
                     root);
             final var options = Browser.queryAll(root, "option");
             equal("", options[0].getValue());
             equal("filled", options[1].getValue());
-            ReactDOM.render(host("iframe").input("allowFullScreen", false), root);
+            ReactDOM.render(withInput(host("iframe"), "allowFullScreen", false), root);
             attribute(Browser.query(root, "iframe"), "allowfullscreen", false);
 
             ReactDOM.render(
-                    host("div")
-                            .input("allowFullScreen", false)
-                            .input("data-foo", "bar")
-                            .input("className", "selected")
-                            .input("hidden", true)
-                            .input("title", "foo"),
+                    withInput(
+                            withInput(
+                                    withInput(
+                                            withInput(
+                                                    withInput(host("div"), "allowFullScreen", false),
+                                                    "data-foo",
+                                                    "bar"),
+                                            "className",
+                                            "selected"),
+                                    "hidden",
+                                    true),
+                            "title",
+                            "foo"),
                     root);
             final var properties = Browser.query(root, "div");
             attribute(properties, "allowfullscreen", null);
@@ -656,7 +699,8 @@ public final class DomHostBrowserTest {
             attribute(properties, "hidden", "");
             attribute(properties, "title", "foo");
             ReactDOM.render(
-                    host("div").input("data-foo", null).input("className", null).input("hidden", false), root);
+                    withInput(withInput(withInput(host("div"), "data-foo", null), "className", null), "hidden", false),
+                    root);
             attribute(properties, "data-foo", null);
             property(properties, "className", "");
             attribute(properties, "class", null);
@@ -668,25 +712,27 @@ public final class DomHostBrowserTest {
             check(
                     2
                             == attributeWrites(progress, "value", () -> {
-                                ReactDOM.render(host("progress").input("value", Browser.number(30)), root);
-                                ReactDOM.render(host("progress").input("value", "30"), root);
+                                ReactDOM.render(withInput(host("progress"), "value", Browser.number(30)), root);
+                                ReactDOM.render(withInput(host("progress"), "value", "30"), root);
                             }),
                     "Number and string updates each set the raw value attribute");
-            ReactDOM.render(host("progress").input("value", null), root);
+            ReactDOM.render(withInput(host("progress"), "value", null), root);
             attribute(progress, "value", false);
 
             ReactDOM.render(
-                    host("input").input("type", "text").input("value", "foo").input("onChange", ignore), root);
+                    withInput(withInput(withInput(host("input"), "type", "text"), "value", "foo"), "onChange", ignore),
+                    root);
             input = Browser.query(root, "input");
             attribute(input, "value", "foo");
             equal("foo", input.getValue());
             expectWarnings(
                     production,
-                    () -> ReactDOM.render(host("input").input("type", "text").input("onChange", ignore), root),
+                    () -> ReactDOM.render(
+                            withInput(withInput(host("input"), "type", "text"), "onChange", ignore), root),
                     "controlled input of type text to be uncontrolled");
             attribute(input, "value", "foo");
             equal("foo", input.getValue());
-            ReactDOM.render(host("my-icon").input("size", "5px"), root);
+            ReactDOM.render(withInput(host("my-icon"), "size", "5px"), root);
             attribute(Browser.query(root, "my-icon"), "size", "5px");
         } finally {
             close(root);
@@ -713,13 +759,14 @@ public final class DomHostBrowserTest {
         final String message = "the React-rendered content of this container was removed without using React";
         for (final var outside : new String[] {"<div>MEOW.</div>", ""}) {
             final var root = Browser.append("div");
-            ReactDOM.render(host("div").input("children", "foo"), root);
+            ReactDOM.render(withInput(host("div"), "children", "foo"), root);
             final var original = Browser.query(root, "div");
             try {
-                ReactDOM.render(host("div").input("children", "bar"), root);
+                ReactDOM.render(withInput(host("div"), "children", "bar"), root);
                 property(root, "innerHTML", "<div>bar</div>");
                 replaceMarkup(root, outside);
-                expectWarnings(production, () -> ReactDOM.render(host("div").input("children", "baz"), root), message);
+                expectWarnings(
+                        production, () -> ReactDOM.render(withInput(host("div"), "children", "baz"), root), message);
                 property(root, "innerHTML", outside);
             } finally {
                 if (!root.contains(original)) {
@@ -762,7 +809,7 @@ public final class DomHostBrowserTest {
     }
 
     private static ReactElement keyedText(String key, String content) {
-        return ReactElement.createHostElement("div", key, null, JsPropertyMap.of("children", content));
+        return HostElements.create("div", key, null, JsPropertyMap.of("children", content));
     }
 
     @JsMethod
@@ -771,7 +818,7 @@ public final class DomHostBrowserTest {
         final var target = Browser.append("div");
         try {
             ReactDOM.render(
-                    children("div", ReactDOM.createPortal(host("div").input("children", "portal"), target)), root);
+                    children("div", ReactDOM.createPortal(withInput(host("div"), "children", "portal"), target)), root);
             property(target, "innerHTML", "<div>portal</div>");
             property(root, "innerHTML", "<div></div>");
             ReactDOM.unmountComponentAtNode(root);
@@ -796,7 +843,8 @@ public final class DomHostBrowserTest {
                         () -> ReactDOM.render(view, root),
                         "ShadyComponent is using shady DOM. Using shady DOM with React can cause things to break"
                                 + " subtly.");
-                expectWarnings(production, () -> ReactDOM.render(host("div").input("is", "custom-shady-div2"), root));
+                expectWarnings(
+                        production, () -> ReactDOM.render(withInput(host("div"), "is", "custom-shady-div2"), root));
             });
         } finally {
             close(root);
@@ -810,9 +858,10 @@ public final class DomHostBrowserTest {
             withShadyRoot(() -> {
                 expectWarnings(
                         production,
-                        () -> ReactDOM.render(host("div").input("is", "custom-shady-div"), root),
+                        () -> ReactDOM.render(withInput(host("div"), "is", "custom-shady-div"), root),
                         "A component is using shady DOM. Using shady DOM with React can cause things to break subtly.");
-                expectWarnings(production, () -> ReactDOM.render(host("div").input("is", "custom-shady-div2"), root));
+                expectWarnings(
+                        production, () -> ReactDOM.render(withInput(host("div"), "is", "custom-shady-div2"), root));
             });
         } finally {
             close(root);
@@ -856,7 +905,7 @@ public final class DomHostBrowserTest {
     public static void attributeMutations() {
         final var root = Browser.append("div");
         try {
-            ReactDOM.render(host("div").input("id", ""), root);
+            ReactDOM.render(withInput(host("div"), "id", ""), root);
             final var div = Browser.query(root, "div");
             for (final var change : new MutationCase[] {
                 new MutationCase("", 0, 0),
@@ -868,18 +917,18 @@ public final class DomHostBrowserTest {
             }) {
                 final var next = host("div");
                 if (null != change.value()) {
-                    next.input("id", change.value());
+                    withInput(next, "id", change.value());
                 }
                 final var changes = countAttributeMutations(div, () -> ReactDOM.render(next, root));
                 check(change.writes() == changes[0], "Expected attribute writes: " + change.writes());
                 check(change.removals() == changes[1], "Expected attribute removals: " + change.removals());
             }
 
-            ReactDOM.render(host("div").input("value", ""), root);
+            ReactDOM.render(withInput(host("div"), "value", ""), root);
             final var changes = new @Nullable Object[] {"foo", "foo", Js.undefined(), null, "", Js.undefined()};
             final int[] writes = {1, 0, 0, 0, 1, 0};
             for (int i = 0; i < changes.length; i++) {
-                final var next = host("div").input("value", changes[i]);
+                final var next = withInput(host("div"), "value", changes[i]);
                 check(
                         writes[i] == attributeWrites(div, "value", () -> ReactDOM.render(next, root)),
                         "Expected value attribute writes: " + writes[i]);
@@ -889,17 +938,13 @@ public final class DomHostBrowserTest {
             check(
                     0
                             == attributeWrites(div, "dir", () -> {
-                                ReactDOM.render(host("div").input("dir", null), root);
-                                ReactDOM.render(host("div").input("dir", Js.undefined()), root);
+                                ReactDOM.render(withInput(host("div"), "dir", null), root);
+                                ReactDOM.render(withInput(host("div"), "dir", Js.undefined()), root);
                                 ReactDOM.render(host("div"), root);
                             }),
                     "Omitted direction is unchanged");
             check(
-                    1
-                            == attributeWrites(
-                                    div,
-                                    "dir",
-                                    () -> ReactDOM.render(host("div").input("dir", "ltr"), root)),
+                    1 == attributeWrites(div, "dir", () -> ReactDOM.render(withInput(host("div"), "dir", "ltr"), root)),
                     "Setting direction writes once");
         } finally {
             close(root);
@@ -916,21 +961,21 @@ public final class DomHostBrowserTest {
         final var root = Browser.append("div");
         try {
             for (final var value : new @Nullable String[] {"foo", "bar", null}) {
-                ReactDOM.render(host("div").input("className", value), root);
+                ReactDOM.render(withInput(host("div"), "className", value), root);
                 property(Browser.query(root, "div"), "className", null == value ? "" : value);
             }
-            ReactDOM.render(host("div").input("height", "17"), root);
+            ReactDOM.render(withInput(host("div"), "height", "17"), root);
             final var div = Browser.query(root, "div");
             attribute(div, "height", true);
             ReactDOM.render(host("div"), root);
             attribute(div, "height", false);
-            ReactDOM.render(host("div").input("className", "monkey"), root);
+            ReactDOM.render(withInput(host("div"), "className", "monkey"), root);
             property(div, "className", "monkey");
             ReactDOM.render(host("div"), root);
             property(div, "className", "");
 
-            final var nullSrc = host("img").input("src", null).input("data-foo", Js.undefined());
-            final var nullData = host("img").input("src", Js.undefined()).input("data-foo", null);
+            final var nullSrc = withInput(withInput(host("img"), "src", null), "data-foo", Js.undefined());
+            final var nullData = withInput(withInput(host("img"), "src", Js.undefined()), "data-foo", null);
             for (final var inputs : new ReactElement[] {nullSrc, nullData, nullSrc, host("img"), nullData}) {
                 ReactDOM.render(inputs, root);
                 final var img = Browser.query(root, "img");
@@ -943,64 +988,64 @@ public final class DomHostBrowserTest {
                     }) {
                 for (final var value :
                         new @Nullable Object[] {"foo", "boo", null, "foo", Js.undefined(), "foo", null}) {
-                    final var tag = host(variant[0]).input(variant[1], value);
+                    final var tag = withInput(host(variant[0]), variant[1], value);
                     ReactDOM.render("text".equals(variant[0]) ? children("svg", tag) : tag, root);
                     final var element = Browser.query(root, variant[0]);
                     attribute(element, variant[2], Js.isTruthy(value) ? (String) value : null);
                     attribute(element, variant[1], false);
                 }
             }
-            ReactDOM.render(host("some-tag").input("foo", "bar"), root);
-            ReactDOM.render(host("some-tag").input("bar", "buzz"), root);
+            ReactDOM.render(withInput(host("some-tag"), "foo", "bar"), root);
+            ReactDOM.render(withInput(host("some-tag"), "bar", "buzz"), root);
             final var custom = Browser.query(root, "some-tag");
             attribute(custom, "foo", false);
             attribute(custom, "bar", "buzz");
             for (final var value : new @Nullable String[] {"foo", "boo", null}) {
-                ReactDOM.render(host("some-tag").input("arabicForm", value), root);
+                ReactDOM.render(withInput(host("some-tag"), "arabicForm", value), root);
                 attribute(custom, "arabicForm", value);
                 attribute(custom, "arabic-form", false);
             }
-            ReactDOM.render(host("some-tag").input("acceptCharset", "buzz"), root);
+            ReactDOM.render(withInput(host("some-tag"), "acceptCharset", "buzz"), root);
             attribute(custom, "acceptCharset", "buzz");
             attribute(custom, "accept-charset", false);
             ReactDOM.render(
                     children(
                             "div",
-                            host("some-tag").input("slot", "first"),
-                            host("div").input("slot", "second")),
+                            withInput(host("some-tag"), "slot", "first"),
+                            withInput(host("div"), "slot", "second")),
                     root);
             final var parent = Browser.query(root, "div");
             attribute(Js.uncheckedCast(child(parent, 0)), "slot", "first");
             attribute(Js.uncheckedCast(child(parent, 1)), "slot", "second");
 
-            ReactDOM.render(host("div").input("is", "custom-element").input("class", "foo"), root);
-            ReactDOM.render(host("div").input("is", "custom-element").input("class", "bar"), root);
+            ReactDOM.render(withInput(withInput(host("div"), "is", "custom-element"), "class", "foo"), root);
+            ReactDOM.render(withInput(withInput(host("div"), "is", "custom-element"), "class", "bar"), root);
             attribute(parent, "class", "bar");
             for (final var value : new @Nullable Object[] {true, false, null, true}) {
-                ReactDOM.render(host("some-custom-element").input("foo", value), root);
+                ReactDOM.render(withInput(host("some-custom-element"), "foo", value), root);
                 attribute(Browser.query(root, "some-custom-element"), "foo", null == value ? null : value.toString());
             }
             for (final var value : new @Nullable String[] {"bar", "buzz", null, "bar"}) {
-                ReactDOM.render(host("some-custom-element").input("onx", value), root);
+                ReactDOM.render(withInput(host("some-custom-element"), "onx", value), root);
                 attribute(Browser.query(root, "some-custom-element"), "onx", value);
             }
             ReactDOM.render(host("my-component"), root);
-            ReactDOM.render(host("my-component").input("myattr", "myval"), root);
+            ReactDOM.render(withInput(host("my-component"), "myattr", "myval"), root);
             attribute(Browser.query(root, "my-component"), "myattr", "myval");
 
-            ReactDOM.render(host("div").input("whatever", "30"), root);
+            ReactDOM.render(withInput(host("div"), "whatever", "30"), root);
             final var ordinary = Browser.query(root, "div");
             attribute(ordinary, "whatever", "30");
-            ReactDOM.render(host("div").input("whatever", null), root);
+            ReactDOM.render(withInput(host("div"), "whatever", null), root);
             attribute(ordinary, "whatever", false);
-            ReactDOM.render(host("div").input("whatever", Browser.number(3)), root);
+            ReactDOM.render(withInput(host("div"), "whatever", Browser.number(3)), root);
             attribute(ordinary, "whatever", "3");
-            ReactDOM.render(host("div").input("whatever", JsPropertyMap.of()), root);
+            ReactDOM.render(withInput(host("div"), "whatever", JsPropertyMap.of()), root);
             attribute(ordinary, "whatever", "[object Object]");
-            ReactDOM.render(host("div").input("ajaxify", "ajaxy"), root);
+            ReactDOM.render(withInput(host("div"), "ajaxify", "ajaxy"), root);
             attribute(ordinary, "ajaxify", "ajaxy");
             for (final boolean value : new boolean[] {true, false, true}) {
-                ReactDOM.render(host("div").input("spellCheck", value), root);
+                ReactDOM.render(withInput(host("div"), "spellCheck", value), root);
                 attribute(ordinary, "spellCheck", Boolean.toString(value));
             }
         } finally {
@@ -1021,22 +1066,22 @@ public final class DomHostBrowserTest {
             ReactDOM.render(host("div"), root);
             property(div, "innerHTML", "bonjour");
             for (final var empty : new @Nullable Object[] {null, Js.undefined(), false}) {
-                ReactDOM.render(host("div").input("children", "bonjour"), root);
+                ReactDOM.render(withInput(host("div"), "children", "bonjour"), root);
                 property(div, "innerHTML", "bonjour");
-                ReactDOM.render(host("div").input("children", empty), root);
+                ReactDOM.render(withInput(host("div"), "children", empty), root);
                 property(div, "innerHTML", "");
             }
             ReactDOM.render(rawHtml("div", ":)"), root);
             property(div, "innerHTML", ":)");
             ReactDOM.render(host("div"), root);
             property(div, "innerHTML", "");
-            ReactDOM.render(host("div").input("children", "hello"), root);
+            ReactDOM.render(withInput(host("div"), "children", "hello"), root);
             property(div, "innerHTML", "hello");
             ReactDOM.render(rawHtml("div", "goodbye"), root);
             property(div, "innerHTML", "goodbye");
             ReactDOM.render(rawHtml("div", "bonjour"), root);
             property(div, "innerHTML", "bonjour");
-            ReactDOM.render(host("div").input("children", "adieu"), root);
+            ReactDOM.render(withInput(host("div"), "children", "adieu"), root);
             property(div, "innerHTML", "adieu");
             final var html = children("div", rawHtml("div", "bonjour"));
             final var span = children("div", children("div", children("span", ReactNode.of("adieu"))));
@@ -1074,9 +1119,13 @@ public final class DomHostBrowserTest {
         try {
             for (final boolean enabled : new boolean[] {true, false}) {
                 ReactDOM.render(
-                        children("my-component", ReactNode.of(enabled ? "foo" : "bar"))
-                                .input("suppressContentEditableWarning", enabled)
-                                .input("suppressHydrationWarning", enabled),
+                        withInput(
+                                withInput(
+                                        children("my-component", ReactNode.of(enabled ? "foo" : "bar")),
+                                        "suppressContentEditableWarning",
+                                        enabled),
+                                "suppressHydrationWarning",
+                                enabled),
                         root);
                 final var custom = Browser.query(root, "my-component");
                 attribute(custom, "children", false);
@@ -1118,7 +1167,8 @@ public final class DomHostBrowserTest {
         final var exclusive = "Can only set one of `children` or `props.dangerouslySetInnerHTML`.";
         try {
             for (final var invalid :
-                    new ReactElement[] {host("input").input("children", "children"), rawHtml("input", "content")}) {
+                    new ReactElement[] {withInput(host("input"), "children", "children"), rawHtml("input", "content")
+                    }) {
                 final var failure = rejected(() -> ReactDOM.render(invalid, root), voidMessage);
                 check(production || failure.contains("in input"), "The diagnostic identifies the input");
                 ReactDOM.render(host("input"), root);
@@ -1127,7 +1177,7 @@ public final class DomHostBrowserTest {
             final ViewConstructorFunction invalidInput = inputs -> new NativeView(inputs) {
                 @Override
                 public ReactNode render() {
-                    return host("input").input("children", "moo");
+                    return withInput(host("input"), "children", "moo");
                 }
             };
             Objects.requireNonNull(Js.asPropertyMap(invalidInput)).set("displayName", "X");
@@ -1137,16 +1187,18 @@ public final class DomHostBrowserTest {
                     production || inputFailure.contains("in input") && inputFailure.contains("in X"),
                     "The diagnostic identifies the owner and its input");
             rejected(
-                    () -> ReactDOM.render(host("div").input("children", "").input("dangerouslySetInnerHTML", ""), root),
+                    () -> ReactDOM.render(
+                            withInput(withInput(host("div"), "children", ""), "dangerouslySetInnerHTML", ""), root),
                     exclusive);
             ReactDOM.render(host("div"), root);
-            rejected(() -> ReactDOM.render(rawHtml("div", "").input("children", ""), root), exclusive);
+            rejected(() -> ReactDOM.render(withInput(rawHtml("div", ""), "children", ""), root), exclusive);
             rejected(
-                    () -> ReactDOM.render(host("div").input("dangerouslySetInnerHTML", "<span>Hi Jim!</span>"), root),
+                    () -> ReactDOM.render(
+                            withInput(host("div"), "dangerouslySetInnerHTML", "<span>Hi Jim!</span>"), root),
                     htmlMessage);
             rejected(
                     () -> ReactDOM.render(
-                            host("div").input("dangerouslySetInnerHTML", JsPropertyMap.of("foo", "bar")), root),
+                            withInput(host("div"), "dangerouslySetInnerHTML", JsPropertyMap.of("foo", "bar")), root),
                     htmlMessage);
             ReactDOM.render(rawHtml("div", null), root);
             equal("", root.getTextContent());
@@ -1198,7 +1250,7 @@ public final class DomHostBrowserTest {
                                         if ("update".equals(phase)) {
                                             ReactDOM.render(host(tag), root);
                                         }
-                                        ReactDOM.render(host(tag).input(name, "ignored"), root);
+                                        ReactDOM.render(withInput(host(tag), name, "ignored"), root);
                                         final var mounted = Objects.requireNonNull(root.getFirstElementChild());
                                         final var attributes =
                                                 Objects.requireNonNull(Browser.property(mounted, "attributes"));
@@ -1231,13 +1283,14 @@ public final class DomHostBrowserTest {
             final ReactEventHandler onError =
                     event -> trace.append(event.getType()).append(' ');
             ReactDOM.render(
-                    children("video", host("source").input("type", "video/mp4").input("onError", onError)), root);
+                    children("video", withInput(withInput(host("source"), "type", "video/mp4"), "onError", onError)),
+                    root);
             event(Browser.query(root, "source"), "error");
             equal("error ", trace.toString());
 
             trace.setLength(0);
             ReactDOM.render(
-                    children("svg", host("image").input("onLoad", onLoad).input("onError", onError)), root);
+                    children("svg", withInput(withInput(host("image"), "onLoad", onLoad), "onError", onError)), root);
             final var image = Browser.query(root, "image");
             event(image, "error");
             event(image, "load");
@@ -1245,12 +1298,12 @@ public final class DomHostBrowserTest {
 
             trace.setLength(0);
             ReactDOM.render(
-                    host("link").input("href", "data:text/plain,example").input("onLoad", onLoad), root);
+                    withInput(withInput(host("link"), "href", "data:text/plain,example"), "onLoad", onLoad), root);
             event(Browser.query(root, "link"), "load");
             equal("load ", trace.toString());
             trace.setLength(0);
             ReactDOM.render(
-                    host("link").input("href", "data:text/plain,example").input("onError", onError), root);
+                    withInput(withInput(host("link"), "href", "data:text/plain,example"), "onError", onError), root);
             event(Browser.query(root, "link"), "error");
             equal("error ", trace.toString());
         } finally {
@@ -1272,7 +1325,7 @@ public final class DomHostBrowserTest {
                     "<hasOwnProperty /> is using incorrect casing.",
                     "The tag <hasOwnProperty> is unrecognized");
             final var options =
-                    observeCreateOptions(() -> ReactDOM.render(host("div").input("is", "custom-div"), root));
+                    observeCreateOptions(() -> ReactDOM.render(withInput(host("div"), "is", "custom-div"), root));
             equal("custom-div", options);
 
             expectWarnings(
@@ -1281,7 +1334,7 @@ public final class DomHostBrowserTest {
                     "The tag <menuitem> is unrecognized");
             ReactDOM.unmountComponentAtNode(root);
             rejected(
-                    () -> ReactDOM.render(children("menu", host("menuitem").input("children", "children")), root),
+                    () -> ReactDOM.render(children("menu", withInput(host("menuitem"), "children", "children")), root),
                     "menuitem is a void element tag");
         } finally {
             close(root);
@@ -1312,7 +1365,7 @@ public final class DomHostBrowserTest {
     }
 
     private static ReactElement pair(String key, String first, String second) {
-        return ReactElement.createHostElement("div", key, null, JsPropertyMap.of("children", new ReactElement[] {
+        return HostElements.create("div", key, null, JsPropertyMap.of("children", new ReactElement[] {
             keyedText(first, first), keyedText(second, second)
         }));
     }
@@ -1327,7 +1380,7 @@ public final class DomHostBrowserTest {
 
         @Override
         public ReactNode render() {
-            return ReactElement.createHostElement("span", null, (Ref) node -> _host = node, JsPropertyMap.of());
+            return HostElements.create("span", null, (Ref) node -> _host = node, JsPropertyMap.of());
         }
 
         @Override
@@ -1348,11 +1401,13 @@ public final class DomHostBrowserTest {
             final ReactEventHandler outerBubble = event -> trace.append("outer bubble ");
             final ReactEventHandler innerCapture = event -> trace.append("inner capture ");
             final ReactEventHandler innerBubble = event -> trace.append("inner bubble ");
-            ReactDOM.render(host("div").input("onClickCapture", outerCapture).input("onClick", outerBubble), root);
+            ReactDOM.render(
+                    withInput(withInput(host("div"), "onClickCapture", outerCapture), "onClick", outerBubble), root);
             final var inner = Objects.requireNonNull(root.getFirstElementChild());
             try {
                 ReactDOM.render(
-                        host("button").input("onClickCapture", innerCapture).input("onClick", innerBubble), inner);
+                        withInput(withInput(host("button"), "onClickCapture", innerCapture), "onClick", innerBubble),
+                        inner);
                 documentClickOrder(
                         inner,
                         () -> trace.append("document capture "),
@@ -1388,8 +1443,8 @@ public final class DomHostBrowserTest {
             final var nestedLeaf = host("div");
             Js.<JsPropertyMap<Object>>uncheckedCast(leaf).set("_store", unkeyed);
             Js.<JsPropertyMap<Object>>uncheckedCast(nestedLeaf).set("_store", nestedUnkeyed);
-            final var input = host("div").input("children", new Object[] {
-                "a", leaf, keyed("div", "nest").input("children", new Object[] {"b", nestedLeaf, "c"}), "d"
+            final var input = withInput(host("div"), "children", new Object[] {
+                "a", leaf, withInput(keyed("div", "nest"), "children", new Object[] {"b", nestedLeaf, "c"}), "d"
             });
             final var warning = "Each child in an array or iterator should have a unique \"key\" prop.";
             expectWarnings(production, () -> ReactDOM.render(input, root), warning, warning);
@@ -1416,7 +1471,7 @@ public final class DomHostBrowserTest {
                     () -> ReactDOM.render(children("span", host("p")), paragraph),
                     "<p> cannot appear as a descendant of <p>.\n    in p\n    in span");
 
-            final var rowWithText = named("Row", host("tr").input("children", "x"));
+            final var rowWithText = named("Row", withInput(host("tr"), "children", "x"));
             final var tableWithText = named("Foo", children("table", rowWithText, ReactNode.of(" ")));
             expectWarnings(
                     production,
@@ -1474,22 +1529,22 @@ public final class DomHostBrowserTest {
             warnedAttribute(root, production, "div", "cLaSs", "paladin", "Did you mean `className`?\n    in div");
             warnedAttribute(root, production, "input", "onclick", "1", "Did you mean `onClick`?\n    in input");
 
-            ReactDOM.render(host("div").input("className", "paladin"), root);
+            ReactDOM.render(withInput(host("div"), "className", "paladin"), root);
             warnedAttribute(root, production, "div", "ClAsS", "paladin", "Did you mean `className`?\n    in div");
 
             final var exact = children(
                     "div",
-                    ReactElement.createHostElement("span", "1", null, JsPropertyMap.of("ClaSS", "target")),
-                    ReactElement.createHostElement("div", "2", null, JsPropertyMap.of("onClick", handler)),
-                    ReactElement.createHostElement("strong", "3", null, JsPropertyMap.of("onCLICK", handler)));
+                    HostElements.create("span", "1", null, JsPropertyMap.of("ClaSS", "target")),
+                    HostElements.create("div", "2", null, JsPropertyMap.of("onClick", handler)),
+                    HostElements.create("strong", "3", null, JsPropertyMap.of("onCLICK", handler)));
             expectWarnings(
                     production,
                     () -> ReactDOM.render(exact, root),
                     "Did you mean `className`?\n    in span",
                     "Did you mean `onClick`?\n    in strong");
 
-            final var first = named("Child1", host("span").input("clasS", "child"));
-            final var third = named("Child3", host("strong").input("ONclick", handler));
+            final var first = named("Child1", withInput(host("span"), "clasS", "child"));
+            final var third = named("Child3", withInput(host("strong"), "ONclick", handler));
             first.setKey("1");
             third.setKey("3");
             expectWarnings(
@@ -1502,7 +1557,7 @@ public final class DomHostBrowserTest {
             warnedAttribute(root, production, "input", "autofocus", true, "Did you mean `autoFocus`?\n    in input");
             expectWarnings(
                     production,
-                    () -> ReactDOM.render(children("div", host("div")).input("contentEditable", true), root),
+                    () -> ReactDOM.render(withInput(children("div", host("div")), "contentEditable", true), root),
                     "A component is `contentEditable` and contains `children`");
         } finally {
             close(root);
@@ -1510,7 +1565,7 @@ public final class DomHostBrowserTest {
     }
 
     private static ReactElement keyed(String tag, String key) {
-        return ReactElement.createHostElement(tag, key, null, JsPropertyMap.of());
+        return HostElements.create(tag, key, null, JsPropertyMap.of());
     }
 
     private static ReactElement named(String name, ReactNode node) {
@@ -1616,7 +1671,7 @@ public final class DomHostBrowserTest {
         };
         try {
             for (int i = 0; i < paths.length; i++) {
-                final var element = host("div").input("SourceNormalized" + i, "value");
+                final var element = withInput(host("div"), "SourceNormalized" + i, "value");
                 final var source = JsPropertyMap.of("fileName", paths[i][0], "lineNumber", Browser.number(i));
                 Js.<JsPropertyMap<Object>>uncheckedCast(element).set("_source", source);
                 expectWarnings(
@@ -1634,7 +1689,7 @@ public final class DomHostBrowserTest {
         final var root = Browser.append("div");
         final var destination = Browser.append("div");
         try {
-            final var host = host("div").input("children", "host");
+            final var host = withInput(host("div"), "children", "host");
             final ViewConstructorFunction constructor = inputs -> new NativeView(inputs) {
                 @Override
                 public ReactNode render() {
@@ -1644,22 +1699,20 @@ public final class DomHostBrowserTest {
             final var view = ReactElement.createViewElement(constructor).input("value", host);
             final var fragment = ReactElement.createFragment(null, host);
             final var strict = ReactElement.createStrictMode(host);
-            final var concurrent = typeRecord(React.ConcurrentMode).input("children", host);
+            final var concurrent = withInput(typeRecord(React.ConcurrentMode), "children", host);
             final var providerContext = new Context<String>();
-            final var consumer =
-                    providerContext.consumer().render(value -> host("span").input("children", value));
+            final var consumer = providerContext.consumer().render(value -> withInput(host("span"), "children", value));
             final var provider = providerContext.provide("provided", consumer);
             final Forward forwardRender = (inputs, ref) -> host;
             final var forward = typeRecord(JsPropertyMap.of("$$typeof", React.ForwardRef, "render", forwardRender));
-            final var profiler =
-                    typeRecord(React.Profiler).input("id", "profile").input("children", host);
+            final var profiler = withInput(withInput(typeRecord(React.Profiler), "id", "profile"), "children", host);
 
             for (final var record :
                     new ReactNode[] {host, view, fragment, strict, concurrent, provider, consumer, forward, profiler}) {
                 check(ReactElement.isElement(record), "Built and interoperable component records are elements");
             }
             check(
-                    ReactElement.isElement(ReactElement.createHostElement("div", null, null, JsPropertyMap.of())),
+                    ReactElement.isElement(HostElements.create("div", null, null, JsPropertyMap.of())),
                     "Host strings have an element record");
             check("div".equals(host.type()), "A DOM record retains its host string");
             check(constructor == view.type(), "A view record retains its Java constructor");
@@ -1784,14 +1837,15 @@ public final class DomHostBrowserTest {
     public static void ariaDiagnostics(boolean production) {
         final var root = Browser.append("div");
         try {
-            expectWarnings(production, () -> ReactDOM.render(host("div").input("aria-label", "Bumble bees"), root));
+            expectWarnings(
+                    production, () -> ReactDOM.render(withInput(host("div"), "aria-label", "Bumble bees"), root));
             attribute(Browser.query(root, "div"), "aria-label", "Bumble bees");
             warnedAttribute(
                     root, production, "div", "aria-singlebadprop", "maybe", "Invalid aria prop `aria-singlebadprop`");
             expectWarnings(
                     production,
                     () -> ReactDOM.render(
-                            host("div").input("aria-badprop", "trees").input("aria-malprop", "seas"), root),
+                            withInput(withInput(host("div"), "aria-badprop", "trees"), "aria-malprop", "seas"), root),
                     "Invalid aria props `aria-badprop`, `aria-malprop` on <div>");
             warnedAttribute(
                     root,
@@ -1827,7 +1881,7 @@ public final class DomHostBrowserTest {
             warnedAttribute(root, production, "div", "foo", handler, "Invalid value for prop `foo` on <div>");
             expectWarnings(
                     production,
-                    () -> ReactDOM.render(host("div").input("foogroup", handler).input("baz", handler), root),
+                    () -> ReactDOM.render(withInput(withInput(host("div"), "foogroup", handler), "baz", handler), root),
                     "Invalid values for props `foogroup`, `baz` on <div>");
             for (final var vector : new Object[][] {
                 {"onUnknown", "ignored"}, {"onunknown", "ignored"}, {"on-unknown", "ignored"},
@@ -1870,7 +1924,7 @@ public final class DomHostBrowserTest {
                     "The `aria` attribute is reserved for future use in React.");
             warnedAttribute(
                     root, production, "button", "is", handler, "Received a `function` for a string attribute `is`.");
-            ReactDOM.render(host("button").input("is", "test").input("cowabunga", "chevynova"), root);
+            ReactDOM.render(withInput(withInput(host("button"), "is", "test"), "cowabunga", "chevynova"), root);
             attribute(Browser.query(root, "button"), "cowabunga", true);
 
             for (final var name : new String[] {"class", "cLASS"}) {
@@ -1882,12 +1936,12 @@ public final class DomHostBrowserTest {
                         "test",
                         "Invalid DOM property `" + name + "`. Did you mean `className`?");
                 property(Browser.query(root, "div"), "className", "test");
-                ReactDOM.render(host("div").input("is", "custom-element").input(name, "test"), root);
+                ReactDOM.render(withInput(withInput(host("div"), "is", "custom-element"), name, "test"), root);
                 attribute(Browser.query(root, "div"), "class", "test");
             }
             expectWarnings(
                     production,
-                    () -> ReactDOM.render(children("svg", host("text").input("arabic-form", "isolated")), root),
+                    () -> ReactDOM.render(children("svg", withInput(host("text"), "arabic-form", "isolated")), root),
                     "Invalid DOM property `arabic-form`. Did you mean `arabicForm`?");
             attribute(Browser.query(root, "text"), "arabic-form", true);
 
@@ -1904,7 +1958,7 @@ public final class DomHostBrowserTest {
             warnedAttribute(
                     root, production, "div", "callbackprop", handler, "Invalid value for prop `callbackprop` on <div>");
             attribute(Browser.query(root, "div"), "callbackprop", false);
-            ReactDOM.render(host("div").input("mutableprop", Browser.number(0)), root);
+            ReactDOM.render(withInput(host("div"), "mutableprop", Browser.number(0)), root);
             warnedAttribute(
                     root, production, "div", "mutableprop", handler, "Invalid value for prop `mutableprop` on <div>");
             attribute(Browser.query(root, "div"), "mutableprop", false);
@@ -1947,7 +2001,7 @@ public final class DomHostBrowserTest {
 
     private static void warnedAttribute(
             Browser.Element root, boolean production, String tag, String name, @Nullable Object value, String message) {
-        expectWarnings(production, () -> ReactDOM.render(host(tag).input(name, value), root), message);
+        expectWarnings(production, () -> ReactDOM.render(withInput(host(tag), name, value), root), message);
     }
 
     @JsMethod
@@ -1955,39 +2009,39 @@ public final class DomHostBrowserTest {
         final var root = Browser.append("div");
         try {
             final var object = JsPropertyMap.of("object", "value");
-            ReactDOM.render(host("form").input("acceptCharset", object), root);
+            ReactDOM.render(withInput(host("form"), "acceptCharset", object), root);
             attribute(Browser.query(root, "form"), "accept-charset", "[object Object]");
-            ReactDOM.render(host("svg").input("arabicForm", object), root);
+            ReactDOM.render(withInput(host("svg"), "arabicForm", object), root);
             attribute(Browser.query(root, "svg"), "arabic-form", "[object Object]");
-            ReactDOM.render(host("div").input("unknown", object), root);
+            ReactDOM.render(withInput(host("div"), "unknown", object), root);
             final var div = Browser.query(root, "div");
             attribute(div, "unknown", "[object Object]");
             final Stringifier stringify = () -> "about:blank#hello";
             final var ownMethod = JsPropertyMap.of("toString", stringify);
-            ReactDOM.render(host("img").input("src", ownMethod), root);
+            ReactDOM.render(withInput(host("img"), "src", ownMethod), root);
             property(Browser.query(root, "img"), "src", "about:blank#hello");
-            ReactDOM.render(host("svg").input("arabicForm", ownMethod), root);
+            ReactDOM.render(withInput(host("svg"), "arabicForm", ownMethod), root);
             attribute(Browser.query(root, "svg"), "arabic-form", "about:blank#hello");
-            ReactDOM.render(host("div").input("unknown", ownMethod), root);
+            ReactDOM.render(withInput(host("div"), "unknown", ownMethod), root);
             attribute(Browser.query(root, "div"), "unknown", "about:blank#hello");
-            ReactDOM.render(host("img").input("src", inherits(ownMethod)), root);
+            ReactDOM.render(withInput(host("img"), "src", inherits(ownMethod)), root);
             property(Browser.query(root, "img"), "src", "about:blank#hello");
 
             expectWarnings(
                     production,
-                    () -> ReactDOM.render(children("svg", host("font-face").input("x-height", "2")), root),
+                    () -> ReactDOM.render(children("svg", withInput(host("font-face"), "x-height", "2")), root),
                     "Invalid DOM property `x-height`. Did you mean `xHeight`");
             attribute(Browser.query(root, "font-face"), "x-height", true);
             expectWarnings(
                     production,
-                    () -> ReactDOM.render(children("svg", host("font-face").input("fontflag", true)), root),
+                    () -> ReactDOM.render(children("svg", withInput(host("font-face"), "fontflag", true)), root),
                     "Received `true` for a non-boolean attribute `fontflag`");
             attribute(Browser.query(root, "font-face"), "fontflag", false);
 
-            ReactDOM.render(host("div").input("checked", true), root);
+            ReactDOM.render(withInput(host("div"), "checked", true), root);
             final var checked = Browser.query(root, "div");
-            final var checkedAgain = host("div").input("checked", true);
-            final var unchecked = host("div").input("checked", false);
+            final var checkedAgain = withInput(host("div"), "checked", true);
+            final var unchecked = withInput(host("div"), "checked", false);
             final var inputs = new ReactElement[] {checkedAgain, host("div"), unchecked, checkedAgain};
             final int[] expectedWrites = {0, 1, 1, 1};
             for (int i = 0; i < inputs.length; i++) {
@@ -2042,14 +2096,16 @@ public final class DomHostBrowserTest {
     public static void svgNamespaces() {
         final var root = Browser.append("div");
         try {
-            final var group = children(
+            final var group = withInput(
+                    children(
                             "g",
                             children(
                                     "svg",
                                     children("foreignObject", children("svg", host("svg"), image()), host("div"))),
                             image(),
-                            children("foreignObject", host("div")))
-                    .input("strokeWidth", "5");
+                            children("foreignObject", host("div"))),
+                    "strokeWidth",
+                    "5");
             ReactDOM.render(
                     children("div", children("svg", group), children("p", children("svg", image())), host("div")),
                     root);
@@ -2110,7 +2166,7 @@ public final class DomHostBrowserTest {
     }
 
     private static ReactElement image() {
-        return host("image").input("xlinkHref", IMAGE);
+        return withInput(host("image"), "xlinkHref", IMAGE);
     }
 
     private static void namespace(Browser.Element node, String uri, String tag) {
@@ -2123,15 +2179,15 @@ public final class DomHostBrowserTest {
     }
 
     private static ReactElement host(String tag) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of());
+        return HostElements.create(tag, null, null, JsPropertyMap.of());
     }
 
     private static ReactElement rawHtml(String tag, @Nullable Object html) {
-        return host(tag).input("dangerouslySetInnerHTML", JsPropertyMap.of("__html", html));
+        return withInput(host(tag), "dangerouslySetInnerHTML", JsPropertyMap.of("__html", html));
     }
 
     private static ReactElement children(String tag, @Nullable Renderable... content) {
-        return host(tag).input("children", ReactNode.of(content));
+        return withInput(host(tag), "children", ReactNode.of(content));
     }
 
     private static void close(Browser.Element root) {

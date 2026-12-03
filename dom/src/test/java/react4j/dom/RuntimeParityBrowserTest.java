@@ -1,5 +1,7 @@
 package react4j.dom;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -16,6 +18,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Contexts;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -183,7 +186,7 @@ public final class RuntimeParityBrowserTest {
         check(original[1] == reordered[2], "Moving a keyed node right preserves its identity");
         equal("edited", Browser.string(Browser.property(reordered[2], "value")));
         check(null == Browser.property(original[0], "parentNode"), "Removing a keyed node detaches it");
-        final var replacement = ReactElement.createHostElement("button", "c", null, JsPropertyMap.of());
+        final var replacement = HostElements.create("button", "c", null, JsPropertyMap.of());
         ReactDOM.render(ReactElement.createFragment(null, replacement, keyedInput("b")), container);
         check(null == Browser.property(original[2], "parentNode"), "Changing the type replaces the keyed node");
         check(original[1] == Browser.query(container, "input"), "Deleting a sibling preserves the surviving node");
@@ -222,7 +225,7 @@ public final class RuntimeParityBrowserTest {
             };
             final var element =
                     ReactElement.createViewElement(FocusCommitView::new).input("update", update);
-            ReactDOM.render(element.input("second", false), root);
+            ReactDOM.render(withInput(element, "second", false), root);
             final var first = Browser.query(root, "#first");
             first.focus();
             check(isActive(first), "Initial input is focused");
@@ -233,7 +236,7 @@ public final class RuntimeParityBrowserTest {
                         check(!isActive(first), "Insertion temporarily loses focus");
                         inserted.append("insert ");
                     },
-                    () -> ReactDOM.render(element.dup().input("second", true), root));
+                    () -> ReactDOM.render(withInput(element.dup(), "second", true), root));
             check(isActive(Browser.query(root, "#second")), "The lifecycle-selected focus remains active");
             equal("insert focus ", inserted.toString());
 
@@ -241,8 +244,7 @@ public final class RuntimeParityBrowserTest {
             autofocusProbe(
                     root,
                     () -> ReactDOM.render(
-                            ReactElement.createHostElement("input", null, null, JsPropertyMap.of("autoFocus", true)),
-                            root));
+                            HostElements.create("input", null, null, JsPropertyMap.of("autoFocus", true)), root));
         } finally {
             remove(root);
         }
@@ -256,13 +258,12 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            final var one = ReactElement.createHostElement("input", "one", null, JsPropertyMap.of("id", "first"));
-            final var two = ReactElement.createHostElement("input", "two", null, JsPropertyMap.of("id", "second"));
+            final var one = HostElements.create("input", "one", null, JsPropertyMap.of("id", "first"));
+            final var two = HostElements.create("input", "two", null, JsPropertyMap.of("id", "second"));
             final var hasSecond = Boolean.TRUE.equals(requireInputs().get("second"));
-            return ReactElement.createHostElement(
-                    "div", null, null, JsPropertyMap.of("children", new @Nullable ReactNode[] {
-                        one, hasSecond ? two : null
-                    }));
+            return HostElements.create("div", null, null, JsPropertyMap.of("children", new @Nullable ReactNode[] {
+                one, hasSecond ? two : null
+            }));
         }
 
         @Override
@@ -365,7 +366,7 @@ public final class RuntimeParityBrowserTest {
                 if (2 == i) {
                     props.set("style", JsPropertyMap.of("display", "block"));
                 }
-                parts[i] = ReactElement.createHostElement("div", "part-" + i, ref, props);
+                parts[i] = HostElements.create("div", "part-" + i, ref, props);
             }
         }
         ReactDOM.render(ReactElement.createSuspense(null, ReactNode.of("Loading..."), 500, parts), root);
@@ -407,7 +408,7 @@ public final class RuntimeParityBrowserTest {
             final int[][][] offsets = {{{0, 4}, {3, 9}}, {{3, 5}}};
             for (int i = 0; i < layouts.length; i++) {
                 for (int j = 0; j < offsets[i].length; j++) {
-                    final var editor = ReactElement.createHostElement(
+                    final var editor = HostElements.create(
                             "div",
                             "editor",
                             null,
@@ -416,8 +417,8 @@ public final class RuntimeParityBrowserTest {
                                     true,
                                     "dangerouslySetInnerHTML",
                                     JsPropertyMap.of("__html", layouts[i])));
-                    final var b = ReactElement.createHostElement("section", "b", null, JsPropertyMap.of());
-                    final var c = ReactElement.createHostElement("section", "c", null, JsPropertyMap.of());
+                    final var b = HostElements.create("section", "b", null, JsPropertyMap.of());
+                    final var c = HostElements.create("section", "c", null, JsPropertyMap.of());
                     ReactDOM.render(ReactNode.of(editor, b, c), root);
                     final var target = Browser.query(root, "[contenteditable]");
                     final var points = offsets[i][j];
@@ -446,7 +447,7 @@ public final class RuntimeParityBrowserTest {
             final var inputs = editable
                     ? JsPropertyMap.<@Nullable Object>of(
                             "children",
-                            ReactElement.createHostElement(
+                            HostElements.create(
                                     "div",
                                     null,
                                     null,
@@ -459,9 +460,9 @@ public final class RuntimeParityBrowserTest {
                                             "abcdef")))
                     : JsPropertyMap.<@Nullable Object>of(
                             "dangerouslySetInnerHTML", JsPropertyMap.of("__html", "<input value='abcdef'>"));
-            final var a = ReactElement.createHostElement("section", "a", null, inputs);
-            final var b = ReactElement.createHostElement("section", "b", null, JsPropertyMap.of());
-            final var c = ReactElement.createHostElement("section", "c", null, JsPropertyMap.of());
+            final var a = HostElements.create("section", "a", null, inputs);
+            final var b = HostElements.create("section", "b", null, JsPropertyMap.of());
+            final var c = HostElements.create("section", "c", null, JsPropertyMap.of());
             ReactDOM.render(ReactNode.of(a, b, c), container);
             final var ancestor = container.getFirstElementChild();
             final var target = Browser.query(ancestor, editable ? "[contenteditable]" : "input");
@@ -495,48 +496,48 @@ public final class RuntimeParityBrowserTest {
         final var trace = new StringBuilder();
         final RefConsumer callback = node -> trace.append(null == node ? "detach," : "attach,");
         final var objectRef = JsPropertyMap.<@Nullable Object>of("current", null);
-        ReactDOM.render(ReactElement.createHostElement("span", null, callback, JsPropertyMap.of()), container);
+        ReactDOM.render(HostElements.create("span", null, callback, JsPropertyMap.of()), container);
         final var host = container.getFirstElementChild();
-        ReactDOM.render(ReactElement.createHostElement("span", null, objectRef, JsPropertyMap.of()), container);
+        ReactDOM.render(HostElements.create("span", null, objectRef, JsPropertyMap.of()), container);
         check(Browser.same(host, objectRef.get("current")), "A replacement object ref receives the existing host");
         equal("attach,detach,", trace.toString());
-        ReactDOM.render(ReactElement.createHostElement("span", null, null, JsPropertyMap.of()), container);
+        ReactDOM.render(HostElements.create("span", null, null, JsPropertyMap.of()), container);
         check(null == objectRef.get("current"), "Removing an object ref clears its current value");
         check(host == container.getFirstElementChild(), "Removing a ref does not replace the host");
         ReactDOM.unmountComponentAtNode(container);
     }
 
     private static void hostText(Browser.Element container) {
-        final var host = ReactElement.createHostElement("span", null, null, JsPropertyMap.of("children", "first"));
+        final var host = HostElements.create("span", null, null, JsPropertyMap.of("children", "first"));
         ReactDOM.render(host, container);
         final var element = container.getFirstElementChild();
         final var direct = Objects.requireNonNull(Browser.property(element, "firstChild"));
 
-        ReactDOM.render(host.dup().input("children", ReactNode.of(2)), container);
+        ReactDOM.render(withInput(host.dup(), "children", ReactNode.of(2)), container);
         equal("2", element.getTextContent());
         check(Browser.same(direct, Browser.property(element, "firstChild")), "Updating direct text keeps its DOM node");
 
-        ReactDOM.render(host.dup().input("children", ReactNode.of(ReactNode.of("list"))), container);
+        ReactDOM.render(withInput(host.dup(), "children", ReactNode.of(ReactNode.of("list"))), container);
         final var list = Objects.requireNonNull(Browser.property(element, "firstChild"));
         equal("list", element.getTextContent());
         check(null == Browser.property(direct, "parentNode"), "Array children replace a direct text node");
 
-        ReactDOM.render(host.dup().input("children", "last"), container);
+        ReactDOM.render(withInput(host.dup(), "children", "last"), container);
         equal("last", element.getTextContent());
         check(null == Browser.property(list, "parentNode"), "Direct text replaces array children");
-        ReactDOM.render(host.dup().input("children", ""), container);
+        ReactDOM.render(withInput(host.dup(), "children", ""), container);
         check(null == Browser.property(element, "firstChild"), "Empty direct text produces no DOM child");
         ReactDOM.unmountComponentAtNode(container);
     }
 
     private static ReactElement keyedInput(String key) {
-        return ReactElement.createHostElement("input", key, null, JsPropertyMap.of("defaultValue", key));
+        return HostElements.create("input", key, null, JsPropertyMap.of("defaultValue", key));
     }
 
     private static void keyedAndImplicitSlots(Browser.Element container) {
-        final var implicit = ReactElement.createHostElement(
+        final var implicit = HostElements.create(
                 "input", null, null, JsPropertyMap.of("id", "implicit", "defaultValue", "implicit"));
-        final var explicit = keyedInput("0").input("id", "explicit");
+        final var explicit = withInput(keyedInput("0"), "id", "explicit");
         ReactDOM.render(ReactElement.createFragment(null, implicit, explicit), container);
         final var originalImplicit = Browser.query(container, "#implicit");
         final var originalExplicit = Browser.query(container, "#explicit");
@@ -571,8 +572,7 @@ public final class RuntimeParityBrowserTest {
         final var keyed = ReactElement.createFragment("group", child);
         final var nested = ReactElement.createFragment(null, fragment);
         final var nestedArray = ReactNode.of(ReactNode.of(child));
-        final var sibling =
-                ReactElement.createHostElement("span", "sibling", null, JsPropertyMap.of("children", "sibling"));
+        final var sibling = HostElements.create("span", "sibling", null, JsPropertyMap.of("children", "sibling"));
         final ReactNode[] outputs = {
             child,
             fragment,
@@ -624,7 +624,7 @@ public final class RuntimeParityBrowserTest {
         };
         final var current = new int[1];
         final Supplier<ReactNode> renderList = () -> {
-            final var node = ReactElement.createHostElement(
+            final var node = HostElements.create(
                     "div", null, null, JsPropertyMap.of("children", ReactNode.of(rows[current[0]])));
             sourceAt(node, 23);
             return node;
@@ -692,7 +692,7 @@ public final class RuntimeParityBrowserTest {
         Contexts.register(String.class, "parity", "default");
         final var context = Contexts.get(String.class, "parity");
         final var consumer = context.consumer()
-                .render(value -> ReactElement.createHostElement(
+                .render(value -> HostElements.create(
                         "span",
                         null,
                         null,
@@ -780,9 +780,8 @@ public final class RuntimeParityBrowserTest {
 
     private static void portalReplacement(Browser.Element container, Browser.Element target) {
         final var sibling = Browser.append("aside");
-        final var child =
-                ReactElement.createHostElement("span", null, null, JsPropertyMap.of("children", ReactNode.of("one")));
-        final var next = child.dup().input("children", ReactNode.of("two"));
+        final var child = HostElements.create("span", null, null, JsPropertyMap.of("children", ReactNode.of("one")));
+        final var next = withInput(child.dup(), "children", ReactNode.of("two"));
         try {
             final var portal = ReactDOM.render(ReactDOM.createPortal(child, target), container);
             check(
@@ -850,9 +849,9 @@ public final class RuntimeParityBrowserTest {
 
     private static ReactElement framePortal(
             Browser.Element target, RefConsumer ref, String text, ReactEventHandler child, ReactEventHandler parent) {
-        final var button = ReactElement.createHostElement(
-                "button", null, ref, JsPropertyMap.of("children", text, "onClick", child));
-        return ReactElement.createHostElement(
+        final var button =
+                HostElements.create("button", null, ref, JsPropertyMap.of("children", text, "onClick", child));
+        return HostElements.create(
                 "section",
                 null,
                 null,
@@ -878,19 +877,18 @@ public final class RuntimeParityBrowserTest {
                         "stack",
                         "\n    in " + failureName + owner + "\n    in article" + owner + "\n    in StrictMode" + owner
                                 + "\n    in NamedBoundary")
-                .input("child", (Supplier<ReactNode>) () ->
-                        ReactElement.createStrictMode(ReactElement.createHostElement(
-                                "article",
-                                null,
-                                null,
-                                JsPropertyMap.of(
-                                        "children",
-                                        ReactElement.createSuspense(
-                                                null,
-                                                ReactNode.of("waiting"),
-                                                0,
-                                                commitProbe(probe, trace, "interrupted", false, false),
-                                                ReactElement.createViewElement(failing))))));
+                .input("child", (Supplier<ReactNode>) () -> ReactElement.createStrictMode(HostElements.create(
+                        "article",
+                        null,
+                        null,
+                        JsPropertyMap.of(
+                                "children",
+                                ReactElement.createSuspense(
+                                        null,
+                                        ReactNode.of("waiting"),
+                                        0,
+                                        commitProbe(probe, trace, "interrupted", false, false),
+                                        ReactElement.createViewElement(failing))))));
         ReactDOM.render(element, container);
         equal("fallback", container.getTextContent());
         equal("", trace.toString());
@@ -911,11 +909,10 @@ public final class RuntimeParityBrowserTest {
         final var objectRef = JsPropertyMap.<@Nullable Object>of("current", null);
         final var children = ReactElement.createFragment(
                 null,
-                ReactElement.createHostElement("span", null, childRef, JsPropertyMap.of()),
-                ReactElement.createHostElement("div", null, objectRef, JsPropertyMap.of()),
+                HostElements.create("span", null, childRef, JsPropertyMap.of()),
+                HostElements.create("div", null, objectRef, JsPropertyMap.of()),
                 ReactElement.createViewElement(failure));
-        final var fallback =
-                ReactElement.createHostElement("span", null, fallbackRef, JsPropertyMap.of("children", "fallback"));
+        final var fallback = HostElements.create("span", null, fallbackRef, JsPropertyMap.of("children", "fallback"));
         ReactDOM.render(
                 observedBoundary(children, fallback, error -> {
                     final var message = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(error)
@@ -957,7 +954,7 @@ public final class RuntimeParityBrowserTest {
                 throw new IllegalStateException("Ref parity failure");
             }
         };
-        final var child = ReactElement.createHostElement(
+        final var child = HostElements.create(
                 "section",
                 null,
                 throwingRef,
@@ -974,7 +971,7 @@ public final class RuntimeParityBrowserTest {
                         boundary,
                         trace,
                         "outer",
-                        commitBoundary(boundary, trace, "inner", layout).input("failCatch", true)),
+                        withInput(commitBoundary(boundary, trace, "inner", layout), "failCatch", true)),
                 container);
         equal("mount:layout,unmount:layout,catch:inner,catch:outer,", trace.toString());
         equal("outer", container.getTextContent());
@@ -990,7 +987,7 @@ public final class RuntimeParityBrowserTest {
         trace.setLength(0);
         ReactDOM.render(commitBoundary(boundary, trace, "snapshot", sibling), container);
         ReactDOM.render(
-                commitBoundary(boundary, trace, "snapshot", sibling.dup().input("failSnapshot", true)), container);
+                commitBoundary(boundary, trace, "snapshot", withInput(sibling.dup(), "failSnapshot", true)), container);
         equal("mount:sibling,snapshot:sibling,update:sibling,unmount:sibling,catch:snapshot,", trace.toString());
         equal("snapshot", container.getTextContent());
         ReactDOM.unmountComponentAtNode(container);
@@ -1046,7 +1043,7 @@ public final class RuntimeParityBrowserTest {
                 "Unmount leaves an unowned container intact");
 
         final var callbacks = new int[1];
-        final var host = ReactElement.createHostElement("div", null, null, JsPropertyMap.of("children", "host"));
+        final var host = HostElements.create("div", null, null, JsPropertyMap.of("children", "host"));
         final var callback = rootCallback(receiver -> {
             check(receiver == container.getFirstElementChild(), "The root callback receives the committed host");
             callbacks[0]++;
@@ -1071,13 +1068,13 @@ public final class RuntimeParityBrowserTest {
         final var firstView = ReactDOM.render(first, container);
         check(firstView instanceof Counter, "A root view render returns the mounted instance");
         final var firstViewHost = container.getFirstElementChild();
-        final var next = first.dup().input("label", "next");
+        final var next = withInput(first.dup(), "label", "next");
         next.setKey("B");
         final var nextView = ReactDOM.render(next, container);
         check(firstView != nextView, "A changed root key replaces the view");
         check(firstViewHost != container.getFirstElementChild(), "A changed root key replaces the host");
         check(
-                nextView == ReactDOM.render(next.dup().input("label", "last"), container),
+                nextView == ReactDOM.render(withInput(next.dup(), "label", "last"), container),
                 "A retained key preserves the view");
         equal(
                 "render:first0,mount:first0,render:next0,unmount:first0,mount:next0,render:last0,snapshot:next:next0,update:next:last0,",
@@ -1162,7 +1159,7 @@ public final class RuntimeParityBrowserTest {
     private static void mountWithinBatch(Browser.Element container, Browser.Element target) {
         final var trace = new StringBuilder();
         final ViewConstructorFunction type = Counter::new;
-        final var element = counter(type, trace, target, value -> {}, "mount").input("countOnMount", 1);
+        final var element = withInput(counter(type, trace, target, value -> {}, "mount"), "countOnMount", 1);
         ReactDOM.render(ReactNode.of("before"), container);
         ReactDOM.batchedUpdates(() -> {
             ReactDOM.render(ReactNode.of("after"), container);
@@ -1257,10 +1254,10 @@ public final class RuntimeParityBrowserTest {
                 .input("handler", firstHandler);
         child.setKey("view");
         Js.<JsPropertyMap<Object>>uncheckedCast(child).set("ref", firstRef);
-        final var sibling = ReactElement.createHostElement("span", "sibling", null, JsPropertyMap.of());
+        final var sibling = HostElements.create("span", "sibling", null, JsPropertyMap.of());
         ReactDOM.render(ReactNode.of(child, sibling), container);
         final var host = container.getFirstElementChild();
-        final var next = child.dup().input("text", "second").input("handler", secondHandler);
+        final var next = withInput(withInput(child.dup(), "text", "second"), "handler", secondHandler);
         Js.<JsPropertyMap<Object>>uncheckedCast(next).set("ref", secondRef);
         ReactDOM.render(ReactNode.of(next, sibling), container);
         final var probe = Objects.requireNonNull(mounted[0]);
@@ -1274,11 +1271,11 @@ public final class RuntimeParityBrowserTest {
         equal("second:2", container.getTextContent());
         equal("render,predicate,predicate,render,", trace.toString());
 
-        final var approved = next.dup().input("text", "third").input("render", true);
+        final var approved = withInput(withInput(next.dup(), "text", "third"), "render", true);
         ReactDOM.render(ReactNode.of(approved, sibling), container);
         equal("third:2", container.getTextContent());
         equal("render,predicate,predicate,render,predicate,render,", trace.toString());
-        ReactDOM.render(ReactNode.of(sibling, approved.dup().input("render", false)), container);
+        ReactDOM.render(ReactNode.of(sibling, withInput(approved.dup(), "render", false)), container);
         check(host == container.getFirstElementChild(), "Moving a sibling keeps its host node");
         equal("third:2", container.getTextContent());
         equal("attach:first,detach:first,attach:second,", refTrace.toString());
@@ -1289,9 +1286,7 @@ public final class RuntimeParityBrowserTest {
         final var trace = new StringBuilder();
         final var mounted = new OutputProbe[1];
         final boolean[] fail = {false};
-        final ReactNode[] output = {
-            ReactElement.createHostElement("em", null, null, JsPropertyMap.of("children", "old"))
-        };
+        final ReactNode[] output = {HostElements.create("em", null, null, JsPropertyMap.of("children", "old"))};
         final ViewConstructorFunction probe = constructible(inputs -> {
             final var instance = new OutputProbe(inputs);
             mounted[0] = instance;
@@ -1315,8 +1310,8 @@ public final class RuntimeParityBrowserTest {
 
         final var refTrace = new StringBuilder();
         final RefConsumer ref = node -> refTrace.append(null == node ? "detach," : "attach,");
-        output[0] = ReactNode.of(
-                ReactElement.createHostElement("b", null, ref, JsPropertyMap.of("children", "new")), DOM.i("extra"));
+        output[0] =
+                ReactNode.of(HostElements.create("b", null, ref, JsPropertyMap.of("children", "new")), DOM.i("extra"));
         instance.forceUpdate();
         equal("prefixnewextrasuffixoutside", container.getTextContent());
         check(prefix == Browser.query(container, "article span"), "Descendant placement preserves the preceding host");
@@ -1409,8 +1404,7 @@ public final class RuntimeParityBrowserTest {
                                 .append(','));
             }
         };
-        ReactDOM.render(
-                ReactElement.createHostElement("button", null, null, JsPropertyMap.of("onClick", onClick)), trigger);
+        ReactDOM.render(HostElements.create("button", null, null, JsPropertyMap.of("onClick", onClick)), trigger);
         final var children = slowChildren(visits, attached, () -> {
             observed[0] = 0 < visits[0]
                     && visits[0] < SLOW_CHILDREN
@@ -1477,7 +1471,7 @@ public final class RuntimeParityBrowserTest {
     }
 
     private static ReactElement clickButton(int count, ReactEventHandler handler) {
-        return ReactElement.createHostElement(
+        return HostElements.create(
                 "button", null, null, JsPropertyMap.of("onClick", handler, "children", ReactNode.of(count)));
     }
 
@@ -1523,7 +1517,7 @@ public final class RuntimeParityBrowserTest {
         @Override
         public ReactNode render() {
             ((Runnable) Objects.requireNonNull(requireInputs().get("work"))).run();
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "span", null, requireInputs().get("refCallback"), JsPropertyMap.of("children", ReactNode.of("x")));
         }
     }
@@ -1553,9 +1547,9 @@ public final class RuntimeParityBrowserTest {
             check(ReactDOM.unmountComponentAtNode(fragment), "The fragment root unmounts");
             equal("", Browser.string(Browser.property(fragment, "textContent")));
 
-            final var body = ReactElement.createHostElement(
-                    "body", null, null, JsPropertyMap.of("children", ReactNode.of("document")));
-            final var html = ReactElement.createHostElement("html", null, null, JsPropertyMap.of("children", body));
+            final var body =
+                    HostElements.create("body", null, null, JsPropertyMap.of("children", ReactNode.of("document")));
+            final var html = HostElements.create("html", null, null, JsPropertyMap.of("children", body));
             ReactDOM.render(html, document);
             equal("document", Browser.query(document, "body").getTextContent());
             check(ReactDOM.unmountComponentAtNode(document), "The document root unmounts");
@@ -1665,8 +1659,8 @@ public final class RuntimeParityBrowserTest {
         final var child = ReactElement.createViewElement(constructible(SuspendingView::new))
                 .input("ready", (BooleanSupplier) () -> ready[0])
                 .input("pending", pending);
-        final var inner = ReactElement.createSuspense(null, null, 100, child).input("maxDuration", 100);
-        inner.inputs().delete("fallback");
+        final var inner = withInput(ReactElement.createSuspense(null, null, 100, child), "maxDuration", 100);
+        inputs(inner).delete("fallback");
         final var outer = ReactElement.createSuspense(null, ReactNode.of("outer"), 0, inner);
         final Runnable cleanup = null == root ? () -> remove(container) : () -> root.unmount(container::remove);
         try {
@@ -1708,9 +1702,9 @@ public final class RuntimeParityBrowserTest {
                         return ready[0];
                     })
                     .input("pending", pending);
-            final var branch = ReactElement.createSuspense("branch-" + index, null, timeout, child)
-                    .input("maxDuration", timeout);
-            branch.inputs().delete("fallback");
+            final var branch = withInput(
+                    ReactElement.createSuspense("branch-" + index, null, timeout, child), "maxDuration", timeout);
+            inputs(branch).delete("fallback");
             branches[i] = branch;
         }
         root.render(ReactElement.createSuspense(null, ReactNode.of("waiting"), 0, branches));
@@ -1739,8 +1733,10 @@ public final class RuntimeParityBrowserTest {
             final var child = ReactElement.createViewElement(childType)
                     .input("ready", (BooleanSupplier) () -> ready[index])
                     .input("pending", pending);
-            branches[i] = ReactElement.createSuspense("branch-" + i, ReactNode.of("waiting-" + i), 0, child)
-                    .input("maxDuration", 0);
+            branches[i] = withInput(
+                    ReactElement.createSuspense("branch-" + i, ReactNode.of("waiting-" + i), 0, child),
+                    "maxDuration",
+                    0);
         }
         root.render(ReactElement.createFragment(null, branches));
         return Browser.until(() -> "waiting-0waiting-1".equals(container.getTextContent()), 5000, 25, "Both fallbacks")
@@ -1795,15 +1791,17 @@ public final class RuntimeParityBrowserTest {
         final var middleRendered = new boolean[1];
         final var middleAttached = new boolean[1];
         final RefConsumer ref = value -> middleAttached[0] = null != value;
-        final var host = ReactElement.createHostElement("span", null, ref, JsPropertyMap.of("children", "middle"));
+        final var host = HostElements.create("span", null, ref, JsPropertyMap.of("children", "middle"));
         final var middle = ReactElement.createViewElement(type).input("output", (Supplier<ReactNode>) () -> {
             middleRendered[0] = true;
             return host;
         });
         middle.setKey("middle");
-        root.render(ReactElement.createSuspense(
-                        null, ReactNode.of("waiting"), 0, pendingChildren[0], middle, pendingChildren[1])
-                .input("maxDuration", 0));
+        root.render(withInput(
+                ReactElement.createSuspense(
+                        null, ReactNode.of("waiting"), 0, pendingChildren[0], middle, pendingChildren[1]),
+                "maxDuration",
+                0));
         return Browser.until(() -> "waiting".equals(container.getTextContent()), 5000, 25, "Shared fallback")
                 .then(ignored -> {
                     check(middleRendered[0], "A healthy sibling renders after suspension");
@@ -1842,7 +1840,7 @@ public final class RuntimeParityBrowserTest {
                 .input("ready", (BooleanSupplier) () -> false)
                 .input("pending", pending);
         final var suspense = ReactElement.createSuspense(null, null, 0, child);
-        suspense.inputs().delete("fallback");
+        inputs(suspense).delete("fallback");
         final var caught = new JsError[1];
         final var boundary = observedBoundary(suspense, ReactNode.of("recovered"), error -> caught[0] = error);
         final Runnable cleanup = null == root ? () -> remove(container) : () -> root.unmount(container::remove);
@@ -1877,8 +1875,8 @@ public final class RuntimeParityBrowserTest {
     private static BrowserPromise renderFailureSiblings(boolean concurrent, boolean production) {
         final var container = Browser.append("div");
         final var root = concurrent ? ReactDOM.createRoot(container) : null;
-        final var oldSpan = ReactElement.createHostElement("span", "host", null, JsPropertyMap.of("children", "old"));
-        final var replacement = oldSpan.dup().input("children", "recovered");
+        final var oldSpan = HostElements.create("span", "host", null, JsPropertyMap.of("children", "old"));
+        final var replacement = withInput(oldSpan.dup(), "children", "recovered");
         final var siblingVisits = new int[1];
         final var logged = new int[1];
         final var catchTrace = new StringBuilder();
@@ -1894,9 +1892,10 @@ public final class RuntimeParityBrowserTest {
             siblingVisits[0]++;
             return ReactNode.of("uncommitted");
         });
-        final var failing = initial.dup()
-                .input("child", ReactNode.of(first, oldSpan, sibling, second))
-                .input("onError", (Consumer<JsError>) error -> {
+        final var failing = withInput(
+                withInput(initial.dup(), "child", ReactNode.of(first, oldSpan, sibling, second)),
+                "onError",
+                (Consumer<JsError>) error -> {
                     final var message = Browser.string(Browser.property(error, "message"));
                     catchTrace.append(message.endsWith("first sibling parity failure") ? "first," : "second,");
                 });
@@ -2012,11 +2011,11 @@ public final class RuntimeParityBrowserTest {
         };
         final var expected = thrownBy(fail);
         final var child = ReactElement.createViewElement(constructible(LoggingFailureProbe::new));
-        final var broken = child.dup().input(commit ? "failUpdate" : "failRender", fail);
+        final var broken = withInput(child.dup(), commit ? "failUpdate" : "failRender", fail);
         final var received = new JsError[1];
         final var initial =
                 caught ? observedBoundary(child, ReactNode.of("handled"), error -> received[0] = error) : child;
-        final var changed = caught ? initial.dup().input("child", broken) : broken;
+        final var changed = caught ? withInput(initial.dup(), "child", broken) : broken;
         ReactDOM.render(initial, container);
         equal("before", container.getTextContent());
         final var loggerFailure = nextUncaughtError("Broken console parity failure");
@@ -2128,11 +2127,10 @@ public final class RuntimeParityBrowserTest {
         final var initial = ReactElement.createViewElement(type).input("child", ReactNode.of("before"));
         final ReactEventHandler onClick =
                 event -> Objects.requireNonNull(parent[0]).fail(failure);
-        ReactDOM.render(
-                ReactElement.createHostElement("button", null, null, JsPropertyMap.of("onClick", onClick)), trigger);
+        ReactDOM.render(HostElements.create("button", null, null, JsPropertyMap.of("onClick", onClick)), trigger);
         return Browser.callback(done -> root.render(initial, done::run))
                 .then(ignored -> {
-                    root.render(initial.dup().input("hidden", true));
+                    root.render(withInput(initial.dup(), "hidden", true));
                     Browser.query(trigger, "button").click();
                     return Browser.until(
                             () -> "hidden".equals(container.getTextContent()), 5000, 25, "Lower priority recovery");
@@ -2176,7 +2174,7 @@ public final class RuntimeParityBrowserTest {
         final var child = ReactElement.createViewElement(constructible(SuspendingView::new))
                 .input("ready", (BooleanSupplier) () -> ready[0])
                 .input("pending", pending);
-        final var input = ReactElement.createHostElement(
+        final var input = HostElements.create(
                 "input", null, null, JsPropertyMap.of("style", JsPropertyMap.of("display", "inline-block")));
         try {
             render.accept(ReactElement.createSuspense(
@@ -2204,15 +2202,17 @@ public final class RuntimeParityBrowserTest {
                         final var text = Browser.property(inputHost, "nextSibling");
                         trace.setLength(0);
                         ready[0] = false;
-                        final var suspended = ReactElement.createSuspense(
+                        final var suspended = withInput(
+                                ReactElement.createSuspense(
                                         null,
                                         ReactNode.of("waiting"),
                                         0,
                                         counter(counterType, trace, container, ref, "B"),
                                         input,
                                         ReactNode.of("static"),
-                                        child.dup())
-                                .input("maxDuration", 0);
+                                        child.dup()),
+                                "maxDuration",
+                                0);
                         render.accept(suspended);
                         return Browser.until(
                                         () -> container.getTextContent().endsWith("waiting"),
@@ -2227,7 +2227,8 @@ public final class RuntimeParityBrowserTest {
                                             concurrent ? "" : "snapshot:A:A7staticready,update:A:B7static,",
                                             trace.toString().replace("render:B7,", ""));
                                     if (!concurrent) {
-                                        render.accept(suspended.dup().input("fallback", ReactNode.of("still waiting")));
+                                        render.accept(
+                                                withInput(suspended.dup(), "fallback", ReactNode.of("still waiting")));
                                         equal("B7still waiting", container.getTextContent());
                                         equal("none", Browser.inlineStyle(inputHost, "display"));
                                     }
@@ -2291,8 +2292,7 @@ public final class RuntimeParityBrowserTest {
             }
             return DOM.span("step:" + step);
         });
-        root.render(ReactElement.createSuspense(null, DOM.strong("waiting"), 0, child)
-                .input("maxDuration", 0));
+        root.render(withInput(ReactElement.createSuspense(null, DOM.strong("waiting"), 0, child), "maxDuration", 0));
         return Browser.until(() -> "step:1".equals(container.getTextContent()), 5000, 25, "Primary mounts")
                 .then(ignored -> {
                     Objects.requireNonNull(mounted[0]).setStep(2);
@@ -2361,24 +2361,26 @@ public final class RuntimeParityBrowserTest {
                     .input("tag", "span")
                     .input("trace", primaryTrace);
             counter.setKey("primary");
-            final var sibling = ReactElement.createHostElement("em", "sibling", null, JsPropertyMap.of());
+            final var sibling = HostElements.create("em", "sibling", null, JsPropertyMap.of());
             final var loading = ReactElement.createViewElement(fallbackType)
                     .input("tag", "b")
                     .input("trace", fallbackTrace);
             ReactDOM.render(
-                    (nested
+                    withInput(
+                            (nested
                                     ? ReactElement.createSuspense(
                                             null,
                                             loading,
                                             0,
                                             gate,
-                                            ReactElement.createHostElement(
+                                            HostElements.create(
                                                     "section",
                                                     "wrapper",
                                                     null,
                                                     JsPropertyMap.of("children", new ReactNode[] {counter, sibling})))
-                                    : ReactElement.createSuspense(null, loading, 0, counter, sibling, gate))
-                            .input("maxDuration", 0),
+                                    : ReactElement.createSuspense(null, loading, 0, counter, sibling, gate)),
+                            "maxDuration",
+                            0),
                     container);
         };
         try {
@@ -2489,8 +2491,8 @@ public final class RuntimeParityBrowserTest {
                 .input("ready", (BooleanSupplier) () -> false)
                 .input("pending", pending);
         final var nested = ReactElement.createSuspense(null, ReactNode.of("nested"), 0, previouslyUnmounted);
-        render.accept(ReactElement.createSuspense(null, ReactNode.of("abandoned"), 0, nested, child)
-                .input("maxDuration", 0));
+        render.accept(withInput(
+                ReactElement.createSuspense(null, ReactNode.of("abandoned"), 0, nested, child), "maxDuration", 0));
         return Browser.until(() -> "abandoned".equals(container.getTextContent()), 5000, 25, "Outer fallback mounts")
                 .then(ignored -> {
                     equal(concurrent ? "" : "mount:primary,", trace.toString());
@@ -2545,9 +2547,8 @@ public final class RuntimeParityBrowserTest {
                     }
 
                     final var second = Browser.callback(callback -> resolve[1] = callback);
-                    final var replacement = child.dup()
-                            .input("ready", (BooleanSupplier) () -> ready[1])
-                            .input("pending", second);
+                    final var replacement = withInput(
+                            withInput(child.dup(), "ready", (BooleanSupplier) () -> ready[1]), "pending", second);
                     root.render(
                             pendingBoundary("replacement", replacement, "replaced"),
                             () -> callbacks
@@ -2599,8 +2600,7 @@ public final class RuntimeParityBrowserTest {
                         .append(container.getTextContent())
                         .append(','));
         final ReactEventHandler click = event -> replace.run();
-        ReactDOM.render(
-                ReactElement.createHostElement("button", null, null, JsPropertyMap.of("onClick", click)), trigger);
+        ReactDOM.render(HostElements.create("button", null, null, JsPropertyMap.of("onClick", click)), trigger);
         root.render(pendingBoundary("original", child, "initial"));
         return Browser.until(() -> "original".equals(container.getTextContent()), 5000, 25, "Original fallback")
                 .then(ignored -> {
@@ -2684,8 +2684,10 @@ public final class RuntimeParityBrowserTest {
     }
 
     private static ReactElement pendingBoundary(String fallback, ReactElement child, String description) {
-        return ReactElement.createSuspense(null, ReactNode.of(fallback), 0, child, ReactNode.of(description))
-                .input("maxDuration", 0);
+        return withInput(
+                ReactElement.createSuspense(null, ReactNode.of(fallback), 0, child, ReactNode.of(description)),
+                "maxDuration",
+                0);
     }
 
     private static BrowserPromise rejectedSuspense() {
@@ -2699,8 +2701,8 @@ public final class RuntimeParityBrowserTest {
                 .input("ready", (BooleanSupplier) () -> rejected[0])
                 .input("pending", pending)
                 .input("failWhenReady", true);
-        final var suspense = ReactElement.createSuspense(null, ReactNode.of("waiting"), 0, child)
-                .input("maxDuration", 0);
+        final var suspense =
+                withInput(ReactElement.createSuspense(null, ReactNode.of("waiting"), 0, child), "maxDuration", 0);
         root.render(commitBoundary(constructible(CommitBoundary::new), trace, "rejected", suspense));
         return Browser.until(() -> "waiting".equals(container.getTextContent()), 5000, 25, "Rejection fallback")
                 .then(ignored -> {
@@ -2763,7 +2765,7 @@ public final class RuntimeParityBrowserTest {
         public ReactNode render() {
             final var value = String.valueOf(requireInputs().get("label")) + _count;
             trace().append("render:").append(value).append(',');
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "span",
                     null,
                     requireInputs().get("refCallback"),
@@ -3035,7 +3037,7 @@ public final class RuntimeParityBrowserTest {
 
         @Override
         public ReactNode render() {
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     (String) Objects.requireNonNull(requireInputs().get("tag")),
                     null,
                     null,

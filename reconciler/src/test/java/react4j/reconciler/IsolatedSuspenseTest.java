@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -91,9 +93,8 @@ public final class IsolatedSuspenseTest {
         final var pending = new IsolatedWrappedViewsTest.Pending();
         final boolean[] ready = {true};
         final var gate = s.wrapper(() -> ready[0] ? host("i", null, null) : Reconciler.suspend(pending), null);
-        final var initial =
-                FixtureElement.withRef(host("span", "retained", portal).input("prop", "before"), (Ref)
-                        value -> refs.add(null == value ? "detach old" : "attach old"));
+        final var initial = FixtureElement.withRef(withInput(host("span", "retained", portal), "prop", "before"), (Ref)
+                value -> refs.add(null == value ? "detach old" : "attach old"));
         s.render(s.boundary(0, ReactNode.of("waiting"), array(initial, gate)));
         rootShape(s.root, "span[before](),i()");
         rootShape(target, "em()");
@@ -103,9 +104,8 @@ public final class IsolatedSuspenseTest {
 
         refs.clear();
         ready[0] = false;
-        final var updated =
-                FixtureElement.withRef(host("span", "retained", null).input("prop", "after"), (Ref)
-                        value -> refs.add(null == value ? "detach new" : "attach new"));
+        final var updated = FixtureElement.withRef(withInput(host("span", "retained", null), "prop", "after"), (Ref)
+                value -> refs.add(null == value ? "detach new" : "attach new"));
         s.render(s.boundary(0, ReactNode.of("waiting"), array(updated, gate.dup())));
         s.visible("waiting");
         equal("before", props(committedHost).get("prop"));
@@ -212,7 +212,7 @@ public final class IsolatedSuspenseTest {
                 final var lazy = FixtureElement.withType(
                         host("i", null, null),
                         FixtureValues.of("$$typeof", React.Lazy, "_status", -1, "_ctor", (Loader) () -> pending));
-                lazy.input("name", "Hi").input("scenario", s).input("mode", "text");
+                withInput(withInput(withInput(lazy, "name", "Hi"), "scenario", s), "mode", "text");
                 s.render(s.boundary(5000, "Loading...", lazy));
                 s.yields("Loading...");
                 s.visible("Loading...");
@@ -222,9 +222,9 @@ public final class IsolatedSuspenseTest {
                 s.visible("Hi");
             }
             case 4 -> {
-                final var inner = ReactElement.createSuspense(null, null, 100, s.async("Hi", 5000))
-                        .input("maxDuration", 100);
-                inner.inputs().delete("fallback");
+                final var inner = withInput(
+                        ReactElement.createSuspense(null, null, 100, s.async("Hi", 5000)), "maxDuration", 100);
+                inputs(inner).delete("fallback");
                 s.render(s.boundary(5000, "Loading...", inner));
                 s.yields("Suspend! [Hi]", "Loading...");
                 s.time(1000);
@@ -240,7 +240,7 @@ public final class IsolatedSuspenseTest {
             }
             case 5 -> {
                 final var tree = ReactElement.createSuspense(null, null, 5000, s.async("Hi", 1000));
-                tree.inputs().delete("fallback");
+                inputs(tree).delete("fallback");
                 s.root.render(tree, null);
                 captureWarnings(() -> {
                     try {
@@ -469,7 +469,7 @@ public final class IsolatedSuspenseTest {
 
         ReactNode logText(String text) {
             lines.add(text);
-            return noop ? host("span", null, null).input("prop", text) : ReactNode.of(text);
+            return noop ? withInput(host("span", null, null), "prop", text) : ReactNode.of(text);
         }
 
         ReactNode read(String text, int delay) {
@@ -534,7 +534,7 @@ public final class IsolatedSuspenseTest {
         }
 
         ReactElement boundary(int duration, ReactNode fallback, ReactNode child) {
-            return ReactElement.createSuspense(null, fallback, duration, child).input("maxDuration", duration);
+            return withInput(ReactElement.createSuspense(null, fallback, duration, child), "maxDuration", duration);
         }
 
         void time(int milliseconds) {
@@ -615,8 +615,8 @@ public final class IsolatedSuspenseTest {
 
         @Override
         public ReactNode render() {
-            return host("span", null, Objects.requireNonNull(_scenario).logText("A"))
-                    .input("hidden", true);
+            return withInput(
+                    host("span", null, Objects.requireNonNull(_scenario).logText("A")), "hidden", true);
         }
     }
 

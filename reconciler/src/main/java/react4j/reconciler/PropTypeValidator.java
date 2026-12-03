@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
+
 import java.util.HashSet;
 import java.util.Set;
 import jsinterop.annotations.JsFunction;
@@ -43,7 +45,7 @@ final class PropTypeValidator {
             final var spec = ClassComponent.properties(type);
             final var name = ClassComponent.name(type);
             final var definitions = spec.get("propTypes");
-            check(definitions, element.inputs(), "prop", name, stack);
+            check(definitions, inputs(element), "prop", name, stack);
             if (!RuntimeValues.truthy(definitions)
                     && !"undefined".equals(RuntimeValues.typeof(RuntimeValues.get(spec, "PropTypes")))
                     && !_warnedCapitalizedTypes) {

@@ -12,6 +12,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
@@ -101,9 +102,7 @@ public final class ChildReconciliationTest {
                 }
             }
             final var prepared = 0 == kind ? ReactNode.of(children) : DomRootBrowserTest.iterable(children, 2 == kind);
-            ReactDOM.render(
-                    ReactElement.createHostElement("div", null, null, JsPropertyMap.of("children", prepared)),
-                    container);
+            ReactDOM.render(HostElements.create("div", null, null, JsPropertyMap.of("children", prepared)), container);
             var host = container.getFirstElementChild().getFirstElementChild();
             for (int i = 0; i < children.length; i++) {
                 final var key = order.substring(i, i + 1);

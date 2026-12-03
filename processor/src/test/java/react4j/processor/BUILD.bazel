@@ -133,6 +133,7 @@ java_testng(
     jvm_flags = _FLAGS,
     test_class = "react4j.processor.React4jProcessorTest",
     test_methods = [
+        "react4j.processor.React4jProcessorTest.applicationCannotUseRawElementInputs",
         "react4j.processor.React4jProcessorTest.processCompileWithWarnings",
         "react4j.processor.React4jProcessorTest.processFailedCompile",
         "react4j.processor.React4jProcessorTest.processFailedCompileInheritedPackageAccessFieldInDifferentPackage",

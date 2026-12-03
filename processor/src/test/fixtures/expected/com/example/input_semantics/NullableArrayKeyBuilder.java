@@ -2,7 +2,6 @@ package com.example.input_semantics;
 
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -11,6 +10,7 @@ import react4j.InputKeyGenerator;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.InputKeys;
 
 @NullMarked
@@ -52,7 +52,7 @@ final class NullableArrayKeyBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_NullableArrayKeyView.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_NullableArrayKeyView.Factory.TYPE );
 
     @Override
     @Contract(
@@ -68,8 +68,7 @@ final class NullableArrayKeyBuilder {
         pure = true
     )
     public final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      _element.setKey(InputKeys.frame($keyGenerator_values.getKey(Js.<@Nullable String @Nullable []>uncheckedCast(inputs.get(React4j_NullableArrayKeyView.Inputs.values)))) + (React.enableViewNames() ? "_NullableArrayKeyView_d2db0654" : NullableArrayKeyView.class.getName()));
+      _element.setKey(InputKeys.frame($keyGenerator_values.getKey(Js.<@Nullable String @Nullable []>uncheckedCast(_element.input( React4j_NullableArrayKeyView.Inputs.values )))) + (React.enableViewNames() ? "_NullableArrayKeyView_d2db0654" : NullableArrayKeyView.class.getName()));
       return _element;
     }
   }

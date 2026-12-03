@@ -18,6 +18,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -200,12 +201,12 @@ public final class MemoryBrowserTest {
 
     private static void persistentVisibility(MemoryRenderer memory) {
         final var root = memory.createPersistentRoot(false);
-        final var label = ReactElement.createHostElement("label", null, null, JsPropertyMap.of());
+        final var label = HostElements.create("label", null, null, JsPropertyMap.of());
         final var context = new Context<String>();
         final BrowserPromise pending = Js.uncheckedCast(JsPropertyMap.of("then", (Reconciler.Task) () -> {}));
         final var ready = context.consumer().render(value -> ReactNode.of("ready"));
         final var waiting = context.consumer().render(value -> RuntimeParityBrowserTest.throwPending(pending));
-        final var spinner = ReactElement.createHostElement("spinner", null, null, JsPropertyMap.of());
+        final var spinner = HostElements.create("spinner", null, null, JsPropertyMap.of());
         final var primary =
                 hostWithChildren(ReactElement.createSuspense(null, spinner, 100, label, ReactNode.of("text"), ready));
         root.render(primary, null);
@@ -230,14 +231,14 @@ public final class MemoryBrowserTest {
         final var root = memory.createPersistentRoot(false);
         final ViewConstructorFunction boundary = CommitBoundary::new;
         final var seen = new StringBuilder();
-        final var good = ReactElement.createHostElement("leaf", "good", null, JsPropertyMap.of("children", "good"));
+        final var good = HostElements.create("leaf", "good", null, JsPropertyMap.of("children", "good"));
         root.render(
                 hostWithChildren(ReactElement.createViewElement(boundary)
                         .input("child", good)
                         .input("seen", seen)),
                 null);
         final var original = children(children(root.getContainer())[0]);
-        final var bad = ReactElement.createHostElement(
+        final var bad = HostElements.create(
                 "leaf",
                 "bad",
                 (HostRef) value -> {
@@ -259,7 +260,7 @@ public final class MemoryBrowserTest {
 
     private static void iterableChildren(MemoryRenderer memory) {
         final var root = memory.createRoot(false);
-        final var keyed = ReactElement.createHostElement("keyed", "same", null, JsPropertyMap.of());
+        final var keyed = HostElements.create("keyed", "same", null, JsPropertyMap.of());
         final var warnings = OriginalHostCasesBrowserTest.captureWarnings(
                 () -> root.render(hostWithChildren(iterable(iterable("first"), keyed, keyed)), null));
         final var rendered = children(children(root.getContainer())[0]);
@@ -322,7 +323,7 @@ public final class MemoryBrowserTest {
     }
 
     private static ReactElement hostWithChildren(Object children) {
-        return ReactElement.createHostElement("parent", null, null, JsPropertyMap.of("children", children));
+        return HostElements.create("parent", null, null, JsPropertyMap.of("children", children));
     }
 
     private static boolean hidden(Object instance) {
@@ -345,11 +346,9 @@ public final class MemoryBrowserTest {
         final var root = memory.createPersistentRoot(false);
         final var target = memory.createPersistentRoot(false);
         final var nestedTarget = memory.createPersistentRoot(false);
-        final var stable = ReactElement.createHostElement("stable", "stable", null, JsPropertyMap.of());
-        final var oldBranch =
-                ReactElement.createHostElement("branch", "branch", null, JsPropertyMap.of("children", "old"));
-        final var newBranch =
-                ReactElement.createHostElement("branch", "branch", null, JsPropertyMap.of("children", "new"));
+        final var stable = HostElements.create("stable", "stable", null, JsPropertyMap.of());
+        final var oldBranch = HostElements.create("branch", "branch", null, JsPropertyMap.of("children", "old"));
+        final var newBranch = HostElements.create("branch", "branch", null, JsPropertyMap.of("children", "new"));
         final var portal = memory.createPortal(
                 ReactElement.createFragment(null, oldBranch, memory.createPortal(oldBranch, nestedTarget, "nested")),
                 target,
@@ -392,8 +391,8 @@ public final class MemoryBrowserTest {
         Js.<JsPropertyMap<Object>>uncheckedCast(factory).set("displayName", "OffscreenView");
         final var content =
                 ReactElement.createViewElement(factory).input("yield", (Reconciler.Task) () -> scheduler.paused = true);
-        final var shell = ReactElement.createHostElement(
-                "shell", null, null, JsPropertyMap.of("hidden", true, "children", content));
+        final var shell =
+                HostElements.create("shell", null, null, JsPropertyMap.of("hidden", true, "children", content));
         final var observer = new PerformanceObserver(() -> {});
         observer.observe(JsPropertyMap.of("entryTypes", new String[] {"measure"}));
         try {
@@ -424,8 +423,7 @@ public final class MemoryBrowserTest {
         observer.observe(JsPropertyMap.of("entryTypes", new String[] {"measure"}));
         try {
             final var root = memory.createRoot(true);
-            root.render(
-                    ReactElement.createHostElement("item", null, null, JsPropertyMap.of("children", "content")), null);
+            root.render(HostElements.create("item", null, null, JsPropertyMap.of("children", "content")), null);
             scheduler.time = 6_000;
             scheduler.flush();
             final var names = new ArrayList<String>();
@@ -585,7 +583,7 @@ public final class MemoryBrowserTest {
             Js.<Reconciler.Task>uncheckedCast(
                             Objects.requireNonNull(requireInputs().get("yield")))
                     .run();
-            return ReactElement.createHostElement("leaf", null, null, JsPropertyMap.of("children", "offscreen"));
+            return HostElements.create("leaf", null, null, JsPropertyMap.of("children", "offscreen"));
         }
     }
 
@@ -599,7 +597,7 @@ public final class MemoryBrowserTest {
 
         @Override
         public ReactElement render() {
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "item", null, null, JsPropertyMap.of("children", _updated ? "updated" : "initial"));
         }
 

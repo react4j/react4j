@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
 import static react4j.reconciler.Reconciler.CONTEXT_TYPE;
 import static react4j.reconciler.Reconciler.DEVELOPMENT;
 import static react4j.reconciler.Reconciler.NO_CHILDREN;
@@ -93,7 +94,7 @@ final class ChildReconciler {
                 if (DEVELOPMENT) {
                     validateFragmentProps(parent, fragment);
                 }
-                content = RuntimeValues.nodeValue(fragment.inputs().get("children"));
+                content = RuntimeValues.nodeValue(inputs(fragment).get("children"));
                 element = ReactElement.isElement(content);
             }
         }
@@ -270,7 +271,7 @@ final class ChildReconciler {
             return;
         }
         CHECKED_FRAGMENT_PROPS.set(fragment, true);
-        for (final var name : RuntimeValues.objectKeys(fragment.inputs())) {
+        for (final var name : RuntimeValues.objectKeys(inputs(fragment))) {
             if (!"children".equals(name) && !"key".equals(name)) {
                 consoleError("Warning: Invalid prop `" + name + "` supplied to `React.Fragment`. React.Fragment"
                         + " can only have `key` and `children` props." + RenderFailure.stackFrom(parent));

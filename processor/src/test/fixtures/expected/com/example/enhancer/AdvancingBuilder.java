@@ -8,6 +8,7 @@ import org.jspecify.annotations.NullMarked;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -58,7 +59,7 @@ public final class AdvancingBuilder {
   }
 
   private static class Builder<T extends AtomicInteger> implements Step1<T>, Step2<T> {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_AdvancingView.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_AdvancingView.Factory.TYPE );
 
     @Override
     @Contract(

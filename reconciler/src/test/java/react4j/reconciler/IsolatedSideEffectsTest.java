@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -119,9 +120,9 @@ public final class IsolatedSideEffectsTest {
                 f.expect("div(div(span[World]()),span[Yo]())");
             }
             case 9 -> {
-                f.render(() -> div(div(f.view(() -> span("foo"))).input("hidden", true)));
+                f.render(() -> div(withInput(div(f.view(() -> span("foo"))), "hidden", true)));
                 hiddenChild(f, true, "foo");
-                f.root.render(f.view(() -> div(div(f.view(() -> span("bar"))).input("hidden", true))), null);
+                f.root.render(f.view(() -> div(withInput(div(f.view(() -> span("bar"))), "hidden", true))), null);
                 partial(f, 4);
                 hiddenChild(f, true, "foo");
                 f.harness.flush();
@@ -130,7 +131,7 @@ public final class IsolatedSideEffectsTest {
             case 10, 11 -> interruptedHidden(f, 11 == number);
             case 12 -> pendingCommit(f);
             case 13 -> {
-                f.render(() -> div(span(1)).input("hidden", true));
+                f.render(() -> withInput(div(span(1)), "hidden", true));
                 hiddenChild(f, false, 1);
             }
             case 16 -> hiddenState(f);
@@ -195,7 +196,7 @@ public final class IsolatedSideEffectsTest {
                             .input("labels", labelType)
                             .input("trace", trace)
                     : 0 == step ? div(label(labelType, trace, "Hi"), label(labelType, trace, text)) : stableContent;
-            return div(child).input("hidden", true);
+            return withInput(div(child), "hidden", true);
         };
         f.render(() -> output.apply(0, "foo"));
         final var before = "div(span[Hi](),span[foo]())";
@@ -231,11 +232,13 @@ public final class IsolatedSideEffectsTest {
             trace.add("Foo");
             return div(
                     span(tick),
-                    div(
+                    withInput(
+                            div(
                                     ReactElement.createViewElement(bar).input("idx", tick),
                                     ReactElement.createViewElement(bar).input("idx", tick),
-                                    ReactElement.createViewElement(bar).input("idx", tick))
-                            .input("hidden", true));
+                                    ReactElement.createViewElement(bar).input("idx", tick)),
+                            "hidden",
+                            true));
         };
         f.render(() -> output.apply(0));
         hiddenStateOutput(f, 0, "span[0](),span[0](),span[0]()");
@@ -529,7 +532,7 @@ public final class IsolatedSideEffectsTest {
     }
 
     private static ReactElement span(Object prop) {
-        return emptySpan().input("prop", prop);
+        return withInput(emptySpan(), "prop", prop);
     }
 
     private static ReactElement emptySpan() {

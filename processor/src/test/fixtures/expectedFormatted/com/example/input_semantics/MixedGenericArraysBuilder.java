@@ -4,7 +4,6 @@ import arez.component.Identifiable;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.NullMarked;
@@ -14,6 +13,7 @@ import react4j.Keyed;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.ArrayKeyStrategy;
 import react4j.internal.InputKeys;
 
@@ -65,7 +65,7 @@ final class MixedGenericArraysBuilder {
   }
 
   private static class Builder<T> implements Step1<T>, Step2<T>, Step3<T>, Step4<T>, Step5<T> {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_MixedGenericArraysView.Factory.TYPE);
 
     @Override
@@ -106,37 +106,37 @@ final class MixedGenericArraysBuilder {
     @Override
     @Contract(pure = true)
     public final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
       _element.setKey(InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<String[]>uncheckedCast(
-                  inputs.get(React4j_MixedGenericArraysView.Inputs.values))),
+                  _element.input(React4j_MixedGenericArraysView.Inputs.values))),
               1,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<Object[]>uncheckedCast(
-                  inputs.get(React4j_MixedGenericArraysView.Inputs.objects))),
+                  _element.input(React4j_MixedGenericArraysView.Inputs.objects))),
               1,
               ArrayKeyStrategy.DYNAMIC))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<String[][]>uncheckedCast(
-                  inputs.get(React4j_MixedGenericArraysView.Inputs.nested))),
+                  _element.input(React4j_MixedGenericArraysView.Inputs.nested))),
               2,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(String.valueOf(
-              inputs.get(React4j_MixedGenericArraysView.Inputs.generic) instanceof Keyed
-                  ? Keyed.getKey(inputs.get(React4j_MixedGenericArraysView.Inputs.generic))
-                  : inputs.get(React4j_MixedGenericArraysView.Inputs.generic)
+              _element.input(React4j_MixedGenericArraysView.Inputs.generic) instanceof Keyed
+                  ? Keyed.getKey(_element.input(React4j_MixedGenericArraysView.Inputs.generic))
+                  : _element.input(React4j_MixedGenericArraysView.Inputs.generic)
                           instanceof Identifiable
                       ? Identifiable.<Object>getArezId(
-                          inputs.get(React4j_MixedGenericArraysView.Inputs.generic))
-                      : inputs.get(React4j_MixedGenericArraysView.Inputs.generic)))
+                          _element.input(React4j_MixedGenericArraysView.Inputs.generic))
+                      : _element.input(React4j_MixedGenericArraysView.Inputs.generic)))
           + InputKeys.frame(String.valueOf(
-              inputs.get(React4j_MixedGenericArraysView.Inputs.other) instanceof Keyed
-                  ? Keyed.getKey(inputs.get(React4j_MixedGenericArraysView.Inputs.other))
-                  : inputs.get(React4j_MixedGenericArraysView.Inputs.other) instanceof Identifiable
+              _element.input(React4j_MixedGenericArraysView.Inputs.other) instanceof Keyed
+                  ? Keyed.getKey(_element.input(React4j_MixedGenericArraysView.Inputs.other))
+                  : _element.input(React4j_MixedGenericArraysView.Inputs.other)
+                          instanceof Identifiable
                       ? Identifiable.<Object>getArezId(
-                          inputs.get(React4j_MixedGenericArraysView.Inputs.other))
-                      : inputs.get(React4j_MixedGenericArraysView.Inputs.other)))
+                          _element.input(React4j_MixedGenericArraysView.Inputs.other))
+                      : _element.input(React4j_MixedGenericArraysView.Inputs.other)))
           + (React.enableViewNames()
               ? "_MixedGenericArraysView_506d1665"
               : MixedGenericArraysView.class.getName()));

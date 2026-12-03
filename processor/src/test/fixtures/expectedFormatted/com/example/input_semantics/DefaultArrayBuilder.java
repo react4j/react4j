@@ -3,14 +3,13 @@ package com.example.input_semantics;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import react4j.Buildable;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.ArrayKeyStrategy;
 import react4j.internal.InputKeys;
 
@@ -42,12 +41,11 @@ final class DefaultArrayBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element;
+    private final ViewElement _element;
 
     Builder() {
       _element = ReactElement.createViewElement(React4j_DefaultArrayView.Factory.TYPE);
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      inputs.set(React4j_DefaultArrayView.Inputs.values, DefaultArrayView.getValuesDefault());
+      _element.input(React4j_DefaultArrayView.Inputs.values, DefaultArrayView.getValuesDefault());
     }
 
     @Override
@@ -60,10 +58,9 @@ final class DefaultArrayBuilder {
     @Override
     @Contract(pure = true)
     public final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
       _element.setKey(InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<String[]>uncheckedCast(inputs.get(React4j_DefaultArrayView.Inputs.values))),
+              Objects.requireNonNull(Js.<String[]>uncheckedCast(
+                  _element.input(React4j_DefaultArrayView.Inputs.values))),
               1,
               ArrayKeyStrategy.STRING))
           + (React.enableViewNames()

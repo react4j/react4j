@@ -1,5 +1,6 @@
 package react4j;
 
+import static react4j.ElementInputs.inputs;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -88,12 +89,12 @@ public final class LifecycleBrowserTest {
 
     private static void failurePropagation() {
         var element = Js.<ReactElement>uncheckedCast(LifecycleBrowserTest_ThrowingBuilder.build());
-        var view = NativeView.construct(element.type(), element.inputs());
+        var view = NativeView.construct(element.type(), inputs(element));
         try {
             for (var invocation : new Runnable[] {
                 () -> ((OnComponentDidMount) view).componentDidMount(),
-                () -> ((OnGetSnapshotBeforeUpdate) view).getSnapshotBeforeUpdate(element.inputs()),
-                () -> ((OnComponentDidUpdate) view).componentDidUpdate(element.inputs())
+                () -> ((OnGetSnapshotBeforeUpdate) view).getSnapshotBeforeUpdate(inputs(element)),
+                () -> ((OnComponentDidUpdate) view).componentDidUpdate(inputs(element))
             }) {
                 EVENTS.setLength(0);
                 try {

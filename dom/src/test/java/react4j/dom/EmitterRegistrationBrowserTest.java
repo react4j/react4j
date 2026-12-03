@@ -8,7 +8,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import react4j.ReactElement;
+import react4j.HostElements;
 import react4j.dom.events.ReactEventHandler;
 import react4j.webtesting.Browser;
 
@@ -60,7 +60,7 @@ public final class EmitterRegistrationBrowserTest {
         if (null != handler) {
             props.set("onClick", handler);
         }
-        ReactDOM.render(ReactElement.createHostElement("div", null, null, props), root);
+        ReactDOM.render(HostElements.create("div", null, null, props), root);
     }
 
     private static @Nullable Object emitterListener(Browser.Element element, String name) {

@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -53,11 +54,11 @@ public final class IsolatedOtherHostTest {
         final var trace = new ArrayList<String>();
         final var app =
                 ReactElement.createViewElement(REF_OBSERVER).input("seen", seen).input("trace", trace);
-        root.render(app.input("visible", !update), null);
+        root.render(withInput(app, "visible", !update), null);
         if (update) {
             equal(Arrays.asList((Object) null), seen);
             equal(List.of(), trace);
-            root.render(app.dup().input("visible", true), null);
+            root.render(withInput(app.dup(), "visible", true), null);
             check(
                     seen.size() == 2 && seen.get(1) instanceof Shape,
                     "The updated ref reaches the parent before DidUpdate");
@@ -140,7 +141,7 @@ public final class IsolatedOtherHostTest {
         final var root = new IsolatedReconcilerTest.Harness().memory.createPersistentRoot(false);
         final var committed = new ArrayList<String>();
         root.render(
-                host("view", null, host("view", null, null).input("prop", "b")).input("prop", "a"),
+                withInput(host("view", null, withInput(host("view", null, null), "prop", "b")), "prop", "a"),
                 () -> committed.add(IsolatedReconcilerTest.shape(root.getChildren())));
         equal(List.of("view[a](view[b]())"), committed);
     }
@@ -148,11 +149,11 @@ public final class IsolatedOtherHostTest {
     public static void persistentProps() {
         final var memory = new IsolatedReconcilerTest.Harness().memory;
         final var root = memory.createPersistentRoot(false);
-        root.render(host("view", null, null).input("foo", "foo"), null);
+        root.render(withInput(host("view", null, null), "foo", "foo"), null);
         final var first = first(root.getChildren());
         equal("foo", committedProp(first, "foo"));
         memory.resetCounters();
-        root.render(host("view", null, null).input("foo", "bar"), null);
+        root.render(withInput(host("view", null, null), "foo", "bar"), null);
         final var next = first(root.getChildren());
         check(first != next, "The persistent host creates a replacement after a property update");
         equal("foo", committedProp(first, "foo"));
@@ -172,7 +173,7 @@ public final class IsolatedOtherHostTest {
     }
 
     private static ReactElement persistentText(String foo, String bar, String text) {
-        return host("Text", null, ReactNode.of(text)).input("foo", foo).input("bar", bar);
+        return withInput(withInput(host("Text", null, ReactNode.of(text)), "foo", foo), "bar", bar);
     }
 
     private static void assertText(Object node, String foo, String bar, String text) {
@@ -342,7 +343,7 @@ public final class IsolatedOtherHostTest {
             final var children = new ReactElement[chars.length()];
             for (int i = 0; i < children.length; i++) {
                 final var label = chars.substring(i, i + 1);
-                final var view = host("view", null, null).input("title", label);
+                final var view = withInput(host("view", null, null), "title", label);
                 view.setKey(label);
                 children[i] = view;
             }

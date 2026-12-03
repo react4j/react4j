@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -57,7 +58,7 @@ public final class IsolatedWrappedViewsTest {
                 if (5 == number) {
                     props(resolved).set("defaultProps", FixtureValues.of("text", "Hi"));
                 } else {
-                    child.input("text", "Hi");
+                    withInput(child, "text", "Hi");
                 }
                 scenario.render(scenario.suspense(child));
                 scenario.yields("Loading...");
@@ -86,7 +87,7 @@ public final class IsolatedWrappedViewsTest {
                 if (5 == number) {
                     props(resolved).set("defaultProps", FixtureValues.of("text", "Hi again"));
                 } else {
-                    next.input("text", "Hi again");
+                    withInput(next, "text", "Hi again");
                 }
                 scenario.render(scenario.suspense(next));
                 scenario.yields("Hi again");
@@ -112,9 +113,9 @@ public final class IsolatedWrappedViewsTest {
             }
             case 4 -> {
                 final var secondary = new Pending();
-                final var first = element(descriptor).input("label", "A").input("log", scenario.log);
+                final var first = withInput(withInput(element(descriptor), "label", "A"), "log", scenario.log);
                 final var last =
-                        element(lazyType(() -> secondary)).input("label", "B").input("log", scenario.log);
+                        withInput(withInput(element(lazyType(() -> secondary)), "label", "B"), "log", scenario.log);
                 first.setKey("A");
                 last.setKey("B");
                 scenario.render(scenario.suspense(first, last));
@@ -133,8 +134,8 @@ public final class IsolatedWrappedViewsTest {
             case 6 -> {
                 final var ref = FixtureValues.<@Nullable Object>of("current", null);
                 final ViewConstructorFunction stateful = UpdatingText::new;
-                final var child = FixtureElement.withRef(element(stateful).input("log", scenario.log), ref);
-                scenario.render(scenario.suspense(element(descriptor).input("children", child)));
+                final var child = FixtureElement.withRef(withInput(element(stateful), "log", scenario.log), ref);
+                scenario.render(scenario.suspense(withInput(element(descriptor), "children", child)));
                 scenario.yields("Loading...");
                 rootShape(scenario.root, "");
                 final ViewConstructorFunction lazy = inputs -> new Render(inputs).output(next -> {
@@ -210,7 +211,7 @@ public final class IsolatedWrappedViewsTest {
                 "$$typeof", React.Memo, "type", core, "compare", 2 == number ? compare : null);
         final ViewConstructorFunction bridge = inputs -> new Render(inputs).output(next -> {
             final var wrapped = element(memo);
-            next.forEach(key -> wrapped.input(key, next.get(key)));
+            next.forEach(key -> withInput(wrapped, key, next.get(key)));
             return wrapped;
         });
         final var pending = new Pending();
@@ -221,9 +222,7 @@ public final class IsolatedWrappedViewsTest {
             parent[0] = component;
             return component.provider(counts, lazy, scenario);
         };
-        final var initial = 1 == number
-                ? element(parentType)
-                : scenario.suspense(element(lazy).input("count", 0));
+        final var initial = 1 == number ? element(parentType) : scenario.suspense(withInput(element(lazy), "count", 0));
         scenario.render(initial);
         scenario.yields("Loading...");
         pending.module(direct ? memo : bridge);
@@ -232,8 +231,7 @@ public final class IsolatedWrappedViewsTest {
         scenario.yields(initialValue);
         rootShape(scenario.root, "span[" + RuntimeValues.text(initialValue) + "]()");
 
-        scenario.render(
-                1 == number ? initial.dup() : suspense(null, element(lazy).input("count", 0)));
+        scenario.render(1 == number ? initial.dup() : suspense(null, withInput(element(lazy), "count", 0)));
         if (2 == number) {
             scenario.yields("Old count: 0, New count: 0");
         } else {
@@ -247,7 +245,7 @@ public final class IsolatedWrappedViewsTest {
             view.invalidate();
             scenario.harness.flush();
         } else {
-            scenario.render(suspense(null, element(lazy).input("count", 1)));
+            scenario.render(suspense(null, withInput(element(lazy), "count", 1)));
         }
         final var nextValue = memoValue(number, 1);
         if (2 == number) {
@@ -349,14 +347,14 @@ public final class IsolatedWrappedViewsTest {
                 final var text = next.get("text");
                 log.add(text);
                 return "host".equals(next.get("mode"))
-                        ? host("span", null, null).input("prop", text)
+                        ? withInput(host("span", null, null), "prop", text)
                         : RuntimeValues.node(text);
             });
         }
 
         ReactElement suspense(@Nullable ReactNode... children) {
             return IsolatedWrappedViewsTest.suspense(
-                    element(_text).input("text", "Loading...").input("mode", "host"), children);
+                    withInput(withInput(element(_text), "text", "Loading..."), "mode", "host"), children);
         }
 
         ViewConstructorFunction type(Supplier<ReactNode> body) {
@@ -365,7 +363,7 @@ public final class IsolatedWrappedViewsTest {
 
         ReactNode span(@Nullable Object value) {
             log.add(value);
-            return host("span", null, null).input("prop", value);
+            return withInput(host("span", null, null), "prop", value);
         }
 
         ReactNode text(@Nullable Object value) {
@@ -490,7 +488,7 @@ public final class IsolatedWrappedViewsTest {
             final var context = Objects.requireNonNull(_context);
             final var lazy = Objects.requireNonNull(_lazy);
             return Objects.requireNonNull(_scenario)
-                    .suspense(context.provide(count, element(lazy).input("label", "Count")));
+                    .suspense(context.provide(count, withInput(element(lazy), "label", "Count")));
         }
     }
 }

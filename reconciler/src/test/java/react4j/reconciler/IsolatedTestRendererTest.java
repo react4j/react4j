@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -23,6 +24,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
 import react4j.FixtureElement;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -51,14 +53,13 @@ public final class IsolatedTestRendererTest {
 
     public static void basicOutput() {
         final var root = new IsolatedReconcilerTest.Harness().memory.createTestRoot(false);
-        root.render(view(() -> host("a", null, null).input("role", "link")), null);
+        root.render(view(() -> withInput(host("a", null, null), "role", "link")), null);
         rootShape(root, "a()");
         assertProps(first(root), "role", "link");
         root.render(view(() -> null), null);
         rootShape(root, "");
         root.render(
-                view(() ->
-                        host("div", null, view(() -> host("moo", null, null))).input("className", "purple")),
+                view(() -> withInput(host("div", null, view(() -> host("moo", null, null))), "className", "purple")),
                 null);
         rootShape(root, "div(moo())");
         assertProps(first(root), "className", "purple");
@@ -148,7 +149,7 @@ public final class IsolatedTestRendererTest {
             new TextCase(ReactNode.of(42), "div(text(42))"),
             new TextCase(host("div", null, null), "div(div())")
         }) {
-            root.render(component.dup().input("children", sequence.children()), null);
+            root.render(withInput(component.dup(), "children", sequence.children()), null);
             rootShape(root, sequence.shape());
             assertProps(first(root), null, null);
         }
@@ -161,9 +162,9 @@ public final class IsolatedTestRendererTest {
         root.render(array(ReactNode.of(42), ReactNode.of("world")), null);
         rootShape(root, "text(42),text(world)");
 
-        final var first = child.dup().input("output", (Supplier<ReactNode>) () -> ReactNode.of("Hi"));
+        final var first = withInput(child.dup(), "output", (Supplier<ReactNode>) () -> ReactNode.of("Hi"));
         first.setKey("a");
-        final var second = child.dup().input("output", (Supplier<ReactNode>) () -> ReactNode.of("Bye"));
+        final var second = withInput(child.dup(), "output", (Supplier<ReactNode>) () -> ReactNode.of("Bye"));
         second.setKey("b");
         root.render(array(first, second), null);
         rootShape(root, "text(Hi),text(Bye)");
@@ -180,8 +181,7 @@ public final class IsolatedTestRendererTest {
     public static void treeSnapshots(int number) {
         final var root = new IsolatedReconcilerTest.Harness().memory.createTestRoot(false);
         final var plain = Map.<String, Object>of();
-        final var qoo =
-                component(true, ignored -> textHost("span", "Hello World!").input("className", "Qoo"));
+        final var qoo = component(true, ignored -> withInput(textHost("span", "Hello World!"), "className", "Qoo"));
         final var qooShape =
                 new Tree(0, qoo, plain, new Tree(5, "span", Map.of("className", "Qoo"), text("Hello World!")));
         final var one = new Tree(5, "div", plain, text("One"));
@@ -212,11 +212,11 @@ public final class IsolatedTestRendererTest {
                 final var first = textHost("div", "One");
                 final var second = textHost("div", "Two");
                 if (20 == number) {
-                    root.render(input.input("children", array(first, second)), null);
+                    root.render(withInput(input, "children", array(first, second)), null);
                     assertTree(root, new Tree(0, foo, plain, one, two));
                 } else {
-                    final var nested = input.dup().input("children", textHost("div", "Three"));
-                    final var parent = input.input("children", array(first, second, nested));
+                    final var nested = withInput(input.dup(), "children", textHost("div", "Three"));
+                    final var parent = withInput(input, "children", array(first, second, nested));
                     root.render(host("div", null, array(parent, textHost("div", "Four"))), null);
                     assertTree(
                             root,
@@ -244,13 +244,15 @@ public final class IsolatedTestRendererTest {
             case 24 -> {
                 final var foo = component(
                         true,
-                        inputs -> host(
+                        inputs -> withInput(
+                                host(
                                         "div",
                                         null,
                                         array(
-                                                textHost("span", "Literal").input("className", "Foo2"),
-                                                inputs.get("children")))
-                                .input("className", "Foo " + inputs.get("className")));
+                                                withInput(textHost("span", "Literal"), "className", "Foo2"),
+                                                inputs.get("children"))),
+                                "className",
+                                "Foo " + inputs.get("className")));
                 final var bar = component(
                         false,
                         inputs -> ReactElement.createViewElement(foo)
@@ -317,8 +319,8 @@ public final class IsolatedTestRendererTest {
                 }
             }
             case 29 -> {
-                final Forward render = (ignored, ref) ->
-                        host("div", null, ReactElement.createHostElement("span", null, ref, FixtureValues.of()));
+                final Forward render =
+                        (ignored, ref) -> host("div", null, HostElements.create("span", null, ref, FixtureValues.of()));
                 final var descriptor = FixtureValues.of("$$typeof", React.ForwardRef, "render", render);
                 final var ref = FixtureValues.<@Nullable Object>of("current", "before");
                 final var app = component(false, ignored -> {
@@ -458,7 +460,7 @@ public final class IsolatedTestRendererTest {
     public static void transparentNodes() {
         final var root = new IsolatedReconcilerTest.Harness().memory.createTestRoot(false);
         final var context = new Context<Object>();
-        final var view = component(true, inputs -> ReactElement.createHostElement("RCTView", null, null, inputs));
+        final var view = component(true, inputs -> HostElements.create("RCTView", null, null, inputs));
         final var nested = ReactElement.createViewElement(view).input("nested", true);
         final var app = component(false, ignored -> {
             final var nodes = new ReactNode[] {
@@ -518,8 +520,7 @@ public final class IsolatedTestRendererTest {
             return child;
         });
         props(foo).set("displayName", "Foo");
-        final var baz =
-                component(false, ignored -> ReactElement.createHostElement("div", null, "baz", FixtureValues.of()));
+        final var baz = component(false, ignored -> HostElements.create("div", null, "baz", FixtureValues.of()));
         equal("", captureWarnings(() -> root.render(ReactElement.createViewElement(baz), null)));
         final var warning = captureWarnings(() -> root.render(ReactElement.createViewElement(foo), null));
         if (development) {
@@ -590,7 +591,7 @@ public final class IsolatedTestRendererTest {
         equal(List.of("A:1"), yields);
         rootShape(root, "");
         yields.clear();
-        harness.memory.flushSync(() -> root.render(first.dup().input("step", 2), null));
+        harness.memory.flushSync(() -> root.render(withInput(first.dup(), "step", 2), null));
         equal(List.of("A:2", "B:2"), yields);
         equal(List.of(2), mounts);
         rootShape(root, "text(A:2),text(B:2)");
@@ -730,7 +731,8 @@ public final class IsolatedTestRendererTest {
         public ReactNode render() {
             final var renders = Js.<int[]>uncheckedCast(requireInputs().get("renders"));
             renders[0]++;
-            return host(
+            return withInput(
+                    host(
                             "div",
                             null,
                             array(
@@ -742,8 +744,9 @@ public final class IsolatedTestRendererTest {
                                     view(() -> {
                                         renders[0]++;
                                         return null;
-                                    })))
-                    .input("className", "purple");
+                                    }))),
+                    "className",
+                    "purple");
         }
 
         @Override

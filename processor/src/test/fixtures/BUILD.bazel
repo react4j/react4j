@@ -1,6 +1,7 @@
 filegroup(
     name = "fixtures",
     srcs = [
+        "//processor/src/test/fixtures/bad_input/com/example/application:files",
         "//processor/src/test/fixtures/bad_input/com/example/component:files",
         "//processor/src/test/fixtures/bad_input/com/example/default_inputs:files",
         "//processor/src/test/fixtures/bad_input/com/example/inject:files",

@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -69,7 +70,7 @@ public final class IsolatedForwardRefTest {
         final var type = forward((inputs, ref) -> f.view(() -> bind(
                 ReactElement.createViewElement(child).input("trace", f.trace).input("value", inputs.get("value")),
                 ref)));
-        final var initial = element(type).input("value", 123d);
+        final var initial = withInput(element(type), "value", 123d);
         if (0 == number) {
             f.render(initial);
             f.expect(123d);
@@ -87,7 +88,7 @@ public final class IsolatedForwardRefTest {
             final var instance = current[0];
             check(instance instanceof Child, "Callback ref receives the mounted child");
             equal(1, count[0]);
-            f.render(bound.dup().input("value", 456d));
+            f.render(withInput(bound.dup(), "value", 456d));
             f.expect(456d);
             check(current[0] == instance, "Updating props preserves child and ref identity");
             equal(1, count[0]);
@@ -162,10 +163,10 @@ public final class IsolatedForwardRefTest {
                             bind(host("span", null, ReactNode.of("Second")), first ? null : ref)));
         }));
         final var ref = ref();
-        final var element = bind(element(type), ref).input("setRefOnDiv", true);
+        final var element = withInput(bind(element(type), ref), "setRefOnDiv", true);
         f.render(element);
         equal("div", refType(ref));
-        f.render(element.dup().input("setRefOnDiv", false));
+        f.render(withInput(element.dup(), "setRefOnDiv", false));
         equal("span", refType(ref));
     }
 
@@ -190,12 +191,12 @@ public final class IsolatedForwardRefTest {
         final var ref = ref();
         final var node = bind(element(type), ref);
         if (!displayName) {
-            f.render(node.dup().input("optional", "foo").input("required", "bar"));
+            f.render(withInput(withInput(node.dup(), "optional", "foo"), "required", "bar"));
             refText(ref, "foo", "bar");
-            f.render(node.dup().input("required", "foo"));
+            f.render(withInput(node.dup(), "required", "foo"));
             refText(ref, "default", "foo");
         }
-        final var warning = captureWarnings(() -> f.render(node.dup().input("optional", "foo")));
+        final var warning = captureWarnings(() -> f.render(withInput(node.dup(), "optional", "foo")));
         if (development) {
             final var name = displayName ? "Foo" : "ForwardRef(NamedFunction)";
             check(
@@ -215,7 +216,7 @@ public final class IsolatedForwardRefTest {
         });
         final var ref = ref();
         final var type = memoized ? memo(forward, null) : forward;
-        final var node = bind(element(type), ref).input("optional", "foo");
+        final var node = withInput(bind(element(type), ref), "optional", "foo");
         f.render(node);
         equal(1, renders[0]);
         equal("div", refType(ref));
@@ -227,7 +228,7 @@ public final class IsolatedForwardRefTest {
             equal(2, renders[0]);
             check(null == ref.get("current"), "Replaced refs detach at commit");
             equal("div", refType(nextRef));
-            f.render(node.dup().input("optional", "bar"));
+            f.render(withInput(node.dup(), "optional", "bar"));
             equal(3, renders[0]);
         }
     }
@@ -268,7 +269,7 @@ public final class IsolatedForwardRefTest {
     }
 
     private static void renderValues(Fixture f, ReactElement node, String a, String b, String c) {
-        f.render(node.dup().input("a", a).input("b", b).input("c", c));
+        f.render(withInput(withInput(withInput(node.dup(), "a", a), "b", b), "c", c));
     }
 
     private static boolean matching(

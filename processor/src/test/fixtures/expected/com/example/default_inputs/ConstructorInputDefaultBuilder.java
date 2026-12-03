@@ -1,7 +1,6 @@
 package com.example.default_inputs;
 
 import javax.annotation.processing.Generated;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -9,6 +8,7 @@ import react4j.Buildable;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -47,12 +47,11 @@ final class ConstructorInputDefaultBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element;
+    private final ViewElement _element;
 
     Builder() {
       _element = ReactElement.createViewElement( React4j_ConstructorInputDefaultView.Factory.TYPE );
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      inputs.set( React4j_ConstructorInputDefaultView.Inputs.myInput, ConstructorInputDefaultView.getMyInputDefault() );
+      _element.input( React4j_ConstructorInputDefaultView.Inputs.myInput, ConstructorInputDefaultView.getMyInputDefault() );
     }
 
     @Override

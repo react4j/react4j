@@ -1,10 +1,13 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
+
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.testng.annotations.Test;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.internal.RuntimeValues;
 
@@ -38,9 +41,10 @@ public final class KeyedRootJvmTest {
     }
 
     private static ReactElement entry(String key, String text) {
-        return ReactElement.createHostElement("span", key, null, RuntimeValues.properties())
-                .input("children", text)
-                .input("prop", text);
+        return withInput(
+                withInput(HostElements.create("span", key, null, RuntimeValues.properties()), "children", text),
+                "prop",
+                text);
     }
 
     private static void equal(Object expected, @Nullable Object actual) {

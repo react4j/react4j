@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -17,6 +18,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -154,8 +156,10 @@ public final class ProfilerBrowserTest {
                 throw new IllegalStateException("expected");
             }
         };
-        final var child = timed(driver, 0, profile(driver, "do-not-throw", profile(driver, "throw", host("div", null))))
-                .input("mount", (Runnable) () -> mounted[0] = true);
+        final var child = withInput(
+                timed(driver, 0, profile(driver, "do-not-throw", profile(driver, "throw", host("div", null)))),
+                "mount",
+                (Runnable) () -> mounted[0] = true);
         OriginalHostCasesBrowserTest.captureWarnings(() -> expectError(() -> root.render(child, null), "expected"));
         check(mounted[0], "A failing profile callback does not block enclosing mount lifecycles");
         check(driver.samples.size() == 2, "Both callbacks ran despite the inner failure");
@@ -165,13 +169,10 @@ public final class ProfilerBrowserTest {
         final var committed = new boolean[1];
         mutations.afterReport = id -> check(committed[0], "Profiler runs after child mount effects");
         target.render(
-                profile(
-                        mutations,
-                        "test",
-                        timed(mutations, 2, host("div", null)).input("mount", (Runnable) () -> {
-                            mutations.time += 5;
-                            committed[0] = true;
-                        })),
+                profile(mutations, "test", withInput(timed(mutations, 2, host("div", null)), "mount", (Runnable) () -> {
+                    mutations.time += 5;
+                    committed[0] = true;
+                })),
                 null);
         mutations.assertSamples(new Sample("test", "mount", 2, 2, 0, 2));
     }
@@ -249,8 +250,8 @@ public final class ProfilerBrowserTest {
         final var root = driver.memory.createRoot(false);
         final var captured = new TimedView[1];
         final var inner = profile(driver, "inner", host("div", null));
-        final var middle = profile(driver, "middle", timed(driver, 0, inner).input("skip", true));
-        root.render(profile(driver, "outer", timed(driver, 0, middle).input("capture", captured)), null);
+        final var middle = profile(driver, "middle", withInput(timed(driver, 0, inner), "skip", true));
+        root.render(profile(driver, "outer", withInput(timed(driver, 0, middle), "capture", captured)), null);
         driver.assertSamples(
                 new Sample("inner", "mount", 0, 0, 0, 0),
                 new Sample("middle", "mount", 0, 0, 0, 0),
@@ -262,10 +263,9 @@ public final class ProfilerBrowserTest {
         final var skip = new Driver(tracing);
         final var target = skip.memory.createRoot(false);
         skip.time = 5;
-        target.render(
-                profile(skip, "test", timed(skip, 10, timed(skip, 13, null).input("skip", true))), null);
+        target.render(profile(skip, "test", timed(skip, 10, withInput(timed(skip, 13, null), "skip", true))), null);
         skip.time = 58;
-        target.render(profile(skip, "test", timed(skip, 4, timed(skip, 7, null).input("skip", true))), null);
+        target.render(profile(skip, "test", timed(skip, 4, withInput(timed(skip, 7, null), "skip", true))), null);
         skip.assertSamples(new Sample("test", "mount", 23, 23, 5, 28), new Sample("test", "update", 4, 17, 58, 62));
     }
 
@@ -399,14 +399,26 @@ public final class ProfilerBrowserTest {
                         driver,
                         "test",
                         ReactNode.of(
-                                timed(driver, 1, yielding(driver, 4, renders))
-                                        .input("capture", first)
-                                        .input("labels", renders)
-                                        .input("rerenderChild", true),
-                                timed(driver, 2, yielding(driver, 7, renders))
-                                        .input("capture", second)
-                                        .input("labels", renders)
-                                        .input("rerenderChild", true))),
+                                withInput(
+                                        withInput(
+                                                withInput(
+                                                        timed(driver, 1, yielding(driver, 4, renders)),
+                                                        "capture",
+                                                        first),
+                                                "labels",
+                                                renders),
+                                        "rerenderChild",
+                                        true),
+                                withInput(
+                                        withInput(
+                                                withInput(
+                                                        timed(driver, 2, yielding(driver, 7, renders)),
+                                                        "capture",
+                                                        second),
+                                                "labels",
+                                                renders),
+                                        "rerenderChild",
+                                        true))),
                 null);
         driver.drain();
         check(renders.equals(List.of("1", "4", "2", "7")), "Both branches mount in order");
@@ -448,7 +460,7 @@ public final class ProfilerBrowserTest {
         driver.time = 5;
         final var root = driver.memory.createRoot(false);
         final var before = timed(driver, 9, null);
-        final var failure = timed(driver, 3, null).input("error", true);
+        final var failure = withInput(timed(driver, 3, null), "error", true);
         final var retry = timed(driver, 20, ReactNode.of("recovered"));
         final var boundary = ReactElement.createViewElement(BOUNDARY)
                 .input("driver", driver)
@@ -485,7 +497,7 @@ public final class ProfilerBrowserTest {
         final var root = driver.memory.createRoot(true);
         final var yields = new ArrayList<String>();
         final var pending = new Pending();
-        final var async = suspenseTrace(yields, "Async", "AsyncText").input("pending", pending);
+        final var async = withInput(suspenseTrace(yields, "Async", "AsyncText"), "pending", pending);
         final var monkey = new SuspenseTrace[1];
         root.render(
                 profile(
@@ -495,7 +507,7 @@ public final class ProfilerBrowserTest {
                                 ReactElement.createSuspense(
                                         null, suspenseTrace(yields, "Loading...", "Text"), 0, async),
                                 suspenseTrace(yields, "Sync", "Text"),
-                                suspenseTrace(yields, "Monkey", "").input("capture", monkey))),
+                                withInput(suspenseTrace(yields, "Monkey", ""), "capture", monkey))),
                 null);
         driver.drain();
         assertYields(yields, "Suspend [Async]", "Text [Loading...]", "Text [Sync]", "Monkey");
@@ -532,7 +544,7 @@ public final class ProfilerBrowserTest {
                                 null,
                                 suspenseTrace(yields, "loading", "Text"),
                                 1000,
-                                suspenseTrace(yields, "loaded", "AsyncText").input("pending", pending))),
+                                withInput(suspenseTrace(yields, "loaded", "AsyncText"), "pending", pending))),
                 null);
         driver.time = 1500;
         driver.drain();
@@ -567,10 +579,13 @@ public final class ProfilerBrowserTest {
                 profile(
                         driver,
                         "test-profiler",
-                        timed(driver, 1, yielding(driver, 2, renders))
-                                .input("capture", captured)
-                                .input("labels", renders)
-                                .input("rerenderChild", true)),
+                        withInput(
+                                withInput(
+                                        withInput(timed(driver, 1, yielding(driver, 2, renders)), "capture", captured),
+                                        "labels",
+                                        renders),
+                                "rerenderChild",
+                                true)),
                 null);
         driver.trace();
         driver.drain();
@@ -610,13 +625,14 @@ public final class ProfilerBrowserTest {
         final var driver = new Driver(true);
         final var root = driver.memory.createRoot(true);
         final var captured = new TimedView[1];
-        final var child = timed(driver, 0, host("div", null))
-                .input("capture", captured)
-                .input("mount", (Runnable) () -> {
-                    driver.time += 10;
-                    Objects.requireNonNull(captured[0]).updateAmount(1);
-                })
-                .input("update", (OnUpdate) amount -> {
+        final var child = withInput(
+                withInput(
+                        withInput(timed(driver, 0, host("div", null)), "capture", captured), "mount", (Runnable) () -> {
+                            driver.time += 10;
+                            Objects.requireNonNull(captured[0]).updateAmount(1);
+                        }),
+                "update",
+                (OnUpdate) amount -> {
                     if (2 == amount) {
                         driver.time += 10;
                         Objects.requireNonNull(captured[0]).updateAmount(3);
@@ -643,7 +659,7 @@ public final class ProfilerBrowserTest {
         final var captured = new TimedView[1];
         final var renders = new ArrayList<String>();
         root.render(
-                timed(driver, 0, null).input("capture", captured).input("renderChild", (RenderChild)
+                withInput(withInput(timed(driver, 0, null), "capture", captured), "renderChild", (RenderChild)
                         count -> profile(driver, "test-profiler", yielding(driver, count, renders))),
                 null);
         driver.drain();
@@ -711,7 +727,7 @@ public final class ProfilerBrowserTest {
 
     private static ReactElement urgentSuspenseTree(
             Driver driver, Pending pending, String sibling, List<String> yields) {
-        final var primary = suspenseTrace(yields, "loaded", "AsyncText").input("pending", pending);
+        final var primary = withInput(suspenseTrace(yields, "loaded", "AsyncText"), "pending", pending);
         final var boundary = ReactElement.createSuspense(null, suspenseTrace(yields, "loading", "Text"), 2000, primary);
         return profile(driver, "app", ReactNode.of(boundary, suspenseTrace(yields, sibling, "Text")));
     }
@@ -765,7 +781,7 @@ public final class ProfilerBrowserTest {
     }
 
     private static ReactElement host(String tag, @Nullable ReactNode children) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of("children", children));
+        return HostElements.create(tag, null, null, JsPropertyMap.of("children", children));
     }
 
     private static ReactElement timed(Driver driver, int amount, @Nullable ReactNode child) {
@@ -776,7 +792,7 @@ public final class ProfilerBrowserTest {
     }
 
     private static ReactElement yielding(Driver driver, int amount, List<String> labels) {
-        return timed(driver, amount, null).input("labels", labels);
+        return withInput(timed(driver, amount, null), "labels", labels);
     }
 
     private static String output(Object value) {

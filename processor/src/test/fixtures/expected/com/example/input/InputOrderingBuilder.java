@@ -2,13 +2,12 @@ package com.example.input;
 
 import java.util.Objects;
 import javax.annotation.processing.Generated;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -67,7 +66,7 @@ final class InputOrderingBuilder {
       Step3,
       Step4,
       Step5 {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_InputOrderingView.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_InputOrderingView.Factory.TYPE );
 
     @Override
     @Contract(
@@ -118,8 +117,7 @@ final class InputOrderingBuilder {
         pure = true
     )
     private final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      _element.setKey( String.valueOf( (boolean) Objects.requireNonNull( inputs.get( React4j_InputOrderingView.Inputs.paramZ ) ) ) + "-" + String.valueOf( (boolean) Objects.requireNonNull( inputs.get( React4j_InputOrderingView.Inputs.paramP ) ) ) + ( React.enableViewNames() ? "_InputOrderingView_5e9a9eff" : InputOrderingView.class.getName() ) );
+      _element.setKey( String.valueOf( (boolean) Objects.requireNonNull( _element.input( React4j_InputOrderingView.Inputs.paramZ ) ) ) + "-" + String.valueOf( (boolean) Objects.requireNonNull( _element.input( React4j_InputOrderingView.Inputs.paramP ) ) ) + ( React.enableViewNames() ? "_InputOrderingView_5e9a9eff" : InputOrderingView.class.getName() ) );
       return _element;
     }
   }

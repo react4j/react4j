@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -13,6 +14,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -56,8 +58,7 @@ public final class WrappedViewsBrowserTest {
                 "render",
                 (Forward) (inputs, ref) -> {
                     renders[0]++;
-                    return ReactElement.createHostElement(
-                            "span", null, ref, JsPropertyMap.of("children", inputs.get("label")));
+                    return HostElements.create("span", null, ref, JsPropertyMap.of("children", inputs.get("label")));
                 },
                 "defaultProps",
                 JsPropertyMap.of("label", "ready"));
@@ -221,8 +222,7 @@ public final class WrappedViewsBrowserTest {
     }
 
     private static ReactElement fallback(ReactElement child) {
-        return ReactElement.createSuspense(null, ReactNode.of("loading"), 0, child)
-                .input("maxDuration", 0);
+        return withInput(ReactElement.createSuspense(null, ReactNode.of("loading"), 0, child), "maxDuration", 0);
     }
 
     private static Object lazy(Loader loader) {
@@ -315,7 +315,7 @@ public final class WrappedViewsBrowserTest {
 
         @Override
         public ReactNode render() {
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "span",
                     null,
                     null,

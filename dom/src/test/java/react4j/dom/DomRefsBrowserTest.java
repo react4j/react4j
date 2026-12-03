@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -86,8 +88,7 @@ public final class DomRefsBrowserTest {
         final var child = withRef(ReactElement.createViewElement(VIEW), save);
         child.setKey("a");
         final var result = ReactDOM.render(
-                ReactNode.of(
-                        child, ReactNode.of(5), host("div", "b", saveSecond).input("children", "Hello")),
+                ReactNode.of(child, ReactNode.of(5), withInput(host("div", "b", saveSecond), "children", "Hello")),
                 root);
         check(1 == primary.size(), "The first root child ref is called once");
         check(primary.get(0) instanceof View, "The first root child ref receives a view");
@@ -191,7 +192,7 @@ public final class DomRefsBrowserTest {
         final var root = Browser.append("div");
         try {
             // An element built before rendering has no owner even if another view returns it.
-            final var child = host("span", null, "foo").input("children", "Hello world!");
+            final var child = withInput(host("span", null, "foo"), "children", "Hello world!");
             final ViewConstructorFunction present = inputs -> new NativeView(inputs) {
                 @Override
                 public ReactNode render() {
@@ -213,7 +214,7 @@ public final class DomRefsBrowserTest {
         final var root = Browser.append("div");
         try {
             final ViewConstructorFunction constructor = inputs -> {
-                final var unattached = host("p", null, "p").input("children", "Hello!");
+                final var unattached = withInput(host("p", null, "p"), "children", "Hello!");
                 return new NativeView(inputs) {
                     @Override
                     public ReactNode render() {
@@ -270,11 +271,11 @@ public final class DomRefsBrowserTest {
     }
 
     private static ReactElement host(String tag, @Nullable String key, @Nullable Object ref) {
-        return ReactElement.createHostElement(tag, key, ref, JsPropertyMap.of());
+        return HostElements.create(tag, key, ref, JsPropertyMap.of());
     }
 
     private static ReactElement tree(String tag, Renderable... children) {
-        return host(tag, null, null).input("children", ReactNode.of(children));
+        return withInput(host(tag, null, null), "children", ReactNode.of(children));
     }
 
     @JsFunction
@@ -302,7 +303,7 @@ public final class DomRefsBrowserTest {
             final var children = new ReactElement[3];
             final String[] names = {"divOneRef", "divTwoRef", "divThreeRef"};
             for (int i = 0; i < children.length; i++) {
-                children[i] = host("div", null, hop == i ? "hopRef" : names[i]).input("className", "hop-child");
+                children[i] = withInput(host("div", null, hop == i ? "hopRef" : names[i]), "className", "hop-child");
             }
             return tree("div", children);
         }
@@ -326,7 +327,8 @@ public final class DomRefsBrowserTest {
             if (Js.isTruthy(requireInputs().get("numericRef"))) {
                 return host("div", null, Browser.number(1));
             }
-            return host("div", null, null).input("children", requireInputs().get("children"));
+            return withInput(
+                    host("div", null, null), "children", requireInputs().get("children"));
         }
     }
 
@@ -357,9 +359,9 @@ public final class DomRefsBrowserTest {
             final var children = new ReactElement[count()];
             for (int i = 0; i < children.length; i++) {
                 final var name = "clickLog" + i;
-                children[i] = host("div", name, name).input("className", "clickLogDiv");
+                children[i] = withInput(host("div", name, name), "className", "clickLogDiv");
             }
-            return tree("span", children).input("className", "increment").input("onClick", _increment);
+            return withInput(withInput(tree("span", children), "className", "increment"), "onClick", _increment);
         }
     }
 
@@ -376,9 +378,11 @@ public final class DomRefsBrowserTest {
         public ReactNode render() {
             return tree(
                     "div",
-                    host("div", null, "resetDiv").input("className", "reset").input("onClick", _reset),
-                    withRef(ReactElement.createViewElement(VIEW), "myContainer")
-                            .input("children", withRef(ReactElement.createViewElement(COUNTER), "myCounter")));
+                    withInput(withInput(host("div", null, "resetDiv"), "className", "reset"), "onClick", _reset),
+                    withInput(
+                            withRef(ReactElement.createViewElement(VIEW), "myContainer"),
+                            "children",
+                            withRef(ReactElement.createViewElement(COUNTER), "myCounter")));
         }
     }
 

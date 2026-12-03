@@ -34,6 +34,8 @@ public class JDependTest {
         final JavaPackage zemeckis = constraint.addPackage("zemeckis");
 
         final var jspecify = constraint.addPackage("org.jspecify.annotations");
+        final var jetbrainsAnnotations = constraint.addPackage("org.jetbrains.annotations");
+        react4j.dependsUpon(jetbrainsAnnotations);
         react4j.dependsUpon(jspecify);
         react4jInternal.dependsUpon(jspecify);
         annotations.dependsUpon(jspecify);

@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -12,6 +13,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.ReactElement;
 import react4j.ReactErrorInfo;
@@ -56,10 +58,10 @@ public final class ClassLifecycleBrowserTest {
         ReconcilerTestAccess.properties(reader).set("contextTypes", types);
         final var child = ReactElement.createViewElement(reader);
         final var app = ReactElement.createViewElement(provider).input("children", child);
-        ReactDOM.render(app.input("language", "fr"), host);
+        ReactDOM.render(withInput(app, "language", "fr"), host);
         equal("fr", host.getTextContent());
         final var node = Js.<DomHost.Node>uncheckedCast(host).firstChild;
-        ReactDOM.render(app.dup().input("language", "ja"), host);
+        ReactDOM.render(withInput(app.dup(), "language", "ja"), host);
         equal("ja", host.getTextContent());
         check(
                 node == Js.<DomHost.Node>uncheckedCast(host).firstChild,
@@ -84,12 +86,12 @@ public final class ClassLifecycleBrowserTest {
                 .set("childContextTypes", JsPropertyMap.of("language", ANY_CONTEXT, "unused", ANY_CONTEXT));
         final var app = ReactElement.createViewElement(provider).input("children", ReactNode.of("first"));
         final var warnings = EventsBrowserTest.captureWarnings(() -> {
-            ReactDOM.render(ReactElement.createStrictMode(app.input("language", "en")), host);
+            ReactDOM.render(ReactElement.createStrictMode(withInput(app, "language", "en")), host);
             ReactDOM.render(
                     ReactElement.createStrictMode(
-                            app.dup().input("language", "fr").input("children", ReactNode.of("second"))),
+                            withInput(withInput(app.dup(), "language", "fr"), "children", ReactNode.of("second"))),
                     host);
-            ReactDOM.render(ReactElement.createStrictMode(app.dup().input("language", "skip")), host);
+            ReactDOM.render(ReactElement.createStrictMode(withInput(app.dup(), "language", "skip")), host);
         });
         equal("mount receive update receive ", trace.toString());
         equal("second", host.getTextContent());
@@ -117,8 +119,7 @@ public final class ClassLifecycleBrowserTest {
             final var instance = new NativeView(props) {
                 @Override
                 public ReactNode render() {
-                    return ReactElement.createHostElement(
-                            "span", null, requireInputs().get("name"), JsPropertyMap.of());
+                    return HostElements.create("span", null, requireInputs().get("name"), JsPropertyMap.of());
                 }
             };
             owner[0] = instance;
@@ -135,13 +136,13 @@ public final class ClassLifecycleBrowserTest {
         check(production == warnings.isEmpty(), "Development warns for a strict-mode string ref");
         ReactDOM.render(ReactElement.createStrictMode(app.dup()), host);
         check(node == refs.get("first"), "An unchanged string ref survives an update");
-        ReactDOM.render(ReactElement.createStrictMode(app.dup().input("name", "second")), host);
+        ReactDOM.render(ReactElement.createStrictMode(withInput(app.dup(), "name", "second")), host);
         check(!refs.has("first") && node == refs.get("second"), "Changing the ref name moves the host reference");
         ReactDOM.unmountComponentAtNode(host);
         check(!refs.has("second"), "Unmount removes the string ref");
-        final var orphan = ReactElement.createHostElement("div", null, "orphan", JsPropertyMap.of());
+        final var orphan = HostElements.create("div", null, "orphan", JsPropertyMap.of());
         RuntimeParityBrowserTest.expectFailure("no owner was set", () -> ReactDOM.render(orphan, host));
-        final var invalid = ReactElement.createHostElement("span", null, Js.undefined(), JsPropertyMap.of());
+        final var invalid = HostElements.create("span", null, Js.undefined(), JsPropertyMap.of());
         RuntimeParityBrowserTest.expectFailure("Expected ref to be", () -> ReactDOM.render(invalid, host));
     }
 
@@ -156,7 +157,7 @@ public final class ClassLifecycleBrowserTest {
         final ViewConstructorFunction broken = inputs -> {
             throw new IllegalStateException("render broke");
         };
-        ReactDOM.render(app.input("children", ReactElement.createViewElement(broken)), host);
+        ReactDOM.render(withInput(app, "children", ReactElement.createViewElement(broken)), host);
         equal("recovered", host.getTextContent());
         equal("mount catch update ", trace.toString());
         ReactDOM.unmountComponentAtNode(host);
@@ -167,7 +168,9 @@ public final class ClassLifecycleBrowserTest {
         final var app = recoveringBoundary(trace);
         final ViewConstructorFunction broken = BrokenCommit::new;
         ReactDOM.render(
-                app.input("children", ReactElement.createViewElement(broken).input("trace", trace)), host);
+                withInput(
+                        app, "children", ReactElement.createViewElement(broken).input("trace", trace)),
+                host);
         equal("recovered", host.getTextContent());
         equal("mount didMount unmount catch update catch update ", trace.toString());
         ReactDOM.unmountComponentAtNode(host);
@@ -258,7 +261,7 @@ public final class ClassLifecycleBrowserTest {
             counts[index]++;
             return ReactNode.of(String.valueOf(value));
         });
-        Js.<ReactElement>uncheckedCast(consumer).input("unstable_observedBits", 1 << index);
+        withInput(Js.<ReactElement>uncheckedCast(consumer), "unstable_observedBits", 1 << index);
         return consumer;
     }
 

@@ -85,13 +85,29 @@ final class InputValues {
                     input.getConstantName(),
                     converter(type, input.getElement()));
         }
-        final var value = CodeBlock.of(
-                "$T.<$T>uncheckedCast($N.get($T.Inputs.$N))",
-                JS_CLASSNAME,
-                input.getTypeName(),
-                map,
-                input.getDescriptor().getEnhancedClassName(),
-                input.getConstantName());
+        return castReference(
+                input,
+                CodeBlock.of(
+                        "$N.get($T.Inputs.$N)",
+                        map,
+                        input.getDescriptor().getEnhancedClassName(),
+                        input.getConstantName()));
+    }
+
+    static CodeBlock readValue(final InputDescriptor input, final CodeBlock value) {
+        final var type = input.getType();
+        return type.getKind().isPrimitive()
+                ? CodeBlock.of(
+                        "$T.requireNonNull($T.asAny($L)).$N()",
+                        Objects.class,
+                        JS_CLASSNAME,
+                        value,
+                        converter(type, input.getElement()))
+                : castReference(input, value);
+    }
+
+    private static CodeBlock castReference(final InputDescriptor input, final CodeBlock raw) {
+        final var value = CodeBlock.of("$T.<$T>uncheckedCast($L)", JS_CLASSNAME, input.getTypeName(), raw);
         return input.isNonNull() ? CodeBlock.of("$T.requireNonNull($L)", Objects.class, value) : value;
     }
 }

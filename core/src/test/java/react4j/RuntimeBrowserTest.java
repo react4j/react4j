@@ -1,5 +1,6 @@
 package react4j;
 
+import static react4j.ElementInputs.inputs;
 import static react4j.webtesting.Checks.check;
 
 import arez.Arez;
@@ -53,15 +54,15 @@ public final class RuntimeBrowserTest {
             });
             check(
                     "copy-key".equals(element.key())
-                            && "copy".equals(element.inputs().get("label")),
+                            && "copy".equals(inputs(element).get("label")),
                     "Element inputs/key");
             render(element, root);
             check("copy".equals(root.getTextContent()), "View element rendering");
             var view = Objects.requireNonNull(mounted[0]);
             final var props = viewProperties(view);
             check(
-                    RuntimeCoverageExample.inputs(view) == element.inputs()
-                            && RuntimeCoverageExample.requireInputs(view) == element.inputs(),
+                    RuntimeCoverageExample.inputs(view) == inputs(element)
+                            && RuntimeCoverageExample.requireInputs(view) == inputs(element),
                     "Native inputs");
             check(RuntimeCoverageExample.inputs(view) == props.get("props"), "Java and JS props identity");
             check(1 == view.renders, "The view renders once on mount");

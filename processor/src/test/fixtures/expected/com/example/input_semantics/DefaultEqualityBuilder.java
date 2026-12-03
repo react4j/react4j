@@ -9,6 +9,7 @@ import react4j.Keyed;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -82,7 +83,7 @@ final class DefaultEqualityBuilder {
       Step4<T>,
       Step5<T>,
       Step6<T> {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_DefaultEqualityView.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_DefaultEqualityView.Factory.TYPE );
 
     @Override
     @Contract(

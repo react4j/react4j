@@ -1,5 +1,7 @@
 package react4j.dom;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -12,6 +14,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
@@ -58,11 +61,11 @@ public final class ReconcilerDiagnosticsBrowserTest {
         final var context = new Context<String>();
         final var consumer = Js.<ReactElement>uncheckedCast(context.consumer().render(ignored -> DOM.span("ok")));
         final var warnings =
-                failingRender(container, consumer.dup().input("children", "oops"), "render is not a function");
+                failingRender(container, withInput(consumer.dup(), "children", "oops"), "render is not a function");
         if (!production) {
             includes(warnings, "A context consumer was rendered with multiple children");
         }
-        final var direct = WrappedViewsBrowserTest.element(context, null, consumer.inputs());
+        final var direct = WrappedViewsBrowserTest.element(context, null, inputs(consumer));
         final var directWarnings = OriginalHostCasesBrowserTest.captureWarnings(() -> {
             ReactDOM.render(direct, container);
             equal("ok", container.getTextContent());
@@ -85,11 +88,11 @@ public final class ReconcilerDiagnosticsBrowserTest {
     }
 
     private static void keyDiagnostics(Browser.Element container, boolean production) {
-        final var first = ReactElement.createHostElement("span", null, null, JsPropertyMap.of("children", "a"));
-        final var second = ReactElement.createHostElement("span", null, null, JsPropertyMap.of("children", "b"));
+        final var first = HostElements.create("span", null, null, JsPropertyMap.of("children", "a"));
+        final var second = HostElements.create("span", null, null, JsPropertyMap.of("children", "b"));
         properties(first).set("_store", JsPropertyMap.of("validated", false));
         properties(second).set("_store", JsPropertyMap.of("validated", false));
-        final var parent = ReactElement.createHostElement(
+        final var parent = HostElements.create(
                 "article", null, null, JsPropertyMap.of("children", new ReactElement[] {first, second}));
         properties(parent)
                 .set("_source", JsPropertyMap.of("fileName", "C:\\fixtures\\list\\index.jsx", "lineNumber", 24));
@@ -107,14 +110,14 @@ public final class ReconcilerDiagnosticsBrowserTest {
                             properties(properties(second).get("_store")).get("validated")),
                     "The warning validates every unkeyed child");
         }
-        final var styled = ReactElement.createHostElement("span", null, null, JsPropertyMap.of("aria", "x"));
+        final var styled = HostElements.create("span", null, null, JsPropertyMap.of("aria", "x"));
         properties(styled).set("_source", JsPropertyMap.of("fileName", "/fixtures/cell.jsx", "lineNumber", 9));
         final var source = OriginalHostCasesBrowserTest.captureWarnings(() -> ReactDOM.render(styled, container));
         if (!production) {
             includes(source, "in span (at cell.jsx:9)");
         }
         final var partialSource =
-                ReactElement.createHostElement("aside", null, null, JsPropertyMap.of("unsupporteddiagnostic", true));
+                HostElements.create("aside", null, null, JsPropertyMap.of("unsupporteddiagnostic", true));
         properties(partialSource).set("_source", JsPropertyMap.of("fileName", "generated.jsx"));
         final var partial =
                 OriginalHostCasesBrowserTest.captureWarnings(() -> ReactDOM.render(partialSource, container));
@@ -150,14 +153,14 @@ public final class ReconcilerDiagnosticsBrowserTest {
         final var warnings = OriginalHostCasesBrowserTest.captureWarnings(() -> {
             ReactDOM.render(DOM.div(), container);
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "section",
                             null,
                             null,
                             JsPropertyMap.of("is", Browser.number(1), "data-value", "stable", "nonbooleanflag", false)),
                     container);
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "input",
                             null,
                             null,
@@ -165,16 +168,15 @@ public final class ReconcilerDiagnosticsBrowserTest {
                     container);
             check(container.getFirstElementChild().hasAttribute("disabled"), "The string false remains truthy");
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "select", null, null, JsPropertyMap.of("multiple", true, "defaultValue", "one")),
                     container);
             ReactDOM.render(DOM.div(), container);
             ReactDOM.render(
-                    ReactElement.createHostElement(
-                            "select", null, null, JsPropertyMap.of("defaultValue", new String[] {"one"})),
+                    HostElements.create("select", null, null, JsPropertyMap.of("defaultValue", new String[] {"one"})),
                     container);
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "div", null, null, JsPropertyMap.of("contentEditable", true, "children", new Object[] {
                                 new Object[] {DOM.span("editable")}
                             })),
@@ -194,36 +196,31 @@ public final class ReconcilerDiagnosticsBrowserTest {
         }
         failingRender(
                 container,
-                ReactElement.createHostElement(
+                HostElements.create(
                         "textarea", null, null, JsPropertyMap.of("defaultValue", "default", "children", "child")),
                 "both defaultValue and children");
         failingRender(
                 container,
-                ReactElement.createHostElement(
-                        "textarea", null, null, JsPropertyMap.of("children", new String[] {"one", "two"})),
+                HostElements.create("textarea", null, null, JsPropertyMap.of("children", new String[] {"one", "two"})),
                 "at most one child");
         ReactDOM.render(
-                ReactElement.createHostElement(
-                        "textarea", null, null, JsPropertyMap.of("children", new String[] {"single"})),
+                HostElements.create("textarea", null, null, JsPropertyMap.of("children", new String[] {"single"})),
                 container);
         equal("single", Browser.string(Browser.property(container.getFirstElementChild(), "value")));
         failingRender(
                 container,
-                ReactElement.createHostElement(
+                HostElements.create(
                         "option", null, null, JsPropertyMap.of("children", JsPropertyMap.of("invalid", true))),
                 "Objects are not valid");
         failingRender(
                 container,
-                ReactElement.createHostElement(
+                HostElements.create(
                         "div",
                         null,
                         null,
                         JsPropertyMap.of("contentEditable", true, "children", JsPropertyMap.of("invalid", true))),
                 "Objects are not valid");
-        failingRender(
-                container,
-                ReactElement.createHostElement("invalid tag", null, null, JsPropertyMap.of()),
-                "invalid tag");
+        failingRender(container, HostElements.create("invalid tag", null, null, JsPropertyMap.of()), "invalid tag");
     }
 
     private static String[] failingRender(Browser.Element container, ReactNode element, String diagnostic) {

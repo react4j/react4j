@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -15,6 +16,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -106,9 +108,11 @@ public final class UpdateSchedulingBrowserTest {
         driver.drain();
         equal("", host.getTextContent());
 
-        root.render(batch(new BatchView[1])
-                .input("draw", (Draw) view -> ReactNode.of(0 == view.value("x") ? "Bye" : "Hi"))
-                .input("onMount", (Probe) view -> view.change("x", 1)));
+        root.render(withInput(
+                withInput(batch(new BatchView[1]), "draw", (Draw)
+                        view -> ReactNode.of(0 == view.value("x") ? "Bye" : "Hi")),
+                "onMount",
+                (Probe) view -> view.change("x", 1)));
         equal("", host.getTextContent());
         driver.runNext();
         equal("Hi", host.getTextContent());
@@ -153,7 +157,7 @@ public final class UpdateSchedulingBrowserTest {
         final var driver = new Driver();
         final var root = driver.root(host, concurrentRoot);
         final var captured = new TextView[1];
-        final var view = text(new ArrayList<>(), captured).input("number", true);
+        final var view = withInput(text(new ArrayList<>(), captured), "number", true);
         final var tree = concurrentRoot ? view : concurrent(view);
         root.render(nested ? host("div", tree) : tree);
         if (concurrentRoot) {
@@ -196,8 +200,8 @@ public final class UpdateSchedulingBrowserTest {
     }
 
     private static void flushSyncInsideCommit(Browser.Element host) {
-        final var element = text(new ArrayList<>(), new TextView[1])
-                .input("onUpdate", (Runnable) () -> ReactDOM.flushSync(() -> {}));
+        final var element = withInput(
+                text(new ArrayList<>(), new TextView[1]), "onUpdate", (Runnable) () -> ReactDOM.flushSync(() -> {}));
         render(element, host);
         captureWarnings(() ->
                 expectError("flushSync was called from inside a lifecycle method", () -> render(element.dup(), host)));
@@ -237,7 +241,7 @@ public final class UpdateSchedulingBrowserTest {
         final var driver = new Driver();
         final var root = driver.root(host, false);
         final var captured = new TextView[1];
-        root.render(concurrent(text(new ArrayList<>(), captured).input("number", true)));
+        root.render(concurrent(withInput(text(new ArrayList<>(), captured), "number", true)));
         equal("0", host.getTextContent());
         final var view = Objects.requireNonNull(captured[0]);
         view.increment();
@@ -256,7 +260,7 @@ public final class UpdateSchedulingBrowserTest {
         root.unmount();
         driver.drain();
 
-        render(text(new ArrayList<>(), captured).input("number", true), host);
+        render(withInput(text(new ArrayList<>(), captured), "number", true), host);
         final var legacy = Objects.requireNonNull(captured[0]);
         ReactDOM.batchedUpdates(() -> {
             legacy.increment();
@@ -269,7 +273,7 @@ public final class UpdateSchedulingBrowserTest {
         equal("2", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
 
-        render(text(new ArrayList<>(), captured).input("number", true), host);
+        render(withInput(text(new ArrayList<>(), captured), "number", true), host);
         equal("0", host.getTextContent());
         ReactDOM.flushControlled(Objects.requireNonNull(captured[0])::increment);
         equal("1", host.getTextContent());
@@ -290,13 +294,13 @@ public final class UpdateSchedulingBrowserTest {
     private static void batchValues(Browser.Element host) {
         for (final var mode : List.of("same", "distinct", "props")) {
             final var captured = new BatchView[1];
-            final var element = batch(captured).input("prop", 0);
+            final var element = withInput(batch(captured), "prop", 0);
             render(element, host);
             final var view = Objects.requireNonNull(captured[0]);
             assertValues(view, 0, 0, 0, 0);
             ReactDOM.batchedUpdates(() -> {
                 if ("props".equals(mode)) {
-                    render(element.dup().input("prop", 1), host);
+                    render(withInput(element.dup(), "prop", 1), host);
                 } else {
                     view.change("x", 1);
                 }
@@ -323,7 +327,7 @@ public final class UpdateSchedulingBrowserTest {
         for (final var reverse : new boolean[] {false, true}) {
             final var parent = new BatchView[1];
             final var child = new BatchView[1];
-            final var element = batch(parent).input("draw", (Draw) view -> batch(child));
+            final var element = withInput(batch(parent), "draw", (Draw) view -> batch(child));
             render(element, host);
             final var outer = Objects.requireNonNull(parent[0]);
             final var inner = Objects.requireNonNull(child[0]);
@@ -351,12 +355,13 @@ public final class UpdateSchedulingBrowserTest {
         final var parent = new BatchView[1];
         final var child = new BatchView[1];
         final boolean[] blocked = {false};
-        final var leaf = batch(child).input("onUpdate", (Probe) view -> trace.add("child"));
-        final var middle = batch(new BatchView[1]).input("draw", (Draw) view -> leaf.dup());
+        final var leaf = withInput(batch(child), "onUpdate", (Probe) view -> trace.add("child"));
+        final var middle = withInput(batch(new BatchView[1]), "draw", (Draw) view -> leaf.dup());
         render(
-                batch(parent)
-                        .input("draw", (Draw) view -> middle.dup().input("blocked", blocked[0]))
-                        .input("onUpdate", (Probe) view -> trace.add("parent")),
+                withInput(
+                        withInput(batch(parent), "draw", (Draw) view -> withInput(middle.dup(), "blocked", blocked[0])),
+                        "onUpdate",
+                        (Probe) view -> trace.add("parent")),
                 host);
         for (final var skip : List.of(false, true)) {
             blocked[0] = skip;
@@ -374,9 +379,9 @@ public final class UpdateSchedulingBrowserTest {
 
     private static void batchUnmounts(Browser.Element host) {
         final var parent = new BatchView[1];
-        final var child = batch(new BatchView[1]).input("onUnmount", (Probe)
+        final var child = withInput(batch(new BatchView[1]), "onUnmount", (Probe)
                 view -> Objects.requireNonNull(parent[0]).invalidate());
-        render(batch(parent).input("draw", (Draw) view -> child), host);
+        render(withInput(batch(parent), "draw", (Draw) view -> child), host);
         final var warnings = captureWarnings(() -> ReactDOM.unmountComponentAtNode(host));
         check(0 == warnings.length, "A child can request a render of its unmounting parent: " + List.of(warnings));
     }
@@ -386,7 +391,7 @@ public final class UpdateSchedulingBrowserTest {
         final var child = new BatchView[1];
         final var innerElement = batch(child);
         final var element =
-                batch(parent).input("draw", (Draw) ignored -> innerElement).input("blocked", true);
+                withInput(withInput(batch(parent), "draw", (Draw) ignored -> innerElement), "blocked", true);
         render(element, host);
         final var outer = Objects.requireNonNull(parent[0]);
         final var inner = Objects.requireNonNull(child[0]);
@@ -398,7 +403,7 @@ public final class UpdateSchedulingBrowserTest {
         equal("2", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
 
-        render(batch(parent).input("draw", (Draw) ignored -> innerElement), host);
+        render(withInput(batch(parent), "draw", (Draw) ignored -> innerElement), host);
         Objects.requireNonNull(parent[0]).change("x", 1);
         check(
                 2 == Objects.requireNonNull(parent[0]).renders && 1 == Objects.requireNonNull(child[0]).renders,
@@ -427,7 +432,7 @@ public final class UpdateSchedulingBrowserTest {
         assertValues(view, 2, 0, 0, 2);
         ReactDOM.unmountComponentAtNode(host);
 
-        render(batch(captured).input("blocked", true), host);
+        render(withInput(batch(captured), "blocked", true), host);
         final var forced = Objects.requireNonNull(captured[0]);
         callbacks.clear();
         ReactDOM.batchedUpdates(() -> {
@@ -447,13 +452,19 @@ public final class UpdateSchedulingBrowserTest {
         final var log = new ArrayList<String>();
         final var parent = new BatchView[1];
         final var child = new BatchView[1];
-        final var inner = batch(child)
-                .input("onRender", (Probe) view -> log.add("Inner-render-" + view.prop() + "-" + view.value("x")))
-                .input("onUpdate", (Probe) view -> log.add("Inner-didUpdate-" + view.prop() + "-" + view.value("x")));
-        final var outer = batch(parent)
-                .input("draw", (Draw) view -> inner.dup().input("prop", view.value("x")))
-                .input("onRender", (Probe) view -> log.add("Outer-render-" + view.value("x")))
-                .input("onUpdate", (Probe) view -> {
+        final var inner = withInput(
+                withInput(batch(child), "onRender", (Probe)
+                        view -> log.add("Inner-render-" + view.prop() + "-" + view.value("x"))),
+                "onUpdate",
+                (Probe) view -> log.add("Inner-didUpdate-" + view.prop() + "-" + view.value("x")));
+        final var outer = withInput(
+                withInput(
+                        withInput(
+                                batch(parent), "draw", (Draw) view -> withInput(inner.dup(), "prop", view.value("x"))),
+                        "onRender",
+                        (Probe) view -> log.add("Outer-render-" + view.value("x"))),
+                "onUpdate",
+                (Probe) view -> {
                     final var value = view.value("x");
                     log.add("Outer-didUpdate-" + value);
                     log.add("Inner-request-" + value);
@@ -500,12 +511,13 @@ public final class UpdateSchedulingBrowserTest {
             final var parent = new BatchView[1];
             final var child = new BatchView[1];
             final var called = new boolean[1];
-            final var portal = ReactDOM.createPortal(batch(child).input("label", "B"), target);
+            final var portal = ReactDOM.createPortal(withInput(batch(child), "label", "B"), target);
             render(
-                    batch(parent)
-                            .input("draw", (Draw) view ->
-                                    host("div", ReactNode.of(ReactNode.of("A" + view.value("x")), portal)))
-                            .input("onUpdate", (Probe) view -> {
+                    withInput(
+                            withInput(batch(parent), "draw", (Draw) view ->
+                                    host("div", ReactNode.of(ReactNode.of("A" + view.value("x")), portal))),
+                            "onUpdate",
+                            (Probe) view -> {
                                 equal("B1", target.getTextContent());
                                 called[0] = true;
                             }),
@@ -540,22 +552,31 @@ public final class UpdateSchedulingBrowserTest {
 
         final var placeholder = new BatchView[1];
         final var started = new int[1];
-        final var element = batch(placeholder)
-                .input("draw", (Draw) view -> host("div", ReactNode.of((String)
-                        Objects.requireNonNull(view.requireInputs().get("message")))))
-                .input("onMount", (Probe) view -> {
+        final var element = withInput(
+                withInput(batch(placeholder), "draw", (Draw) view -> host("div", ReactNode.of((String)
+                        Objects.requireNonNull(view.requireInputs().get("message"))))),
+                "onMount",
+                (Probe) view -> {
                     started[0]++;
                     if (!Boolean.TRUE.equals(view.requireInputs().get("rendered"))) {
-                        final var replacement = batch(placeholder)
-                                .input("draw", view.requireInputs().get("draw"))
-                                .input("onMount", view.requireInputs().get("onMount"))
-                                .input("rendered", true)
-                                .input("message", "hello");
+                        final var replacement = withInput(
+                                withInput(
+                                        withInput(
+                                                withInput(
+                                                        batch(placeholder),
+                                                        "draw",
+                                                        view.requireInputs().get("draw")),
+                                                "onMount",
+                                                view.requireInputs().get("onMount")),
+                                        "rendered",
+                                        true),
+                                "message",
+                                "hello");
                         render(replacement, host);
                     }
                 });
-        render(element.dup().input("message", "hello"), host);
-        render(element.dup().input("message", "goodbye").input("rendered", true), host);
+        render(withInput(element.dup(), "message", "hello"), host);
+        render(withInput(withInput(element.dup(), "message", "goodbye"), "rendered", true), host);
         equal("goodbye", host.getTextContent());
         check(1 == started[0], "A reentrant render from mount does not mount a second instance");
         ReactDOM.unmountComponentAtNode(host);
@@ -564,25 +585,30 @@ public final class UpdateSchedulingBrowserTest {
     private static void lifecycleRenderBatches(Browser.Element host) {
         for (final var sibling : new boolean[] {false, true}) {
             final var ops = new ArrayList<String>();
-            final var foo = batch(new BatchView[1])
-                    .input("willUpdate", (BeforeInputs) (view, next) -> {
-                        if (0 == view.value("x")) {
-                            view.change("x", 1);
-                        }
-                    })
-                    .input("onRender", (Probe) view -> {
-                        final var a = "a: " + (0 != view.value("x"));
-                        ops.add(sibling ? a : a + ", b: " + (0 != view.value("y")));
-                    })
-                    .input("onUpdate", (Probe) view -> {
+            final var foo = withInput(
+                    withInput(
+                            withInput(batch(new BatchView[1]), "willUpdate", (BeforeInputs) (view, next) -> {
+                                if (0 == view.value("x")) {
+                                    view.change("x", 1);
+                                }
+                            }),
+                            "onRender",
+                            (Probe) view -> {
+                                final var a = "a: " + (0 != view.value("x"));
+                                ops.add(sibling ? a : a + ", b: " + (0 != view.value("y")));
+                            }),
+                    "onUpdate",
+                    (Probe) view -> {
                         ops.add("Foo updated");
                         if (!sibling && 0 == view.value("y")) {
                             view.change("y", 1);
                         }
                     });
-            final var bar = batch(new BatchView[1])
-                    .input("onRender", (Probe) view -> ops.add("b: " + (0 != view.value("y"))))
-                    .input("onUpdate", (Probe) view -> {
+            final var bar = withInput(
+                    withInput(batch(new BatchView[1]), "onRender", (Probe)
+                            view -> ops.add("b: " + (0 != view.value("y")))),
+                    "onUpdate",
+                    (Probe) view -> {
                         ops.add("Bar updated");
                         if (0 == view.value("y")) {
                             view.change("y", 1);
@@ -650,17 +676,20 @@ public final class UpdateSchedulingBrowserTest {
             List<Integer> order,
             List<BatchView> views,
             List<Browser.Element> childRoots) {
-        return batch(new BatchView[1])
-                .input("onRender", (Probe) view -> order.add(depth))
-                .input("onMount", (Probe) view -> {
-                    views.add(view);
-                    if (2 > depth) {
-                        final var target = Objects.requireNonNull(container.getFirstElementChild());
-                        childRoots.add(target);
-                        render(depthElement(depth + 1, target, order, views, childRoots), target);
-                    }
-                })
-                .input("draw", (Draw) view -> ReactElement.createHostElement("div", null, null, JsPropertyMap.of()));
+        return withInput(
+                withInput(
+                        withInput(batch(new BatchView[1]), "onRender", (Probe) view -> order.add(depth)),
+                        "onMount",
+                        (Probe) view -> {
+                            views.add(view);
+                            if (2 > depth) {
+                                final var target = Objects.requireNonNull(container.getFirstElementChild());
+                                childRoots.add(target);
+                                render(depthElement(depth + 1, target, order, views, childRoots), target);
+                            }
+                        }),
+                "draw",
+                (Draw) view -> HostElements.create("div", null, null, JsPropertyMap.of()));
     }
 
     private static void updatesDuringAnotherRender(Browser.Element host) {
@@ -669,7 +698,7 @@ public final class UpdateSchedulingBrowserTest {
             final var captured = new BatchView[1];
             render(batch(captured), host);
             final var view = Objects.requireNonNull(captured[0]);
-            final var other = batch(new BatchView[1]).input("willUpdate", (BeforeInputs) (ignored, state) -> {
+            final var other = withInput(batch(new BatchView[1]), "willUpdate", (BeforeInputs) (ignored, state) -> {
                 view.change("x", 1);
                 view.change("x", 0);
                 view.change("x", 1);
@@ -685,10 +714,9 @@ public final class UpdateSchedulingBrowserTest {
         }
 
         final var captured = new BatchView[1];
-        final var first = batch(captured).input("label", "A");
-        final var second = batch(new BatchView[1])
-                .input("draw", (Draw) view -> null)
-                .input("willMount", (Probe)
+        final var first = withInput(batch(captured), "label", "A");
+        final var second =
+                withInput(withInput(batch(new BatchView[1]), "draw", (Draw) view -> null), "willMount", (Probe)
                         view -> Objects.requireNonNull(captured[0]).change("x", 1));
         ReactDOM.batchedUpdates(() -> render(host("div", ReactNode.of(first, second)), host));
         check(
@@ -700,8 +728,8 @@ public final class UpdateSchedulingBrowserTest {
 
     private static void callbacksFromReceiveProps(Browser.Element host) {
         final var calls = new int[1];
-        final var element = batch(new BatchView[1]).input("prop", 1).input("willReceive", (BeforeInputs)
-                (view, next) -> {
+        final var element =
+                withInput(withInput(batch(new BatchView[1]), "prop", 1), "willReceive", (BeforeInputs) (view, next) -> {
                     final var value = Js.coerceToInt(next.get("prop"));
                     view.changeWithCallback("x", value, () -> {
                         check(value == view.value("x"), "The callback observes the value set during prop receipt");
@@ -709,7 +737,7 @@ public final class UpdateSchedulingBrowserTest {
                     });
                 });
         render(element, host);
-        render(element.dup().input("prop", 2), host);
+        render(withInput(element.dup(), "prop", 2), host);
         check(1 == calls[0], "A prop-receive callback runs exactly once");
         equal("2", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
@@ -719,19 +747,20 @@ public final class UpdateSchedulingBrowserTest {
         final var trace = new ArrayList<String>();
         final var parent = new BatchView[1];
         final var changed = new boolean[1];
-        final var child = batch(new BatchView[1])
-                .input("willReceive", (BeforeInputs) (view, inputs) -> {
+        final var child = withInput(
+                withInput(batch(new BatchView[1]), "willReceive", (BeforeInputs) (view, inputs) -> {
                     if (!changed[0]) {
                         trace.add("child receive");
                         changed[0] = true;
                         Objects.requireNonNull(parent[0]).change("x", 1);
                     }
-                })
-                .input("onRender", (Probe) view -> trace.add("child render " + view.prop()));
-        final var element = batch(parent).input("draw", (Draw) view -> {
+                }),
+                "onRender",
+                (Probe) view -> trace.add("child render " + view.prop()));
+        final var element = withInput(batch(parent), "draw", (Draw) view -> {
             final var value = view.value("x");
             trace.add("parent render " + value);
-            return child.dup().input("prop", value);
+            return withInput(child.dup(), "prop", value);
         });
         render(element, host);
         render(element.dup(), host);
@@ -752,7 +781,7 @@ public final class UpdateSchedulingBrowserTest {
         final var parent = new BatchView[1];
         final var child = new BatchView[1];
         final var childElement = batch(child);
-        render(batch(parent).input("draw", (Draw) view -> 0 == view.value("x") ? childElement : null), host);
+        render(withInput(batch(parent), "draw", (Draw) view -> 0 == view.value("x") ? childElement : null), host);
         final var removed = Objects.requireNonNull(child[0]);
         ReactDOM.batchedUpdates(() -> {
             removed.forceUpdate();
@@ -765,26 +794,31 @@ public final class UpdateSchedulingBrowserTest {
         final var one = new boolean[1];
         final var rendered = new int[1];
         final var committed = new int[1];
-        final var once = batch(child)
-                .input("onRender", (Probe) view -> {
-                    check(rendered[0] == committed[0], "Each render follows the preceding commit");
-                    rendered[0]++;
-                })
-                .input("onMount", (Probe) view -> {
-                    check(rendered[0] == 1 + committed[0], "The mount commits precisely one render");
-                    committed[0]++;
-                })
-                .input("onUpdate", (Probe) view -> {
-                    check(rendered[0] == 1 + committed[0], "Each update commits precisely one render");
-                    committed[0]++;
-                })
-                .input("willUpdate", (BeforeInputs) (view, state) -> {
+        final var once = withInput(
+                withInput(
+                        withInput(
+                                withInput(batch(child), "onRender", (Probe) view -> {
+                                    check(rendered[0] == committed[0], "Each render follows the preceding commit");
+                                    rendered[0]++;
+                                }),
+                                "onMount",
+                                (Probe) view -> {
+                                    check(rendered[0] == 1 + committed[0], "The mount commits precisely one render");
+                                    committed[0]++;
+                                }),
+                        "onUpdate",
+                        (Probe) view -> {
+                            check(rendered[0] == 1 + committed[0], "Each update commits precisely one render");
+                            committed[0]++;
+                        }),
+                "willUpdate",
+                (BeforeInputs) (view, state) -> {
                     if (!one[0]) {
                         one[0] = true;
                         view.change("x", 1);
                     }
                 });
-        render(batch(parent).input("draw", (Draw) view -> once.dup()), host);
+        render(withInput(batch(parent), "draw", (Draw) view -> once.dup()), host);
         ReactDOM.batchedUpdates(() -> {
             Objects.requireNonNull(parent[0]).forceUpdate();
             Objects.requireNonNull(child[0]).forceUpdate();
@@ -795,22 +829,23 @@ public final class UpdateSchedulingBrowserTest {
 
     private static void legacyHiddenSubtree(Browser.Element host) {
         final var trace = new ArrayList<String>();
-        final var root = batch(new BatchView[1])
-                .input("onRender", (Probe) view -> trace.add("Foo"))
-                .input("draw", (Draw) view -> host(
-                        "div",
-                        ReactNode.of(
-                                ReactElement.createHostElement(
-                                        "div",
-                                        null,
-                                        null,
-                                        JsPropertyMap.of(
-                                                "hidden",
-                                                true,
-                                                "children",
-                                                batch(new BatchView[1])
-                                                        .input("onRender", (Probe) bar -> trace.add("Bar")))),
-                                batch(new BatchView[1]).input("onRender", (Probe) baz -> trace.add("Baz")))));
+        final var root = withInput(
+                withInput(batch(new BatchView[1]), "onRender", (Probe) view -> trace.add("Foo")), "draw", (Draw) view ->
+                        host(
+                                "div",
+                                ReactNode.of(
+                                        HostElements.create(
+                                                "div",
+                                                null,
+                                                null,
+                                                JsPropertyMap.of(
+                                                        "hidden",
+                                                        true,
+                                                        "children",
+                                                        withInput(batch(new BatchView[1]), "onRender", (Probe)
+                                                                bar -> trace.add("Bar")))),
+                                        withInput(batch(new BatchView[1]), "onRender", (Probe)
+                                                baz -> trace.add("Baz")))));
         render(root, host);
         check(trace.equals(List.of("Foo", "Bar", "Baz")), "Legacy mount renders hidden children synchronously");
         trace.clear();
@@ -821,7 +856,7 @@ public final class UpdateSchedulingBrowserTest {
 
     private static void manyRootsAndUpdates(Browser.Element host) {
         final var roots = new ArrayList<Browser.Element>();
-        final var launched = batch(new BatchView[1]).input("onMount", (Probe) view -> {
+        final var launched = withInput(batch(new BatchView[1]), "onMount", (Probe) view -> {
             for (int index = 0; 1200 > index; index++) {
                 final var target = detachedElement("div");
                 roots.add(target);
@@ -844,8 +879,8 @@ public final class UpdateSchedulingBrowserTest {
         final var views = new ArrayList<BatchView>();
         final var children = new ReactElement[1200];
         for (int index = 0; children.length > index; index++) {
-            final var element =
-                    batch(new BatchView[1]).input("draw", (Draw) view -> null).input("onMount", (Probe) views::add);
+            final var element = withInput(
+                    withInput(batch(new BatchView[1]), "draw", (Draw) view -> null), "onMount", (Probe) views::add);
             element.setKey(String.valueOf(index));
             children[index] = element;
         }
@@ -861,25 +896,27 @@ public final class UpdateSchedulingBrowserTest {
     private static void updatesDuringUnmount(Browser.Element host) {
         final var listener = new BatchView[1];
         final var requests = new int[1];
-        final var producer = batch(new BatchView[1])
-                .input("draw", (Draw) view -> null)
-                .input("onUnmount", (Probe) ignored -> {
+        final var producer = withInput(
+                withInput(batch(new BatchView[1]), "draw", (Draw) view -> null), "onUnmount", (Probe) ignored -> {
                     requests[0]++;
                     Objects.requireNonNull(listener[0]).forceUpdate();
                 });
-        final var subscriber = batch(listener)
-                .input("onMount", (Probe) view -> {
+        final var subscriber = withInput(
+                withInput(batch(listener), "onMount", (Probe) view -> {
                     requests[0]++;
                     view.forceUpdate();
-                })
-                .input("draw", (Draw) view -> {
+                }),
+                "draw",
+                (Draw) view -> {
                     final var button = host("button", ReactNode.of("listener"));
                     button.setKey(String.valueOf(view.renders));
                     return button;
                 });
-        final var parent = batch(new BatchView[1])
-                .input("draw", (Draw) view -> 0 == view.value("x") ? ReactNode.of(subscriber, producer) : subscriber)
-                .input("onMount", (Probe) view -> view.change("x", 1));
+        final var parent = withInput(
+                withInput(batch(new BatchView[1]), "draw", (Draw)
+                        view -> 0 == view.value("x") ? ReactNode.of(subscriber, producer) : subscriber),
+                "onMount",
+                (Probe) view -> view.change("x", 1));
         render(parent, host);
         check(2 == requests[0], "The listener queues updates on mount and when its sibling unmounts");
         check(
@@ -890,15 +927,16 @@ public final class UpdateSchedulingBrowserTest {
     }
 
     private static void nestedUpdateLimits(Browser.Element host, boolean production) {
-        final var infinite = batch(new BatchView[1])
-                .input("onMount", (Probe) view -> view.change("x", 1))
-                .input("willUpdate", (BeforeInputs) (view, next) -> view.change("x", 2));
+        final var infinite = withInput(
+                withInput(batch(new BatchView[1]), "onMount", (Probe) view -> view.change("x", 1)),
+                "willUpdate",
+                (BeforeInputs) (view, next) -> view.change("x", 2));
         captureWarnings(
                 () -> expectError(production ? "" : "Maximum update depth exceeded", () -> render(infinite, host)));
         ReactDOM.unmountComponentAtNode(host);
 
         final ViewConstructorFunction boundary = ErrorLoopBoundary::new;
-        final var remounting = batch(new BatchView[1]).input("draw", (Draw) parent -> {
+        final var remounting = withInput(batch(new BatchView[1]), "draw", (Draw) parent -> {
             final var element = ReactElement.createViewElement(boundary).input("parent", parent);
             element.setKey(String.valueOf(parent.value("x")));
             return element;
@@ -938,7 +976,7 @@ public final class UpdateSchedulingBrowserTest {
     }
 
     private static ReactElement host(String tag, ReactNode children) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of("children", children));
+        return HostElements.create(tag, null, null, JsPropertyMap.of("children", children));
     }
 
     private static @Nullable Object render(ReactNode value, Browser.Element host) {
@@ -1191,7 +1229,7 @@ public final class UpdateSchedulingBrowserTest {
 
         @Override
         public ReactNode render() {
-            final var input = ReactElement.createHostElement(
+            final var input = HostElements.create(
                     "input", null, null, JsPropertyMap.of("defaultValue", "", "onChange", (FormEventHandler)
                             this::changed));
             return host("div", ReactNode.of(input, ReactNode.of("async:" + _async + ";sync:" + _sync)));

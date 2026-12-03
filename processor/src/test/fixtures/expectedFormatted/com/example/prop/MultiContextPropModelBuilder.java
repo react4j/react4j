@@ -9,6 +9,7 @@ import react4j.Context;
 import react4j.Contexts;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -38,7 +39,7 @@ final class MultiContextPropModelBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_MultiContextPropModel.Factory.TYPE);
 
     private final Context.ConsumerRenderFunction<String> _$context_stringContextValue =
@@ -47,7 +48,7 @@ final class MultiContextPropModelBuilder {
     private final Context.ConsumerRenderFunction<Integer> _$context_intContextValue =
         this::$context_intContextValue;
 
-    private ReactNode build(final ReactElement element) {
+    private ReactNode build(final ViewElement element) {
       return element;
     }
 
@@ -64,7 +65,7 @@ final class MultiContextPropModelBuilder {
 
     private ReactNode $context_intContextValue(final @Nullable Integer intContextValue) {
       _element.input(React4j_MultiContextPropModel.Inputs.intContextValue, intContextValue);
-      return build(_element.dup());
+      return build(_element.dupView());
     }
   }
 }

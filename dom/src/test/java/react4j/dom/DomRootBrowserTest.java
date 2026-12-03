@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -14,6 +15,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.React;
 import react4j.ReactElement;
@@ -54,12 +56,12 @@ public final class DomRootBrowserTest {
         try {
             for (final var value : new ReactNode[] {ReactNode.of("foo"), ReactNode.of(10)}) {
                 final var expected = Browser.string(value);
-                ReactDOM.render(output(host("div").input("children", value)), root);
+                ReactDOM.render(output(withInput(host("div"), "children", value)), root);
                 equal(expected, root.getTextContent());
                 ReactDOM.render(output(value), root);
                 equal(expected, root.getTextContent());
             }
-            final var host = host("div").input("children", "Foo");
+            final var host = withInput(host("div"), "children", "Foo");
             final var called = new boolean[1];
             ReactDOM.unmountComponentAtNode(root);
             ReactDOM.render(host, root, () -> called[0] = true);
@@ -92,8 +94,8 @@ public final class DomRootBrowserTest {
         final boolean invariants = React.shouldCheckInvariants();
         ReactTestUtil.noCheckInvariants();
         try {
-            final var div = ReactElement.createHostElement("div", "a", null, JsPropertyMap.of());
-            final var span = ReactElement.createHostElement("span", "b", null, JsPropertyMap.of());
+            final var div = HostElements.create("div", "a", null, JsPropertyMap.of());
+            final var span = HostElements.create("span", "b", null, JsPropertyMap.of());
             final var nested = output(div);
             nested.setKey("nested");
             final var skip = ReactElement.createViewElement(OUTPUT);
@@ -136,11 +138,11 @@ public final class DomRootBrowserTest {
                     equal("DIV", Browser.string(Browser.property(child, "tagName")));
                 }
             }
-            ReactDOM.render(host("div").input("children", "foo"), root);
+            ReactDOM.render(withInput(host("div"), "children", "foo"), root);
             markup(root, "<div>foo</div>");
             ReactDOM.render(ReactNode.of(), root);
             markup(root, "");
-            ReactDOM.render(host("div").input("children", "bar"), root);
+            ReactDOM.render(withInput(host("div"), "children", "bar"), root);
             markup(root, "<div>bar</div>");
         } finally {
             close(root);
@@ -155,8 +157,8 @@ public final class DomRootBrowserTest {
         append(roots, first);
         append(roots, second);
         try {
-            ReactDOM.render(host("div").input("className", "firstReactDiv"), first);
-            ReactDOM.render(host("div").input("className", "secondReactDiv"), second);
+            ReactDOM.render(withInput(host("div"), "className", "firstReactDiv"), first);
+            ReactDOM.render(withInput(host("div"), "className", "secondReactDiv"), second);
             equal("firstReactDiv", Browser.string(Browser.property(Browser.query(first, "div"), "className")));
             equal("secondReactDiv", Browser.string(Browser.property(Browser.query(second, "div"), "className")));
             check(ReactDOM.unmountComponentAtNode(first), "The first root unmounts");
@@ -422,8 +424,7 @@ public final class DomRootBrowserTest {
             ReactDOM.render(output(tree("div", ReactNode.of(host("div"), ReactNode.of("second")), span)), root);
             markup(root, "<div><div></div>second<span></span></div>");
 
-            ReactDOM.render(
-                    tree("div", span, ReactElement.createHostElement("span", "0", null, JsPropertyMap.of())), root);
+            ReactDOM.render(tree("div", span, HostElements.create("span", "0", null, JsPropertyMap.of())), root);
             markup(root, "<div><span></span><span></span></div>");
         } finally {
             close(root);
@@ -455,8 +456,8 @@ public final class DomRootBrowserTest {
             check(!Browser.exists(attached, "[data-unexpected]"), "A markup-shaped key does not create DOM attributes");
             ReactDOM.unmountComponentAtNode(attached);
 
-            final var first = ReactElement.createHostElement("span", "A", null, JsPropertyMap.of());
-            final var second = ReactElement.createHostElement("span", "B", null, JsPropertyMap.of());
+            final var first = HostElements.create("span", "A", null, JsPropertyMap.of());
+            final var second = HostElements.create("span", "B", null, JsPropertyMap.of());
             final var view =
                     ReactElement.createViewElement(FLIP).input("first", first).input("second", second);
             final var instance = Js.<Flip>uncheckedCast(Objects.requireNonNull(ReactDOM.render(view, attached)));
@@ -576,8 +577,8 @@ public final class DomRootBrowserTest {
         try {
             final ViewConstructorFunction parent = Output::new;
             Objects.requireNonNull(Js.asPropertyMap(parent)).set("displayName", "IterableParent");
-            final var map = ReactElement.createViewElement(parent)
-                    .input("value", host("div").input("children", map()));
+            final var map =
+                    ReactElement.createViewElement(parent).input("value", withInput(host("div"), "children", map()));
             final var mapWarnings = OriginalHostCasesBrowserTest.captureWarnings(() -> ReactDOM.render(map, root));
             diagnostic(production, mapWarnings, "Using Maps as children is unsupported");
             if (!production) {
@@ -587,20 +588,20 @@ public final class DomRootBrowserTest {
             }
 
             final var items = new ReactElement[] {
-                ReactElement.createHostElement("h1", "1", null, JsPropertyMap.of("children", "Hello")),
-                ReactElement.createHostElement("h1", "2", null, JsPropertyMap.of("children", "World"))
+                HostElements.create("h1", "1", null, JsPropertyMap.of("children", "Hello")),
+                HostElements.create("h1", "2", null, JsPropertyMap.of("children", "World"))
             };
             final ViewConstructorFunction generator = Output::new;
             Objects.requireNonNull(Js.asPropertyMap(generator)).set("displayName", "GeneratorOutput");
             final var view = ReactElement.createViewElement(generator);
             final var generatorWarnings = OriginalHostCasesBrowserTest.captureWarnings(
-                    () -> ReactDOM.render(view.dup().input("value", generator(items)), root));
+                    () -> ReactDOM.render(withInput(view.dup(), "value", generator(items)), root));
             diagnostic(production, generatorWarnings, "enumerating a generator mutates it");
             if (!production) {
                 check(generatorWarnings[0].contains("in GeneratorOutput"), generatorWarnings[0]);
             }
             final var repeated = OriginalHostCasesBrowserTest.captureWarnings(
-                    () -> ReactDOM.render(view.dup().input("value", generator(items)), root));
+                    () -> ReactDOM.render(withInput(view.dup(), "value", generator(items)), root));
             check(0 == repeated.length, "Generator diagnostic is emitted once");
 
             for (final boolean modern : new boolean[] {false, true}) {
@@ -617,7 +618,7 @@ public final class DomRootBrowserTest {
             Objects.requireNonNull(Js.asPropertyMap(wrapper)).set("displayName", "IterableWrapper");
             final var duplicate = new ReactElement[] {keyed("1", ""), keyed("1", "")};
             final var wrapperView = ReactElement.createViewElement(wrapper)
-                    .input("value", host("div").input("children", iterable(duplicate, false)));
+                    .input("value", withInput(host("div"), "children", iterable(duplicate, false)));
             final var wrapped = ReactElement.createViewElement(parent).input("value", tree("div", wrapperView));
             final var duplicateWarnings =
                     OriginalHostCasesBrowserTest.captureWarnings(() -> ReactDOM.render(wrapped, root));
@@ -724,11 +725,11 @@ public final class DomRootBrowserTest {
                 Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(row).set("ref", ref);
                 final var one = new ReactElement[] {row};
                 final var none = new ReactElement[0];
-                ReactDOM.render(host("div").input("children", 0 == kind ? one : iterable(one, 2 == kind)), root);
+                ReactDOM.render(withInput(host("div"), "children", 0 == kind ? one : iterable(one, 2 == kind)), root);
                 final var original = Js.<StateRow>uncheckedCast(Objects.requireNonNull(ref.get("current")));
-                ReactDOM.render(host("div").input("children", 0 == kind ? none : iterable(none, 2 == kind)), root);
+                ReactDOM.render(withInput(host("div"), "children", 0 == kind ? none : iterable(none, 2 == kind)), root);
                 check(null == ref.get("current"), "Removing the keyed row clears its ref");
-                ReactDOM.render(host("div").input("children", 0 == kind ? one : iterable(one, 2 == kind)), root);
+                ReactDOM.render(withInput(host("div"), "children", 0 == kind ? one : iterable(one, 2 == kind)), root);
                 final var next = Js.<StateRow>uncheckedCast(Objects.requireNonNull(ref.get("current")));
                 check(original != next, "A remounted row gets a fresh component instance");
                 ReactDOM.unmountComponentAtNode(root);
@@ -765,10 +766,10 @@ public final class DomRootBrowserTest {
     public static void mixedTextChildren() {
         final var root = Browser.append("div");
         try {
-            ReactDOM.render(host("div").input("children", new Object[] {"foo", "bar", "baz"}), root);
+            ReactDOM.render(withInput(host("div"), "children", new Object[] {"foo", "bar", "baz"}), root);
             equal("foobarbaz", root.getTextContent());
             ReactDOM.unmountComponentAtNode(root);
-            ReactDOM.render(host("div").input("children", new Object[] {"", "", ""}), root);
+            ReactDOM.render(withInput(host("div"), "children", new Object[] {"", "", ""}), root);
             equal("", root.getTextContent());
             ReactDOM.unmountComponentAtNode(root);
             final TextCase[] cases = {
@@ -863,7 +864,7 @@ public final class DomRootBrowserTest {
                         new Object[] {"", "foo", ELEMENT_NODE, "1.2", "", "foo"}),
                 new TextCase(
                         new Object[] {
-                            host("div").input("children", new Object[] {true, Browser.number(1.2), host("div")}),
+                            withInput(host("div"), "children", new Object[] {true, Browser.number(1.2), host("div")}),
                             "",
                             "foo"
                         },
@@ -872,20 +873,21 @@ public final class DomRootBrowserTest {
                         new Object[] {
                             Browser.number(1.2),
                             "",
-                            host("div").input("children", new Object[] {host("div"), "foo", true})
+                            withInput(host("div"), "children", new Object[] {host("div"), "foo", true})
                         },
                         new Object[] {"1.2", "", ELEMENT_NODE}),
                 new TextCase(
                         new Object[] {
                             "",
-                            host("div").input("children", new Object[] {"foo", host("div"), true}),
+                            withInput(host("div"), "children", new Object[] {"foo", host("div"), true}),
                             Browser.number(1.2)
                         },
                         new Object[] {"", ELEMENT_NODE, "1.2"}),
                 new TextCase(
                         new Object[] {
                             true,
-                            host("div").input("children", new Object[] {Browser.number(1.2), "", host("div"), "foo"}),
+                            withInput(host("div"), "children", new Object[] {Browser.number(1.2), "", host("div"), "foo"
+                            }),
                             true,
                             Browser.number(1.2)
                         },
@@ -894,7 +896,8 @@ public final class DomRootBrowserTest {
                         new Object[] {
                             "",
                             "foo",
-                            host("div").input("children", new Object[] {true, host("div"), Browser.number(1.2), ""}),
+                            withInput(
+                                    host("div"), "children", new Object[] {true, host("div"), Browser.number(1.2), ""}),
                             "foo"
                         },
                         new Object[] {"", "foo", ELEMENT_NODE, "foo"}),
@@ -910,9 +913,10 @@ public final class DomRootBrowserTest {
                     "Can only set one of",
                     60,
                     () -> ReactDOM.render(
-                            host("div")
-                                    .input("children", "ghjkl")
-                                    .input("dangerouslySetInnerHTML", JsPropertyMap.of("__html", "abcdef")),
+                            withInput(
+                                    withInput(host("div"), "children", "ghjkl"),
+                                    "dangerouslySetInnerHTML",
+                                    JsPropertyMap.of("__html", "abcdef")),
                             root)));
             ReactDOM.render(tree("div", tree("h1", host("span"), host("span"))), root);
             ReactDOM.render(tree("div", text("h1", "A")), root);
@@ -927,7 +931,7 @@ public final class DomRootBrowserTest {
     }
 
     private static void renderTextCase(Browser.Element root, TextCase test) {
-        ReactDOM.render(host("div").input("children", test.input()), root);
+        ReactDOM.render(withInput(host("div"), "children", test.input()), root);
         final var outer = Browser.query(root, "div");
         final var expected = test.expected();
         if (expected instanceof String single) {
@@ -1240,7 +1244,7 @@ public final class DomRootBrowserTest {
         final var captured = new @Nullable Object[1];
         observations.add(new NamespaceObservation(uri, captured));
         final Receiver ref = node -> captured[0] = node;
-        return ReactElement.createHostElement(tag, null, ref, JsPropertyMap.of("children", ReactNode.of(children)));
+        return HostElements.create(tag, null, ref, JsPropertyMap.of("children", ReactNode.of(children)));
     }
 
     private static void checkNamespaces(
@@ -1360,11 +1364,11 @@ public final class DomRootBrowserTest {
     }
 
     private static ReactElement keyed(String key, String text) {
-        return ReactElement.createHostElement("div", key, null, JsPropertyMap.of("children", text));
+        return HostElements.create("div", key, null, JsPropertyMap.of("children", text));
     }
 
     private static ReactElement text(String tag, String text) {
-        return host(tag).input("children", text);
+        return withInput(host(tag), "children", text);
     }
 
     private static void warning(boolean production, Browser.Element element, String text) {
@@ -1377,11 +1381,11 @@ public final class DomRootBrowserTest {
     }
 
     private static ReactElement host(String tag) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of());
+        return HostElements.create(tag, null, null, JsPropertyMap.of());
     }
 
     private static ReactElement tree(String tag, Renderable... children) {
-        return host(tag).input("children", ReactNode.of(children));
+        return withInput(host(tag), "children", ReactNode.of(children));
     }
 
     private static ReactElement output(ReactNode value) {
@@ -1442,9 +1446,7 @@ public final class DomRootBrowserTest {
             Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(child)
                     .set("ref", hasRefs ? "theInnerClassComponent" : null);
             return tree(
-                    "div",
-                    ReactElement.createHostElement("div", null, hasRefs ? "theInnerDiv" : null, JsPropertyMap.of()),
-                    child);
+                    "div", HostElements.create("div", null, hasRefs ? "theInnerDiv" : null, JsPropertyMap.of()), child);
         }
     }
 
@@ -1458,8 +1460,7 @@ public final class DomRootBrowserTest {
         public ReactNode render() {
             return tree(
                     "div",
-                    ReactElement.createHostElement(
-                            "span", (String) requireInputs().get("keyValue"), "span", JsPropertyMap.of()));
+                    HostElements.create("span", (String) requireInputs().get("keyValue"), "span", JsPropertyMap.of()));
         }
     }
 
@@ -1559,7 +1560,7 @@ public final class DomRootBrowserTest {
         public ReactNode render() {
             final var children = requireInputs().get("children");
             return null == children
-                    ? host("div").input("children", requireInputs().get("name"))
+                    ? withInput(host("div"), "children", requireInputs().get("name"))
                     : Js.uncheckedCast(children);
         }
     }

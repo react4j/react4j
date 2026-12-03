@@ -2,7 +2,6 @@ package com.example.optional_props;
 
 import java.util.stream.Stream;
 import javax.annotation.processing.Generated;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -11,6 +10,7 @@ import react4j.ChildrenEnhancer;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.Renderable;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -95,15 +95,14 @@ final class RequiredChildrenWithManyOptionalBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element;
+    private final ViewElement _element;
 
     Builder() {
       _element = ReactElement.createViewElement( React4j_RequiredChildrenWithManyOptional.Factory.TYPE );
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      inputs.set( React4j_RequiredChildrenWithManyOptional.Inputs.myPropA, RequiredChildrenWithManyOptional.DEFAULT_MY_PROP_A );
-      inputs.set( React4j_RequiredChildrenWithManyOptional.Inputs.myPropB, RequiredChildrenWithManyOptional.DEFAULT_MY_PROP_B );
-      inputs.set( React4j_RequiredChildrenWithManyOptional.Inputs.myPropC, RequiredChildrenWithManyOptional.DEFAULT_MY_PROP_C );
-      inputs.set( React4j_RequiredChildrenWithManyOptional.Inputs.myPropD, RequiredChildrenWithManyOptional.DEFAULT_MY_PROP_D );
+      _element.input( React4j_RequiredChildrenWithManyOptional.Inputs.myPropA, RequiredChildrenWithManyOptional.DEFAULT_MY_PROP_A );
+      _element.input( React4j_RequiredChildrenWithManyOptional.Inputs.myPropB, RequiredChildrenWithManyOptional.DEFAULT_MY_PROP_B );
+      _element.input( React4j_RequiredChildrenWithManyOptional.Inputs.myPropC, RequiredChildrenWithManyOptional.DEFAULT_MY_PROP_C );
+      _element.input( React4j_RequiredChildrenWithManyOptional.Inputs.myPropD, RequiredChildrenWithManyOptional.DEFAULT_MY_PROP_D );
     }
 
     @Override

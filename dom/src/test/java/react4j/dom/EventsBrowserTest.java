@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -14,6 +15,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.dom.events.ClipboardEvent;
@@ -242,7 +244,7 @@ public final class EventsBrowserTest {
                 final var props = JsPropertyMap.<@Nullable Object>of();
                 props.set(name, handler);
                 props.set("children", ReactNode.of("events"));
-                ReactDOM.render(ReactElement.createHostElement("button", null, null, props), root);
+                ReactDOM.render(HostElements.create("button", null, null, props), root);
                 dispatch(Browser.query(root, "button"), name);
                 check(1 == received[0], name + " was not dispatched");
             }
@@ -272,9 +274,9 @@ public final class EventsBrowserTest {
                 check(Browser.exists(root, "section"), "Render waits for the event batch");
             };
             final ReactEventHandler child = event -> trace.append("child ");
-            final var button = ReactElement.createHostElement("button", null, null, JsPropertyMap.of("onClick", child));
+            final var button = HostElements.create("button", null, null, JsPropertyMap.of("onClick", child));
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "section",
                             null,
                             null,
@@ -300,7 +302,7 @@ public final class EventsBrowserTest {
                 check("change".equals(event.getType()), "Synthetic change type");
             };
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "input", null, null, JsPropertyMap.of("onChange", change, "value", "committed")),
                     root);
             final var input = Browser.query(root, "input");
@@ -889,10 +891,14 @@ public final class EventsBrowserTest {
             ReactDOM.unmountComponentAtNode(root);
             ReactDOM.render(
                     ReactNode.of(
-                            host("input", JsPropertyMap.of("type", "radio", "name", "group", "id", "first"))
-                                    .input("onChange", onChange),
-                            host("input", JsPropertyMap.of("type", "radio", "name", "group", "id", "second"))
-                                    .input("onChange", secondChange)),
+                            withInput(
+                                    host("input", JsPropertyMap.of("type", "radio", "name", "group", "id", "first")),
+                                    "onChange",
+                                    onChange),
+                            withInput(
+                                    host("input", JsPropertyMap.of("type", "radio", "name", "group", "id", "second")),
+                                    "onChange",
+                                    secondChange)),
                     root);
             calls[0] = 0;
             Browser.query(root, "#first").click();
@@ -1797,7 +1803,7 @@ public final class EventsBrowserTest {
             final var trace = new StringBuilder();
             final ReactEventHandler change = event -> trace.append(Browser.property(event.getTarget(), "value"));
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "textarea", null, null, JsPropertyMap.of("onChange", change, "value", "committed")),
                     root);
             final var textarea = Browser.query(root, "textarea");
@@ -1860,7 +1866,7 @@ public final class EventsBrowserTest {
                 }
             };
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "input",
                             null,
                             null,
@@ -1886,7 +1892,7 @@ public final class EventsBrowserTest {
                 trace.append("select ");
             };
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "input",
                             "selection",
                             null,
@@ -1911,12 +1917,12 @@ public final class EventsBrowserTest {
             nativeInputEvent(selectable, "dragend");
             check("select select select select ".contentEquals(trace), "Drag end releases a pending selection");
 
-            final var keyed = ReactElement.createHostElement(
+            final var keyed = HostElements.create(
                     "input",
                     "keyed",
                     null,
                     JsPropertyMap.of("value", "range", "onChange", change, "autoFocus", Browser.bool(true)));
-            final var sibling = ReactElement.createHostElement("span", "sibling", null, JsPropertyMap.of());
+            final var sibling = HostElements.create("span", "sibling", null, JsPropertyMap.of());
             ReactDOM.render(ReactNode.of(keyed, sibling), root);
             final var moved = Browser.query(root, "input");
             setSelection(moved, 1, 4);
@@ -1929,7 +1935,7 @@ public final class EventsBrowserTest {
                     Browser.same(Browser.number(4), Browser.property(moved, "selectionEnd")),
                     "Selection end is retained");
 
-            final var number = ReactElement.createHostElement(
+            final var number = HostElements.create(
                     "input",
                     "number",
                     null,
@@ -2035,14 +2041,14 @@ public final class EventsBrowserTest {
         final ReactEventHandler ignore = event -> {};
         for (final var type : new String[] {"text", "number", "checkbox", "radio"}) {
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "input", type, null, JsPropertyMap.of("type", type, "value", "", "onChange", ignore)),
                     root);
             final var input = Browser.query(root, "input");
             check("".equals(input.getValue()), type + " begins with an empty value");
             attribute(input, "value", "");
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "input",
                             type,
                             null,
@@ -2058,7 +2064,7 @@ public final class EventsBrowserTest {
                         type + " handles a decimal zero edit");
                 blur(input);
                 ReactDOM.render(
-                        ReactElement.createHostElement(
+                        HostElements.create(
                                 "input", type, null, JsPropertyMap.of("type", type, "value", "", "onChange", ignore)),
                         root);
                 check("".equals(input.getValue()), type + " accepts an empty value after zero");
@@ -2075,8 +2081,7 @@ public final class EventsBrowserTest {
         }
 
         ReactDOM.render(
-                ReactElement.createHostElement("input", "empty-default", null, JsPropertyMap.of("defaultValue", "")),
-                root);
+                HostElements.create("input", "empty-default", null, JsPropertyMap.of("defaultValue", "")), root);
         attribute(Browser.query(root, "input"), "value", "");
 
         final var writable = JsPropertyMap.<@Nullable Object>of("onChange", ignore, "value", "0");
@@ -2195,7 +2200,7 @@ public final class EventsBrowserTest {
         inputs.set("onMouseEnter", movement);
         inputs.set("onMouseLeave", movement);
         inputs.set("children", children);
-        return ReactElement.createHostElement("div", name, null, inputs);
+        return HostElements.create("div", name, null, inputs);
     }
 
     @JsMethod
@@ -2815,14 +2820,13 @@ public final class EventsBrowserTest {
             check("edited".equals(textarea.getValue()), "Updating the textarea default preserves a user edit");
             check("updated".equals(Browser.property(textarea, "defaultValue")), "Textarea updates its reset default");
 
-            final var legacyTextarea = ReactElement.createHostElement(
+            final var legacyTextarea = HostElements.create(
                     "textarea", "legacy", null, JsPropertyMap.of("children", ReactNode.of("initial text")));
             ReactDOM.render(legacyTextarea, root);
             final var legacy = Browser.query(root, "textarea");
             check("initial text".equals(legacy.getValue()), "Textarea children seed its mount value");
             ReactDOM.render(
-                    ReactElement.createHostElement("textarea", "legacy", null, JsPropertyMap.of("children", "ignored")),
-                    root);
+                    HostElements.create("textarea", "legacy", null, JsPropertyMap.of("children", "ignored")), root);
             check("initial text".equals(legacy.getValue()), "Textarea ignores child updates after mount");
             check("initial text".equals(legacy.getTextContent()), "Textarea retains the initial reset text");
 
@@ -2845,7 +2849,7 @@ public final class EventsBrowserTest {
             attribute(checkbox, "checked", null);
 
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "input",
                             "controlled",
                             null,
@@ -2854,7 +2858,7 @@ public final class EventsBrowserTest {
                     root);
             final var transitioning = Browser.query(root, "input");
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "input",
                             "controlled",
                             null,
@@ -2868,8 +2872,7 @@ public final class EventsBrowserTest {
                     root);
             check(Boolean.FALSE.equals(Browser.property(transitioning, "checked")), "Controlled checked updates");
             ReactDOM.render(
-                    ReactElement.createHostElement("input", "controlled", null, JsPropertyMap.of("type", "checkbox")),
-                    root);
+                    HostElements.create("input", "controlled", null, JsPropertyMap.of("type", "checkbox")), root);
             check(
                     Boolean.TRUE.equals(Browser.property(transitioning, "checked")),
                     "Removing checked restores the original checked value");
@@ -2877,13 +2880,13 @@ public final class EventsBrowserTest {
             final ReactEventHandler ignore = event -> {};
             for (final var type : new String[] {"submit", "reset"}) {
                 ReactDOM.render(
-                        ReactElement.createHostElement(
+                        HostElements.create(
                                 "input", type, null, JsPropertyMap.of("type", type, "value", "", "onChange", ignore)),
                         root);
                 final var button = Browser.query(root, "input");
                 attribute(button, "value", "");
                 ReactDOM.render(
-                        ReactElement.createHostElement(
+                        HostElements.create(
                                 "input",
                                 type,
                                 null,
@@ -2891,7 +2894,7 @@ public final class EventsBrowserTest {
                         root);
                 attribute(button, "value", "Custom");
                 ReactDOM.render(
-                        ReactElement.createHostElement(
+                        HostElements.create(
                                 "input", type, null, JsPropertyMap.of("type", type, "defaultValue", "unused")),
                         root);
                 attribute(button, "value", null);
@@ -3352,7 +3355,7 @@ public final class EventsBrowserTest {
         final var a = probedChild("a", "a", "A");
         final var b = probedChild("b", "b", "B");
         final RefConsumer oldRef = node -> recordUpdate(null == node ? "ref:old:detach" : "ref:old:attach");
-        final var c = ReactElement.createHostElement(
+        final var c = HostElements.create(
                 "react4j-mount-child", "c", oldRef, JsPropertyMap.of("data-probe", "c", "children", "C"));
         ReactDOM.render(probedParent("p8", ReactNode.of(a, b, c)), root);
         final var previous = Browser.queryAll(root, "react4j-mount-child");
@@ -3370,9 +3373,9 @@ public final class EventsBrowserTest {
                 "Moving keyed siblings retains every DOM node");
 
         final RefConsumer newRef = node -> recordUpdate(null == node ? "ref:new:detach" : "ref:new:attach");
-        final var movedC = ReactElement.createHostElement(
+        final var movedC = HostElements.create(
                 "react4j-mount-child", "c", newRef, JsPropertyMap.of("children", "X", "data-probe", "c1"));
-        final var movedA = ReactElement.createHostElement(
+        final var movedA = HostElements.create(
                 "react4j-mount-child", "a", null, JsPropertyMap.of("children", "Y", "data-probe", "a1"));
         beginUpdateProbe();
         ReactDOM.render(probedParent("p9", ReactNode.of(b, movedC, movedA)), root);
@@ -3411,7 +3414,7 @@ public final class EventsBrowserTest {
     }
 
     private static ReactElement probedChild(String key, String value, String text) {
-        return ReactElement.createHostElement(
+        return HostElements.create(
                 "react4j-mount-child", key, null, JsPropertyMap.of("data-probe", value, "children", text));
     }
 
@@ -3448,7 +3451,7 @@ public final class EventsBrowserTest {
     private static native JsPropertyMap<@Nullable Object> inheritedProps(JsPropertyMap<@Nullable Object> prototype);
 
     private static ReactElement host(final String tag, final JsPropertyMap<@Nullable Object> inputs) {
-        return ReactElement.createHostElement(tag, null, null, inputs);
+        return HostElements.create(tag, null, null, inputs);
     }
 
     private static void attribute(final Browser.Element element, final String name, @Nullable final String expected) {
@@ -3474,11 +3477,11 @@ public final class EventsBrowserTest {
             props.set("defaultValue", defaultValue);
         }
         props.set("children", ReactNode.of(new ReactNode[] {option("a"), option("b")}));
-        return ReactElement.createHostElement("select", null, null, props);
+        return HostElements.create("select", null, null, props);
     }
 
     private static ReactElement option(final String label) {
-        return ReactElement.createHostElement(
+        return HostElements.create(
                 "option", label, null, JsPropertyMap.of("value", label, "children", ReactNode.of(label)));
     }
 
@@ -3515,7 +3518,7 @@ public final class EventsBrowserTest {
     private static ReactElement radio(final String id, final String name, final boolean checked) {
         final var props = JsPropertyMap.<@Nullable Object>of("type", "radio", "name", name, "id", id);
         props.set("checked", Browser.bool(checked));
-        return ReactElement.createHostElement("input", id, null, props);
+        return HostElements.create("input", id, null, props);
     }
 
     @JsMethod

@@ -24,6 +24,9 @@ j2cl_library(
         "RuntimeBrowserTest.java",
         "RuntimeCoverageExample.java",
     ],
+    ide_overrides = {
+        "//reconciler/src/test/java/react4j:fixture_element": "//reconciler/src/test/java/react4j:fixture_element_jvm",
+    },
     plugins = [
         "//:processor",
         "//third_party:arez_processor_plugin",
@@ -33,6 +36,7 @@ j2cl_library(
         "//:dom",
         "//dom/src/test/java/react4j/dom:legacy_render_support",
         "//examples/testing/src/main/java/react4j/webtesting:browser",
+        "//reconciler/src/test/java/react4j:fixture_element",
         "//third_party:arez_core-j2cl",
         "//third_party:braincheck_core-j2cl",
         "//third_party:jsinterop_annotations-j2cl",

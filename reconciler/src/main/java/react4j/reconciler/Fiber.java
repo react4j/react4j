@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
 import static react4j.reconciler.Reconciler.*;
 
 import java.util.ArrayList;
@@ -498,16 +499,16 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                 }
                 if (React.Suspense == type && null != element) {
                     startTiming("Suspense", mounting);
-                    reconcileSuspense(element.inputs(), scope, sameScope && oldNode == element, finish);
+                    reconcileSuspense(inputs(element), scope, sameScope && oldNode == element, finish);
                 } else if (React.Profiler == type && null != element) {
                     startTiming("Profiler", mounting);
                     if (profiled) {
-                        reconcileProfiler(element.inputs(), scope, mounting, finish);
+                        reconcileProfiler(inputs(element), scope, mounting, finish);
                     } else {
-                        reconcileChildren(element.inputs().get("children"), scope, finish);
+                        reconcileChildren(inputs(element).get("children"), scope, finish);
                     }
                 } else {
-                    reconcileChildren(null == element ? next : element.inputs().get("children"), scope, finish);
+                    reconcileChildren(null == element ? next : inputs(element).get("children"), scope, finish);
                 }
                 return;
             }
@@ -524,7 +525,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                     }
                     record.set(slot, RENDERER_ID);
                 }
-                final var inputs = element.inputs();
+                final var inputs = inputs(element);
                 if (DEVELOPMENT) {
                     PropTypeValidator.check(
                             ClassComponent.properties(type).get("propTypes"),
@@ -558,8 +559,8 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                 if (oldNode != element || contextChanged) {
                     _contextReads = null;
                     final var value =
-                            readContext(contextOf(type), element.inputs().get("unstable_observedBits"));
-                    if (!"function".equals(RuntimeValues.typeof(element.inputs().get("children")))) {
+                            readContext(contextOf(type), inputs(element).get("unstable_observedBits"));
+                    if (!"function".equals(RuntimeValues.typeof(inputs(element).get("children")))) {
                         if (DEVELOPMENT) {
                             consoleError("Warning: A context consumer was rendered with multiple children, or a child"
                                     + " that isn't a function."
@@ -568,7 +569,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                         throw new IllegalArgumentException("render is not a function");
                     }
                     final var consumer = Js.<Context.ConsumerRenderFunction<@Nullable Object>>uncheckedCast(
-                            Objects.requireNonNull(element.inputs().get("children")));
+                            Objects.requireNonNull(inputs(element).get("children")));
                     final var owner = CurrentOwner.swap(this);
                     final var previousPhase = swapRenderPhase(true);
                     try {
@@ -665,7 +666,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                 final var renderName = RenderFailure.frameName(renderType);
                 startTiming(null == renderName ? "ForwardRef" : "ForwardRef(" + renderName + ")", mounting);
                 final var target = Objects.requireNonNull(type);
-                final var inputs = withDefaultProps(element.inputs(), target);
+                final var inputs = withDefaultProps(inputs(element), target);
                 if (DEVELOPMENT) {
                     checkForwardRefProps(element, target, inputs, () -> RenderFailure.stackFrom(this));
                 }
@@ -712,11 +713,11 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         final var compare = descriptor.get("compare");
         return RuntimeValues.same(previous.ref(), next.ref())
                 && (null == compare
-                        ? shallowEqual(previous.inputs(), next.inputs())
+                        ? shallowEqual(inputs(previous), inputs(next))
                         : RuntimeValues.IS_JAVASCRIPT
-                                ? Js.<PropsComparison>uncheckedCast(compare).equal(previous.inputs(), next.inputs())
+                                ? Js.<PropsComparison>uncheckedCast(compare).equal(inputs(previous), inputs(next))
                                 : Boolean.TRUE.equals(ClassInvocation.apply(
-                                        compare, null, new Object[] {previous.inputs(), next.inputs()})));
+                                        compare, null, new Object[] {inputs(previous), inputs(next)})));
     }
 
     private void finishReady(Completion complete) {
@@ -820,7 +821,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
         }
         final var duration = elapsedTime();
         if (plan.reconcileChildren()) {
-            final var content = element.inputs().get("children");
+            final var content = inputs(element).get("children");
             if (null != content
                     && concurrentUpdates
                     && asynchronousRender()
@@ -1016,7 +1017,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
             boolean walkChildren,
             boolean mounting,
             Completion complete) {
-        final var inputs = element.inputs();
+        final var inputs = inputs(element);
         final var existing = view;
         final var previousInputs = null == existing ? null : existing.inputs();
         final var predicate = _viewPredicate;
@@ -1654,7 +1655,7 @@ final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFib
                     start = suspense.committedAt;
                     break;
                 }
-                final var timeout = boundary.node.inputs().get("maxDuration");
+                final var timeout = inputs(boundary.node).get("maxDuration");
                 if (null != timeout && "number".equals(RuntimeValues.typeof(timeout))) {
                     delay = Math.min(
                             delay,

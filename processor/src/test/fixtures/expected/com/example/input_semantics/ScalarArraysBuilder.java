@@ -3,13 +3,12 @@ package com.example.input_semantics;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.ArrayKeyStrategy;
 import react4j.internal.InputKeys;
 
@@ -102,7 +101,7 @@ final class ScalarArraysBuilder {
       Step7,
       Step8,
       Step9 {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_ScalarArraysView.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_ScalarArraysView.Factory.TYPE );
 
     @Override
     @Contract(
@@ -189,8 +188,7 @@ final class ScalarArraysBuilder {
         pure = true
     )
     private final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      _element.setKey(InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<String[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.strings))), 1, ArrayKeyStrategy.STRING)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<boolean[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.booleans))), 1, ArrayKeyStrategy.BOOLEAN)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<byte[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.bytes))), 1, ArrayKeyStrategy.BYTE)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<short[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.shorts))), 1, ArrayKeyStrategy.SHORT)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<int[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.ints))), 1, ArrayKeyStrategy.INT)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<long[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.longs))), 1, ArrayKeyStrategy.LONG)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<char[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.chars))), 1, ArrayKeyStrategy.CHAR)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<float[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.floats))), 1, ArrayKeyStrategy.FLOAT)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<double[]>uncheckedCast(inputs.get(React4j_ScalarArraysView.Inputs.doubles))), 1, ArrayKeyStrategy.DOUBLE)) + (React.enableViewNames() ? "_ScalarArraysView_b69331f7" : ScalarArraysView.class.getName()));
+      _element.setKey(InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<String[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.strings ))), 1, ArrayKeyStrategy.STRING)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<boolean[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.booleans ))), 1, ArrayKeyStrategy.BOOLEAN)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<byte[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.bytes ))), 1, ArrayKeyStrategy.BYTE)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<short[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.shorts ))), 1, ArrayKeyStrategy.SHORT)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<int[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.ints ))), 1, ArrayKeyStrategy.INT)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<long[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.longs ))), 1, ArrayKeyStrategy.LONG)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<char[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.chars ))), 1, ArrayKeyStrategy.CHAR)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<float[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.floats ))), 1, ArrayKeyStrategy.FLOAT)) + InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<double[]>uncheckedCast(_element.input( React4j_ScalarArraysView.Inputs.doubles ))), 1, ArrayKeyStrategy.DOUBLE)) + (React.enableViewNames() ? "_ScalarArraysView_b69331f7" : ScalarArraysView.class.getName()));
       return _element;
     }
   }

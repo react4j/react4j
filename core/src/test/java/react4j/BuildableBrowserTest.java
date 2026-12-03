@@ -1,5 +1,6 @@
 package react4j;
 
+import static react4j.ElementInputs.inputs;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -50,7 +51,7 @@ final class BuildableBrowserTest {
         RuntimeBrowserTest.render(ReactElement.createStrictMode(first), root);
         equal("first", root.getTextContent());
         final var suspense = ReactElement.createSuspense(null, first, 0, second);
-        check("first".equals(suspense.inputs().get("fallback")), "Fallback materializes eagerly");
+        check("first".equals(inputs(suspense).get("fallback")), "Fallback materializes eagerly");
         check(calls.toString().endsWith("aab"), "Fallback precedes children");
         RuntimeBrowserTest.render(suspense, root);
         equal("second", root.getTextContent());
@@ -70,7 +71,7 @@ final class BuildableBrowserTest {
         check(0 == builds[0], "Callback waits for invocation");
         final ReactElement consumerElement = Js.uncheckedCast(consumer);
         final Context.ConsumerRenderFunction<String> callback =
-                Js.uncheckedCast(consumerElement.inputs().get("children"));
+                Js.uncheckedCast(inputs(consumerElement).get("children"));
         check("manual".equals(callback.render("manual")), "Callback produces a raw node");
         check("empty".equals(callback.render(null)), "Callback preserves nullable context values");
         check(2 == builds[0], "Callback builds on each invocation");
@@ -98,7 +99,7 @@ final class BuildableBrowserTest {
         }
         final ReactElement brokenConsumer = Js.uncheckedCast(context.consumer().render(value -> broken));
         final Context.ConsumerRenderFunction<String> brokenCallback =
-                Js.uncheckedCast(brokenConsumer.inputs().get("children"));
+                Js.uncheckedCast(inputs(brokenConsumer).get("children"));
         try {
             brokenCallback.render("value");
             throw new AssertionError("Expected callback build failure");
