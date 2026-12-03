@@ -125,10 +125,9 @@ assert.deepEqual(hostEvents, [
 ]);
 
 const persistent = api.createPersistentRoot(false);
-const NativeView = moduleFor('react4j.internal.NativeView');
 const pending = new Promise(() => {});
 const SuspendingView = inputs => {
-  const view = new NativeView(inputs);
+  const view = MemoryRenderer.createView(inputs);
   view.render = () => {
     if (view.props.wait) throw pending;
     return el('word', null, {children: 'world'});

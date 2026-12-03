@@ -198,6 +198,7 @@ function dispatchNative(node, type, eventData = {}, dispatch = event => node.dis
 
 function createRenderer(moduleFor, sourceReact) {
   const View = moduleFor('react4j.internal.NativeView');
+  const MemoryRenderer = moduleFor('react4j.testing.MemoryRenderer');
   // Only BUNDLE is used here. Reject changed or ambiguous J2CL signatures.
   function member(object, prefix) {
     const keys = Object.getOwnPropertyNames(object).filter(key => key.startsWith(prefix));
@@ -205,10 +206,14 @@ function createRenderer(moduleFor, sourceReact) {
     return keys[0];
   }
 
+  function createView(inputs, prototype = View.prototype) {
+    return Object.setPrototypeOf(MemoryRenderer.createView(inputs), prototype);
+  }
+
   // The historical Babel class transform calls its superclass as a function.
   // Older TypeScript constructors keep using their original receiver after calling super.
   function Component(props, context) {
-    const view = Object.assign(this, new View(props));
+    const view = Object.assign(this, createView(props));
     view.context = context;
     return view;
   }
@@ -368,12 +373,12 @@ function createRenderer(moduleFor, sourceReact) {
       if (type.prototype?.isReactComponent) {
         let instance = renderFixture(undefined, () => {
           if (!legacyClass) return new type(inputs, context);
-          const view = Reflect.construct(View, [inputs], type);
+          const view = createView(inputs, type.prototype);
           type.call(view, inputs, context, Component.prototype.updater);
           return view;
         }, [], true);
         if (typeof instance[member(View.prototype, 'm_updateInputs__')] !== 'function') {
-          instance = Object.assign(new View(inputs), instance);
+          instance = Object.assign(createView(inputs), instance);
         }
         const render = instance.render === View.prototype.render ? undefined : instance.render;
         instance.render = function() {
@@ -393,7 +398,7 @@ function createRenderer(moduleFor, sourceReact) {
         constructedClasses.add(instance);
         return instance;
       }
-      const view = new View(inputs);
+      const view = createView(inputs);
       view.context = context;
       view.render = function() {
         if (process.env.NODE_ENV !== 'production' && typeof type.prototype?.render === 'function'
@@ -487,7 +492,7 @@ function createRenderer(moduleFor, sourceReact) {
   });
 
   const noop = process.env.REACT4J_RECONCILER_CASE && {
-    MemoryRenderer: moduleFor('react4j.testing.MemoryRenderer'),
+    MemoryRenderer,
     react,
     unsupported,
     userTimingEnabled: () => require('shared/ReactFeatureFlags').enableUserTimingAPI === true,

@@ -36,6 +36,15 @@ public final class MemoryRenderer {
         _scheduler = new ControlledScheduler(callbacks);
     }
 
+    public static NativeView createView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
+        return new NativeView(inputs) {
+            @Override
+            public @Nullable ReactNode render() {
+                return null;
+            }
+        };
+    }
+
     public Root createRoot(boolean concurrent) {
         return new Root(concurrent, _host, _scheduler);
     }

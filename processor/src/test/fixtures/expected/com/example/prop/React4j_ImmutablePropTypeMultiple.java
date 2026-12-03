@@ -6,7 +6,6 @@ import arez.annotations.Feature;
 import arez.annotations.SuppressArezWarnings;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
-import jsinterop.annotations.JsConstructor;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -15,8 +14,7 @@ import org.realityforge.braincheck.Guards;
 import react4j.React;
 import react4j.ReactNode;
 import react4j.Renderable;
-import react4j.internal.OnComponentWillUnmount;
-import react4j.internal.OnShouldComponentUpdate;
+import react4j.internal.GeneratedView;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -32,7 +30,7 @@ import react4j.internal.ViewConstructorFunction;
     allowEmpty = true
 )
 @Generated("react4j.processor.React4jProcessor")
-abstract class React4j_ImmutablePropTypeMultiple extends ImmutablePropTypeMultiple {
+abstract class React4j_ImmutablePropTypeMultiple extends ImmutablePropTypeMultiple implements GeneratedView.Component {
   React4j_ImmutablePropTypeMultiple(final react4j.internal.NativeView $$react4j$$_nativeView,
       final boolean booleanProp, final byte byteProp, final char charProp, final double doubleProp,
       final float floatProp, final int intProp, final long longProp, final short shortProp,
@@ -54,14 +52,6 @@ abstract class React4j_ImmutablePropTypeMultiple extends ImmutablePropTypeMultip
       final ImmutablePropTypeMultiple. @Nullable ArezComponentComponent nullableArezComponentProp,
       final ImmutablePropTypeMultiple. @Nullable ArezComponentWithExplicitRequireIdComponent nullableArezComponentWithExplicitRequireIdProp) {
     super( booleanProp, byteProp, charProp, doubleProp, floatProp, intProp, longProp, shortProp, enumProp, keyedComponentProp, identifiableProp, objectProp, arezComponentLikeProp, arezComponentProp, arezComponentWithExplicitRequireIdProp, nullableEnumProp, nullableKeyedComponentProp, nullableIdentifiableProp, nullableBoxedBooleanProp, nullableBoxedByteProp, nullableBoxedDoubleProp, nullableBoxedFloatProp, nullableBoxedIntProp, nullableBoxedLongProp, nullableBoxedShortProp, nullableObjectProp, nullableArezComponentLikeProp, nullableArezComponentProp, nullableArezComponentWithExplicitRequireIdProp );
-  }
-
-  private static ViewConstructorFunction getConstructorFunction() {
-    final ViewConstructorFunction viewConstructor = NativeView::new;
-    if ( React.enableViewNames() ) {
-      Js.<JsPropertyMap<@Nullable Object>>uncheckedCast( viewConstructor ).set( "displayName", "ImmutablePropTypeMultiple" );
-    }
-    return viewConstructor;
   }
 
   private static void $$react4j$$_validateInputValues(
@@ -128,26 +118,27 @@ abstract class React4j_ImmutablePropTypeMultiple extends ImmutablePropTypeMultip
     }
   }
 
-  private boolean $$react4j$$_shouldComponentUpdate(
-      final @Nullable JsPropertyMap<@Nullable Object> nextInputs) {
-    assert null != nextInputs;
+  @Override
+  public boolean $$react4j$$_shouldUpdateView(final JsPropertyMap<@Nullable Object> nextInputs) {
     if ( React.shouldValidateInputValues() ) {
       $$react4j$$_validateInputValues( nextInputs );
     }
     return false;
   }
 
-  private void $$react4j$$_componentWillUnmount() {
+  @Override
+  public void $$react4j$$_componentWillUnmount() {
     ((Arez_React4j_ImmutablePropTypeMultiple) this).dispose();
   }
 
-  @Nullable ReactNode $$react4j$$_render() {
+  @Override
+  public @Nullable ReactNode $$react4j$$_renderView() {
     assert Disposable.isNotDisposed( this );
     return Renderable.toReactNode( render() );
   }
 
   static final class Factory {
-    static final ViewConstructorFunction TYPE = getConstructorFunction();
+    static final ViewConstructorFunction TYPE = ViewConstructorFunction.named("ImmutablePropTypeMultiple", NativeView::new);
 
     private Factory() {
     }
@@ -216,156 +207,130 @@ abstract class React4j_ImmutablePropTypeMultiple extends ImmutablePropTypeMultip
     }
   }
 
-  private static final class NativeView extends react4j.internal.NativeView implements OnShouldComponentUpdate, OnComponentWillUnmount {
-    private final @Nullable React4j_ImmutablePropTypeMultiple view;
-
-    @JsConstructor
-    NativeView(final @Nullable JsPropertyMap<@Nullable Object> inputs) {
-      super( inputs );
-      assert null != inputs;
-      final var booleanProp = Objects.requireNonNull( inputs.getAsAny( Inputs.booleanProp ) ).asBoolean();
-      final var byteProp = Objects.requireNonNull( inputs.getAsAny( Inputs.byteProp ) ).asByte();
-      final var charProp = Objects.requireNonNull( inputs.getAsAny( Inputs.charProp ) ).asChar();
-      final var doubleProp = Objects.requireNonNull( inputs.getAsAny( Inputs.doubleProp ) ).asDouble();
-      final var floatProp = Objects.requireNonNull( inputs.getAsAny( Inputs.floatProp ) ).asFloat();
-      final var intProp = Objects.requireNonNull( inputs.getAsAny( Inputs.intProp ) ).asInt();
-      final var longProp = Objects.requireNonNull( inputs.getAsAny( Inputs.longProp ) ).asLong();
-      final var shortProp = Objects.requireNonNull( inputs.getAsAny( Inputs.shortProp ) ).asShort();
-      final ImmutablePropTypeMultiple.MyEnum enumProp = Objects.requireNonNull( inputs.getAsAny( Inputs.enumProp ) ).cast();
-      final ImmutablePropTypeMultiple.KeyedComponent keyedComponentProp = Objects.requireNonNull( inputs.getAsAny( Inputs.keyedComponentProp ) ).cast();
-      final ImmutablePropTypeMultiple.IdentifiableComponent identifiableProp = Objects.requireNonNull( inputs.getAsAny( Inputs.identifiableProp ) ).cast();
-      final Object objectProp = Objects.requireNonNull( inputs.getAsAny( Inputs.objectProp ) ).cast();
-      final ImmutablePropTypeMultiple.ArezComponentLikeComponent arezComponentLikeProp = Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentLikeProp ) ).cast();
-      final ImmutablePropTypeMultiple.ArezComponentComponent arezComponentProp = Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentProp ) ).cast();
-      final ImmutablePropTypeMultiple.ArezComponentWithExplicitRequireIdComponent arezComponentWithExplicitRequireIdProp = Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentWithExplicitRequireIdProp ) ).cast();
-      ImmutablePropTypeMultiple.MyEnum nullableEnumProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableEnumProp = inputs.getAsAny( Inputs.nullableEnumProp );
-        nullableEnumProp = null != raw$nullableEnumProp ? raw$nullableEnumProp.cast() : null;
-      } else {
-        nullableEnumProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableEnumProp ) );
-      }
-      ImmutablePropTypeMultiple.KeyedComponent nullableKeyedComponentProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableKeyedComponentProp = inputs.getAsAny( Inputs.nullableKeyedComponentProp );
-        nullableKeyedComponentProp = null != raw$nullableKeyedComponentProp ? raw$nullableKeyedComponentProp.cast() : null;
-      } else {
-        nullableKeyedComponentProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableKeyedComponentProp ) );
-      }
-      ImmutablePropTypeMultiple.IdentifiableComponent nullableIdentifiableProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableIdentifiableProp = inputs.getAsAny( Inputs.nullableIdentifiableProp );
-        nullableIdentifiableProp = null != raw$nullableIdentifiableProp ? raw$nullableIdentifiableProp.cast() : null;
-      } else {
-        nullableIdentifiableProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableIdentifiableProp ) );
-      }
-      Boolean nullableBoxedBooleanProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableBoxedBooleanProp = inputs.getAsAny( Inputs.nullableBoxedBooleanProp );
-        nullableBoxedBooleanProp = null != raw$nullableBoxedBooleanProp ? raw$nullableBoxedBooleanProp.cast() : null;
-      } else {
-        nullableBoxedBooleanProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedBooleanProp ) );
-      }
-      Byte nullableBoxedByteProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableBoxedByteProp = inputs.getAsAny( Inputs.nullableBoxedByteProp );
-        nullableBoxedByteProp = null != raw$nullableBoxedByteProp ? raw$nullableBoxedByteProp.cast() : null;
-      } else {
-        nullableBoxedByteProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedByteProp ) );
-      }
-      Double nullableBoxedDoubleProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableBoxedDoubleProp = inputs.getAsAny( Inputs.nullableBoxedDoubleProp );
-        nullableBoxedDoubleProp = null != raw$nullableBoxedDoubleProp ? raw$nullableBoxedDoubleProp.cast() : null;
-      } else {
-        nullableBoxedDoubleProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedDoubleProp ) );
-      }
-      Float nullableBoxedFloatProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableBoxedFloatProp = inputs.getAsAny( Inputs.nullableBoxedFloatProp );
-        nullableBoxedFloatProp = null != raw$nullableBoxedFloatProp ? raw$nullableBoxedFloatProp.cast() : null;
-      } else {
-        nullableBoxedFloatProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedFloatProp ) );
-      }
-      Integer nullableBoxedIntProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableBoxedIntProp = inputs.getAsAny( Inputs.nullableBoxedIntProp );
-        nullableBoxedIntProp = null != raw$nullableBoxedIntProp ? raw$nullableBoxedIntProp.cast() : null;
-      } else {
-        nullableBoxedIntProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedIntProp ) );
-      }
-      Long nullableBoxedLongProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableBoxedLongProp = inputs.getAsAny( Inputs.nullableBoxedLongProp );
-        nullableBoxedLongProp = null != raw$nullableBoxedLongProp ? raw$nullableBoxedLongProp.cast() : null;
-      } else {
-        nullableBoxedLongProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedLongProp ) );
-      }
-      Short nullableBoxedShortProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableBoxedShortProp = inputs.getAsAny( Inputs.nullableBoxedShortProp );
-        nullableBoxedShortProp = null != raw$nullableBoxedShortProp ? raw$nullableBoxedShortProp.cast() : null;
-      } else {
-        nullableBoxedShortProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedShortProp ) );
-      }
-      Object nullableObjectProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableObjectProp = inputs.getAsAny( Inputs.nullableObjectProp );
-        nullableObjectProp = null != raw$nullableObjectProp ? raw$nullableObjectProp.cast() : null;
-      } else {
-        nullableObjectProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableObjectProp ) );
-      }
-      ImmutablePropTypeMultiple.ArezComponentLikeComponent nullableArezComponentLikeProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableArezComponentLikeProp = inputs.getAsAny( Inputs.nullableArezComponentLikeProp );
-        nullableArezComponentLikeProp = null != raw$nullableArezComponentLikeProp ? raw$nullableArezComponentLikeProp.cast() : null;
-      } else {
-        nullableArezComponentLikeProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentLikeProp ) );
-      }
-      ImmutablePropTypeMultiple.ArezComponentComponent nullableArezComponentProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableArezComponentProp = inputs.getAsAny( Inputs.nullableArezComponentProp );
-        nullableArezComponentProp = null != raw$nullableArezComponentProp ? raw$nullableArezComponentProp.cast() : null;
-      } else {
-        nullableArezComponentProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentProp ) );
-      }
-      ImmutablePropTypeMultiple.ArezComponentWithExplicitRequireIdComponent nullableArezComponentWithExplicitRequireIdProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$nullableArezComponentWithExplicitRequireIdProp = inputs.getAsAny( Inputs.nullableArezComponentWithExplicitRequireIdProp );
-        nullableArezComponentWithExplicitRequireIdProp = null != raw$nullableArezComponentWithExplicitRequireIdProp ? raw$nullableArezComponentWithExplicitRequireIdProp.cast() : null;
-      } else {
-        nullableArezComponentWithExplicitRequireIdProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentWithExplicitRequireIdProp ) );
-      }
-      view = Disposable.isDisposed( Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentLikeProp ) ).cast() ) || Disposable.isDisposed( Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentProp ) ).cast() ) || Disposable.isDisposed( Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentWithExplicitRequireIdProp ) ).cast() ) || Disposable.isDisposed( Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentLikeProp ) ) ) || Disposable.isDisposed( Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentProp ) ) ) || Disposable.isDisposed( Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentWithExplicitRequireIdProp ) ) ) ? null : new Arez_React4j_ImmutablePropTypeMultiple( this, booleanProp, byteProp, charProp, doubleProp, floatProp, intProp, longProp, shortProp, enumProp, keyedComponentProp, identifiableProp, objectProp, arezComponentLikeProp, arezComponentProp, arezComponentWithExplicitRequireIdProp, nullableEnumProp, nullableKeyedComponentProp, nullableIdentifiableProp, nullableBoxedBooleanProp, nullableBoxedByteProp, nullableBoxedDoubleProp, nullableBoxedFloatProp, nullableBoxedIntProp, nullableBoxedLongProp, nullableBoxedShortProp, nullableObjectProp, nullableArezComponentLikeProp, nullableArezComponentProp, nullableArezComponentWithExplicitRequireIdProp );
-      if ( React.shouldValidateInputValues() ) {
+  private static final class NativeView extends GeneratedView<React4j_ImmutablePropTypeMultiple> {
+    NativeView(final @Nullable JsPropertyMap<@Nullable Object> $$react4j$$_inputs) {
+      super( $$react4j$$_inputs, (react4j.internal.NativeView $$react4j$$_nativeView, @Nullable JsPropertyMap<@Nullable Object> inputs) -> {
         assert null != inputs;
-        React4j_ImmutablePropTypeMultiple.$$react4j$$_validateInputValues( inputs );
-      }
-    }
-
-    @Override
-    public final boolean shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        return view.$$react4j$$_shouldComponentUpdate( nextInputs );
-      } else {
-        return false;
-      }
-    }
-
-    @Override
-    public final void componentWillUnmount() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        view.$$react4j$$_componentWillUnmount();
-      }
-    }
-
-    @Override
-    public final @Nullable ReactNode render() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        return view.$$react4j$$_render();
-      } else {
-        return null;
-      }
+        final var booleanProp = Objects.requireNonNull( inputs.getAsAny( Inputs.booleanProp ) ).asBoolean();
+        final var byteProp = Objects.requireNonNull( inputs.getAsAny( Inputs.byteProp ) ).asByte();
+        final var charProp = Objects.requireNonNull( inputs.getAsAny( Inputs.charProp ) ).asChar();
+        final var doubleProp = Objects.requireNonNull( inputs.getAsAny( Inputs.doubleProp ) ).asDouble();
+        final var floatProp = Objects.requireNonNull( inputs.getAsAny( Inputs.floatProp ) ).asFloat();
+        final var intProp = Objects.requireNonNull( inputs.getAsAny( Inputs.intProp ) ).asInt();
+        final var longProp = Objects.requireNonNull( inputs.getAsAny( Inputs.longProp ) ).asLong();
+        final var shortProp = Objects.requireNonNull( inputs.getAsAny( Inputs.shortProp ) ).asShort();
+        final ImmutablePropTypeMultiple.MyEnum enumProp = Objects.requireNonNull( inputs.getAsAny( Inputs.enumProp ) ).cast();
+        final ImmutablePropTypeMultiple.KeyedComponent keyedComponentProp = Objects.requireNonNull( inputs.getAsAny( Inputs.keyedComponentProp ) ).cast();
+        final ImmutablePropTypeMultiple.IdentifiableComponent identifiableProp = Objects.requireNonNull( inputs.getAsAny( Inputs.identifiableProp ) ).cast();
+        final Object objectProp = Objects.requireNonNull( inputs.getAsAny( Inputs.objectProp ) ).cast();
+        final ImmutablePropTypeMultiple.ArezComponentLikeComponent arezComponentLikeProp = Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentLikeProp ) ).cast();
+        final ImmutablePropTypeMultiple.ArezComponentComponent arezComponentProp = Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentProp ) ).cast();
+        final ImmutablePropTypeMultiple.ArezComponentWithExplicitRequireIdComponent arezComponentWithExplicitRequireIdProp = Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentWithExplicitRequireIdProp ) ).cast();
+        ImmutablePropTypeMultiple.MyEnum nullableEnumProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableEnumProp = inputs.getAsAny( Inputs.nullableEnumProp );
+          nullableEnumProp = null != raw$nullableEnumProp ? raw$nullableEnumProp.cast() : null;
+        } else {
+          nullableEnumProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableEnumProp ) );
+        }
+        ImmutablePropTypeMultiple.KeyedComponent nullableKeyedComponentProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableKeyedComponentProp = inputs.getAsAny( Inputs.nullableKeyedComponentProp );
+          nullableKeyedComponentProp = null != raw$nullableKeyedComponentProp ? raw$nullableKeyedComponentProp.cast() : null;
+        } else {
+          nullableKeyedComponentProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableKeyedComponentProp ) );
+        }
+        ImmutablePropTypeMultiple.IdentifiableComponent nullableIdentifiableProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableIdentifiableProp = inputs.getAsAny( Inputs.nullableIdentifiableProp );
+          nullableIdentifiableProp = null != raw$nullableIdentifiableProp ? raw$nullableIdentifiableProp.cast() : null;
+        } else {
+          nullableIdentifiableProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableIdentifiableProp ) );
+        }
+        Boolean nullableBoxedBooleanProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableBoxedBooleanProp = inputs.getAsAny( Inputs.nullableBoxedBooleanProp );
+          nullableBoxedBooleanProp = null != raw$nullableBoxedBooleanProp ? raw$nullableBoxedBooleanProp.cast() : null;
+        } else {
+          nullableBoxedBooleanProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedBooleanProp ) );
+        }
+        Byte nullableBoxedByteProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableBoxedByteProp = inputs.getAsAny( Inputs.nullableBoxedByteProp );
+          nullableBoxedByteProp = null != raw$nullableBoxedByteProp ? raw$nullableBoxedByteProp.cast() : null;
+        } else {
+          nullableBoxedByteProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedByteProp ) );
+        }
+        Double nullableBoxedDoubleProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableBoxedDoubleProp = inputs.getAsAny( Inputs.nullableBoxedDoubleProp );
+          nullableBoxedDoubleProp = null != raw$nullableBoxedDoubleProp ? raw$nullableBoxedDoubleProp.cast() : null;
+        } else {
+          nullableBoxedDoubleProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedDoubleProp ) );
+        }
+        Float nullableBoxedFloatProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableBoxedFloatProp = inputs.getAsAny( Inputs.nullableBoxedFloatProp );
+          nullableBoxedFloatProp = null != raw$nullableBoxedFloatProp ? raw$nullableBoxedFloatProp.cast() : null;
+        } else {
+          nullableBoxedFloatProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedFloatProp ) );
+        }
+        Integer nullableBoxedIntProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableBoxedIntProp = inputs.getAsAny( Inputs.nullableBoxedIntProp );
+          nullableBoxedIntProp = null != raw$nullableBoxedIntProp ? raw$nullableBoxedIntProp.cast() : null;
+        } else {
+          nullableBoxedIntProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedIntProp ) );
+        }
+        Long nullableBoxedLongProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableBoxedLongProp = inputs.getAsAny( Inputs.nullableBoxedLongProp );
+          nullableBoxedLongProp = null != raw$nullableBoxedLongProp ? raw$nullableBoxedLongProp.cast() : null;
+        } else {
+          nullableBoxedLongProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedLongProp ) );
+        }
+        Short nullableBoxedShortProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableBoxedShortProp = inputs.getAsAny( Inputs.nullableBoxedShortProp );
+          nullableBoxedShortProp = null != raw$nullableBoxedShortProp ? raw$nullableBoxedShortProp.cast() : null;
+        } else {
+          nullableBoxedShortProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableBoxedShortProp ) );
+        }
+        Object nullableObjectProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableObjectProp = inputs.getAsAny( Inputs.nullableObjectProp );
+          nullableObjectProp = null != raw$nullableObjectProp ? raw$nullableObjectProp.cast() : null;
+        } else {
+          nullableObjectProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableObjectProp ) );
+        }
+        ImmutablePropTypeMultiple.ArezComponentLikeComponent nullableArezComponentLikeProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableArezComponentLikeProp = inputs.getAsAny( Inputs.nullableArezComponentLikeProp );
+          nullableArezComponentLikeProp = null != raw$nullableArezComponentLikeProp ? raw$nullableArezComponentLikeProp.cast() : null;
+        } else {
+          nullableArezComponentLikeProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentLikeProp ) );
+        }
+        ImmutablePropTypeMultiple.ArezComponentComponent nullableArezComponentProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableArezComponentProp = inputs.getAsAny( Inputs.nullableArezComponentProp );
+          nullableArezComponentProp = null != raw$nullableArezComponentProp ? raw$nullableArezComponentProp.cast() : null;
+        } else {
+          nullableArezComponentProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentProp ) );
+        }
+        ImmutablePropTypeMultiple.ArezComponentWithExplicitRequireIdComponent nullableArezComponentWithExplicitRequireIdProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$nullableArezComponentWithExplicitRequireIdProp = inputs.getAsAny( Inputs.nullableArezComponentWithExplicitRequireIdProp );
+          nullableArezComponentWithExplicitRequireIdProp = null != raw$nullableArezComponentWithExplicitRequireIdProp ? raw$nullableArezComponentWithExplicitRequireIdProp.cast() : null;
+        } else {
+          nullableArezComponentWithExplicitRequireIdProp = Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentWithExplicitRequireIdProp ) );
+        }
+        final React4j_ImmutablePropTypeMultiple $$react4j$$_nativeView$view = Disposable.isDisposed( Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentLikeProp ) ).cast() ) || Disposable.isDisposed( Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentProp ) ).cast() ) || Disposable.isDisposed( Objects.requireNonNull( inputs.getAsAny( Inputs.arezComponentWithExplicitRequireIdProp ) ).cast() ) || Disposable.isDisposed( Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentLikeProp ) ) ) || Disposable.isDisposed( Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentProp ) ) ) || Disposable.isDisposed( Js.uncheckedCast( inputs.getAsAny( Inputs.nullableArezComponentWithExplicitRequireIdProp ) ) ) ? null : new Arez_React4j_ImmutablePropTypeMultiple( $$react4j$$_nativeView, booleanProp, byteProp, charProp, doubleProp, floatProp, intProp, longProp, shortProp, enumProp, keyedComponentProp, identifiableProp, objectProp, arezComponentLikeProp, arezComponentProp, arezComponentWithExplicitRequireIdProp, nullableEnumProp, nullableKeyedComponentProp, nullableIdentifiableProp, nullableBoxedBooleanProp, nullableBoxedByteProp, nullableBoxedDoubleProp, nullableBoxedFloatProp, nullableBoxedIntProp, nullableBoxedLongProp, nullableBoxedShortProp, nullableObjectProp, nullableArezComponentLikeProp, nullableArezComponentProp, nullableArezComponentWithExplicitRequireIdProp );
+        if ( React.shouldValidateInputValues() ) {
+          assert null != inputs;
+          React4j_ImmutablePropTypeMultiple.$$react4j$$_validateInputValues( inputs );
+        }
+        return $$react4j$$_nativeView$view;
+      }, true );
     }
   }
 }

@@ -80,8 +80,6 @@ final class ViewGenerator {
 
     private static final ClassName JS_ERROR_CLASSNAME = ClassName.get("react4j", "JsError");
 
-    private static final ClassName JS_CONSTRUCTOR_CLASSNAME = ClassName.get("jsinterop.annotations", "JsConstructor");
-
     private static final ClassName JS_CLASSNAME = ClassName.get("jsinterop.base", "Js");
 
     private static final ClassName JS_PROPERTY_MAP_CLASSNAME = ClassName.get("jsinterop.base", "JsPropertyMap");
@@ -110,19 +108,15 @@ final class ViewGenerator {
     private static final ClassName ON_COMPONENT_DID_UPDATE_CLASSNAME =
             ClassName.get("react4j.internal", "OnComponentDidUpdate");
 
-    private static final ClassName ON_COMPONENT_WILL_UNMOUNT_CLASSNAME =
-            ClassName.get("react4j.internal", "OnComponentWillUnmount");
-
     private static final ClassName ON_GET_SNAPSHOT_BEFORE_UPDATE_CLASSNAME =
             ClassName.get("react4j.internal", "OnGetSnapshotBeforeUpdate");
-
-    private static final ClassName ON_COMPONENT_SHOULD_UPDATE_CLASSNAME =
-            ClassName.get("react4j.internal", "OnShouldComponentUpdate");
 
     private static final ClassName ON_COMPONENT_DID_CATCH_CLASSNAME =
             ClassName.get("react4j.internal", "OnComponentDidCatch");
 
     private static final ClassName NATIVE_VIEW_CLASSNAME = ClassName.get("react4j.internal", "NativeView");
+
+    private static final ClassName GENERATED_VIEW_CLASSNAME = ClassName.get("react4j.internal", "GeneratedView");
 
     private static final ClassName VIEW_STATE_CLASSNAME = ClassName.get("react4j.internal", "ViewState");
 
@@ -134,7 +128,11 @@ final class ViewGenerator {
 
     private static final String RENDER_METHOD = FRAMEWORK_INTERNAL_PREFIX + "render";
 
+    private static final String RENDER_BRIDGE_METHOD = FRAMEWORK_INTERNAL_PREFIX + "renderView";
+
     private static final String SHOULD_COMPONENT_UPDATE_METHOD = FRAMEWORK_INTERNAL_PREFIX + "shouldComponentUpdate";
+
+    private static final String SHOULD_UPDATE_BRIDGE_METHOD = FRAMEWORK_INTERNAL_PREFIX + "shouldUpdateView";
 
     private static final String COMPONENT_PRE_UPDATE_METHOD = FRAMEWORK_INTERNAL_PREFIX + "componentPreUpdate";
 
@@ -165,6 +163,7 @@ final class ViewGenerator {
                 typeElement, builder, Collections.singletonList(Deprecated.class.getName()));
 
         builder.superclass(descriptor.getViewType());
+        builder.addSuperinterface(GENERATED_VIEW_CLASSNAME.nestedClass("Component"));
 
         final AnnotationSpec suppression = SuppressWarningsUtil.maybeSuppressWarningsAnnotation(
                 descriptor.viewAccessesDeprecatedElements() ? "deprecation" : null,
@@ -220,12 +219,10 @@ final class ViewGenerator {
                     .build());
         }
 
-        builder.addType(buildFactory());
+        builder.addType(buildFactory(descriptor));
         if (!descriptor.getInputs().isEmpty()) {
             builder.addType(buildInputsType(descriptor));
         }
-
-        builder.addMethod(buildConstructorFnMethod(descriptor).build());
 
         if (descriptor.getInputs().stream()
                 .anyMatch(InputDescriptor::needsMutableInputAccessedInPostConstructInvariant)) {
@@ -245,8 +242,19 @@ final class ViewGenerator {
             builder.addMethod(buildInputValidatorMethod(descriptor).build());
         }
 
+        // Arez discovers annotations on methods declared by the component, so its methods have
+        // separate entry points from the overrides that implement the renderer bridge.
         if (descriptor.generateShouldComponentUpdate()) {
             builder.addMethod(buildShouldComponentUpdate(descriptor).build());
+            if (descriptor.hasObservableInputs()) {
+                builder.addMethod(MethodSpec.methodBuilder(SHOULD_UPDATE_BRIDGE_METHOD)
+                        .addAnnotation(Override.class)
+                        .addModifiers(Modifier.PUBLIC)
+                        .returns(TypeName.BOOLEAN)
+                        .addParameter(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "nextInputs", Modifier.FINAL)
+                        .addStatement("return $N( nextInputs )", SHOULD_COMPONENT_UPDATE_METHOD)
+                        .build());
+            }
         }
         if (descriptor.generateComponentDidMount()) {
             builder.addMethod(buildComponentDidMount(descriptor).build());
@@ -257,12 +265,18 @@ final class ViewGenerator {
         if (descriptor.generateComponentDidUpdate()) {
             builder.addMethod(buildComponentDidUpdate(descriptor).build());
         }
-        if (descriptor.generateComponentWillUnmount()) {
-            builder.addMethod(buildComponentWillUnmount(descriptor).build());
-        }
+        builder.addMethod(buildComponentWillUnmount(descriptor).build());
 
         if (descriptor.shouldGenerateRender()) {
             builder.addMethod(buildRender(descriptor).build());
+            if (descriptor.trackRender()) {
+                builder.addMethod(MethodSpec.methodBuilder(RENDER_BRIDGE_METHOD)
+                        .addAnnotation(Override.class)
+                        .addModifiers(Modifier.PUBLIC)
+                        .returns(Nullability.nullable(REACT_NODE_CLASSNAME))
+                        .addStatement("return $N()", RENDER_METHOD)
+                        .build());
+            }
         }
 
         if (descriptor.trackRender()) {
@@ -524,13 +538,11 @@ final class ViewGenerator {
     }
 
     private static MethodSpec.Builder buildShouldComponentUpdate(final ViewDescriptor descriptor) {
-        final var method = MethodSpec.methodBuilder(SHOULD_COMPONENT_UPDATE_METHOD)
-                .returns(TypeName.BOOLEAN)
-                .addParameter(ParameterSpec.builder(
-                                Nullability.nullable(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME), "nextInputs", Modifier.FINAL)
-                        .build());
-
         final var observableInputs = descriptor.getObservableInputs();
+        final var method = MethodSpec.methodBuilder(
+                        observableInputs.isEmpty() ? SHOULD_UPDATE_BRIDGE_METHOD : SHOULD_COMPONENT_UPDATE_METHOD)
+                .returns(TypeName.BOOLEAN)
+                .addParameter(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "nextInputs", Modifier.FINAL);
         if (!observableInputs.isEmpty()) {
             method.addAnnotation(AnnotationSpec.builder(ACTION_CLASSNAME)
                     .addMember("verifyRequired", "false")
@@ -538,10 +550,8 @@ final class ViewGenerator {
                     .addMember("reportParameters", "false")
                     .build());
         } else {
-            method.addModifiers(Modifier.PRIVATE);
+            method.addAnnotation(Override.class).addModifiers(Modifier.PUBLIC);
         }
-
-        method.addStatement("assert null != nextInputs");
 
         if (descriptor.shouldValidateInputs()) {
             final var validateBlock = CodeBlock.builder();
@@ -657,8 +667,9 @@ final class ViewGenerator {
     }
 
     private static MethodSpec.Builder buildComponentWillUnmount(final ViewDescriptor descriptor) {
-        final var method =
-                MethodSpec.methodBuilder(COMPONENT_WILL_UNMOUNT_METHOD).addModifiers(Modifier.PRIVATE);
+        final var method = MethodSpec.methodBuilder(COMPONENT_WILL_UNMOUNT_METHOD)
+                .addAnnotation(Override.class)
+                .addModifiers(Modifier.PUBLIC);
 
         // We always dispose here rather than checking hasArezElements()
         // as this code path is only invoked when there are Arez elements, when we are in non-production
@@ -674,7 +685,8 @@ final class ViewGenerator {
     private static MethodSpec.Builder buildRender(final ViewDescriptor descriptor) {
         final var render = descriptor.hasRender() ? descriptor.getRender() : null;
 
-        final var method = MethodSpec.methodBuilder(RENDER_METHOD).returns(Nullability.nullable(REACT_NODE_CLASSNAME));
+        final var method = MethodSpec.methodBuilder(descriptor.trackRender() ? RENDER_METHOD : RENDER_BRIDGE_METHOD)
+                .returns(Nullability.nullable(REACT_NODE_CLASSNAME));
 
         if (descriptor.trackRender()) {
             final AnnotationSpec.Builder observe = AnnotationSpec.builder(OBSERVE_ANNOTATION_CLASSNAME)
@@ -689,6 +701,8 @@ final class ViewGenerator {
             method.addAnnotation(observe.build());
 
             method.addStatement("$N = $T.IDLE", STATE_FIELD, VIEW_STATE_CLASSNAME);
+        } else {
+            method.addAnnotation(Override.class).addModifiers(Modifier.PUBLIC);
         }
         method.addStatement("assert $T.isNotDisposed( this )", DISPOSABLE_CLASSNAME);
 
@@ -928,42 +942,6 @@ final class ViewGenerator {
         return method;
     }
 
-    private static MethodSpec.Builder buildConstructorFnMethod(final ViewDescriptor descriptor) {
-        final var method = MethodSpec.methodBuilder("getConstructorFunction")
-                .addModifiers(Modifier.STATIC, Modifier.PRIVATE)
-                .returns(VIEW_CONSTRUCTOR_FUNCTION_CLASSNAME);
-
-        final var shouldGenerateLiteLifecycle = descriptor.shouldGenerateLiteLifecycle();
-        if (shouldGenerateLiteLifecycle) {
-            method.addStatement(
-                    "final $T viewConstructor = ( $T.shouldStoreDebugDataAsState() || "
-                            + "$T.shouldValidateInputValues() ) ? $T::new : $T::new",
-                    VIEW_CONSTRUCTOR_FUNCTION_CLASSNAME,
-                    REACT_CLASSNAME,
-                    REACT_CLASSNAME,
-                    ClassName.bestGuess("NativeView"),
-                    ClassName.bestGuess("LiteNativeView"));
-        } else {
-            method.addStatement(
-                    "final $T viewConstructor = $T::new",
-                    VIEW_CONSTRUCTOR_FUNCTION_CLASSNAME,
-                    ClassName.bestGuess("NativeView"));
-        }
-        final var codeBlock = CodeBlock.builder();
-        codeBlock.beginControlFlow("if ( $T.enableViewNames() )", REACT_CLASSNAME);
-        codeBlock.addStatement(
-                "$T.<$T>uncheckedCast( viewConstructor ).set( \"displayName\", $S )",
-                JS_CLASSNAME,
-                JS_PROPERTY_MAP_T_OBJECT_CLASSNAME,
-                descriptor.getDisplayName());
-        codeBlock.endControlFlow();
-
-        method.addCode(codeBlock.build());
-
-        method.addStatement("return viewConstructor");
-        return method;
-    }
-
     private static TypeSpec buildInputsType(final ViewDescriptor descriptor) {
         final var builder = TypeSpec.classBuilder("Inputs");
 
@@ -984,7 +962,7 @@ final class ViewGenerator {
         return builder.build();
     }
 
-    private static TypeSpec buildFactory() {
+    private static TypeSpec buildFactory(final ViewDescriptor descriptor) {
         final var builder = TypeSpec.classBuilder("Factory");
 
         // Ensure it cannot be subclassed
@@ -996,9 +974,20 @@ final class ViewGenerator {
 
         // This field has been moved to a separate class to avoid a <clinit> on containing class as that forces
         // every call to React_MyView to first check <clinit> has been invoked.
+        final var constructor = descriptor.shouldGenerateLiteLifecycle()
+                ? CodeBlock.of(
+                        "($T.shouldStoreDebugDataAsState() || $T.shouldValidateInputValues())"
+                                + " ? NativeView::new : LiteNativeView::new",
+                        REACT_CLASSNAME,
+                        REACT_CLASSNAME)
+                : CodeBlock.of("NativeView::new");
         final var field = FieldSpec.builder(
                         VIEW_CONSTRUCTOR_FUNCTION_CLASSNAME, "TYPE", Modifier.STATIC, Modifier.FINAL)
-                .initializer("getConstructorFunction()");
+                .initializer(
+                        "$T.named($S, $L)",
+                        VIEW_CONSTRUCTOR_FUNCTION_CLASSNAME,
+                        descriptor.getDisplayName(),
+                        constructor);
         builder.addField(field.build());
 
         return builder.build();
@@ -1007,13 +996,34 @@ final class ViewGenerator {
     private static TypeSpec buildNativeView(final ViewDescriptor descriptor, final boolean lite) {
         final var builder = TypeSpec.classBuilder((lite ? "Lite" : "") + "NativeView");
 
-        // Ensure it cannot be subclassed
-        builder.addModifiers(Modifier.FINAL);
-        builder.addModifiers(Modifier.STATIC);
-        builder.addModifiers(Modifier.PRIVATE);
+        final var addDebugHooks = !lite && descriptor.shouldGenerateLiteLifecycle();
+        final var typeArguments = GeneratorUtil.getTypeArgumentsAsNames(descriptor.getDeclaredType());
+        builder.addModifiers(Modifier.STATIC, Modifier.PRIVATE);
+        if (!lite) {
+            builder.addModifiers(Modifier.FINAL);
+        }
+        builder.addTypeVariables(typeArguments);
 
-        builder.superclass(NATIVE_VIEW_CLASSNAME);
-        builder.addTypeVariables(GeneratorUtil.getTypeArgumentsAsNames(descriptor.getDeclaredType()));
+        if (addDebugHooks) {
+            final var liteType = descriptor.getEnhancedClassName().nestedClass("LiteNativeView");
+            builder.superclass(
+                    typeArguments.isEmpty()
+                            ? liteType
+                            : ParameterizedTypeName.get(liteType, typeArguments.toArray(new TypeName[0])));
+            if (!descriptor.generateComponentDidMountInLiteLifecycle()) {
+                builder.addSuperinterface(ON_COMPONENT_DID_MOUNT_CLASSNAME);
+                builder.addMethod(buildNativeViewDidMount());
+            }
+            if (!descriptor.generateComponentDidUpdateInLiteLifecycle()) {
+                builder.addSuperinterface(ON_COMPONENT_DID_UPDATE_CLASSNAME);
+                builder.addMethod(buildNativeViewDidUpdate(descriptor));
+            }
+            builder.addMethod(MethodSpec.constructorBuilder()
+                    .addParameter(Nullability.nullable(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME), "inputs", Modifier.FINAL)
+                    .addStatement("super( inputs )")
+                    .build());
+            return builder.build();
+        }
 
         final TypeName viewFieldType;
         if (descriptor.getElement().getTypeParameters().isEmpty()) {
@@ -1027,39 +1037,12 @@ final class ViewGenerator {
                 .filter(InputDescriptor::isDisposable)
                 .toList();
 
-        builder.addField(FieldSpec.builder(
-                        disposableInputs.isEmpty() ? viewFieldType : Nullability.nullable(viewFieldType),
-                        VIEW_FIELD,
-                        Modifier.PRIVATE,
-                        Modifier.FINAL)
-                .build());
-
-        if (lite) {
-            if (descriptor.generateComponentDidMountInLiteLifecycle()) {
-                builder.addSuperinterface(ON_COMPONENT_DID_MOUNT_CLASSNAME);
-            }
-            if (descriptor.generateComponentDidUpdateInLiteLifecycle()) {
-                builder.addSuperinterface(ON_COMPONENT_DID_UPDATE_CLASSNAME);
-            }
-            if (descriptor.generateShouldComponentUpdateInLiteLifecycle()) {
-                builder.addSuperinterface(ON_COMPONENT_SHOULD_UPDATE_CLASSNAME);
-            }
-            if (descriptor.generateComponentWillUnmountInLiteLifecycle()) {
-                builder.addSuperinterface(ON_COMPONENT_WILL_UNMOUNT_CLASSNAME);
-            }
-        } else {
-            if (descriptor.generateComponentDidMount()) {
-                builder.addSuperinterface(ON_COMPONENT_DID_MOUNT_CLASSNAME);
-            }
-            if (descriptor.generateComponentDidUpdate()) {
-                builder.addSuperinterface(ON_COMPONENT_DID_UPDATE_CLASSNAME);
-            }
-            // We currently always generate shouldComponentUpdate. If we happen to be a non-tracking view
-            // with no mutable inputs and no inputs that are validated, then we just return false to block re-render
-            builder.addSuperinterface(ON_COMPONENT_SHOULD_UPDATE_CLASSNAME);
-            if (descriptor.generateComponentWillUnmount()) {
-                builder.addSuperinterface(ON_COMPONENT_WILL_UNMOUNT_CLASSNAME);
-            }
+        builder.superclass(ParameterizedTypeName.get(GENERATED_VIEW_CLASSNAME, viewFieldType));
+        if (lite ? descriptor.generateComponentDidMountInLiteLifecycle() : descriptor.generateComponentDidMount()) {
+            builder.addSuperinterface(ON_COMPONENT_DID_MOUNT_CLASSNAME);
+        }
+        if (lite ? descriptor.generateComponentDidUpdateInLiteLifecycle() : descriptor.generateComponentDidUpdate()) {
+            builder.addSuperinterface(ON_COMPONENT_DID_UPDATE_CLASSNAME);
         }
         if (descriptor.generateComponentPreUpdate()) {
             builder.addSuperinterface(ON_GET_SNAPSHOT_BEFORE_UPDATE_CLASSNAME);
@@ -1070,19 +1053,29 @@ final class ViewGenerator {
 
         // build the constructor
         {
-            final var inputs = ParameterSpec.builder(
-                    Nullability.nullable(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME), "inputs", Modifier.FINAL);
             final var method = MethodSpec.constructorBuilder()
-                    .addParameter(inputs.build())
-                    .addAnnotation(JS_CONSTRUCTOR_CLASSNAME);
-            method.addStatement("super( inputs )");
+                    .addParameter(
+                            Nullability.nullable(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME),
+                            FRAMEWORK_INTERNAL_PREFIX + "inputs",
+                            Modifier.FINAL);
+            final var body = CodeBlock.builder();
             if (!descriptor.getConstructorInputs().isEmpty()) {
-                method.addStatement("assert null != inputs");
+                body.addStatement("assert null != inputs");
             }
 
             final var prefix = new StringBuilder();
             final var params = new ArrayList<>();
-            params.add(VIEW_FIELD);
+            final var constructorInputNames = descriptor.getConstructorInputs().stream()
+                    .map(InputDescriptor::getName)
+                    .toList();
+            var createdViewName = NATIVE_VIEW_FIELD + "$view";
+            while (constructorInputNames.contains(createdViewName)) {
+                createdViewName += "$";
+            }
+            var nativeViewName = NATIVE_VIEW_FIELD;
+            while (constructorInputNames.contains(nativeViewName)) {
+                nativeViewName += "$";
+            }
             for (final var input : disposableInputs) {
                 if (!prefix.isEmpty()) {
                     prefix.append(" || ");
@@ -1101,49 +1094,30 @@ final class ViewGenerator {
                 }
             }
 
+            final CodeBlock create;
             if (descriptor.needsInjection()) {
-                if (prefix.isEmpty()) {
-                    method.addStatement("$N = $T.create( this )", VIEW_FIELD, descriptor.getFactoryClassName());
-                } else {
-                    params.add(descriptor.getFactoryClassName());
-                    method.addStatement("$N = " + prefix + " ? null : $T.create( this )", params.toArray());
-                }
+                create = CodeBlock.of("$T.create( $N )", descriptor.getFactoryClassName(), nativeViewName);
             } else {
                 final var infix = BuilderGenerator.asTypeArgumentsInfix(descriptor.getDeclaredType());
-                final var constructorInputNames = descriptor.getConstructorInputs().stream()
-                        .map(InputDescriptor::getName)
-                        .toList();
                 for (final var input : descriptor.getConstructorInputs()) {
-                    method.addCode(InputValues.constructorLocal(
+                    body.add(InputValues.constructorLocal(
                             input,
                             input.getName(),
                             constructorInputNames,
                             CodeBlock.of("inputs.getAsAny( Inputs.$N )", input.getConstantName())));
                 }
-                if (prefix.isEmpty()) {
-                    final var statement = new StringBuilder("$N = new $T" + infix + "( this");
-                    final var args = new ArrayList<>();
-                    args.add(VIEW_FIELD);
-                    args.add(descriptor.getArezClassName());
-                    for (final var input : descriptor.getConstructorInputs()) {
-                        statement.append(", $N");
-                        args.add(input.getName());
-                    }
-                    statement.append(" )");
-                    method.addStatement(statement.toString(), args.toArray());
-                } else {
-                    final var statement = new StringBuilder("$N = " + prefix + " ? null : new $T" + infix + "( this");
-                    params.add(descriptor.getArezClassName());
-                    for (final var input : descriptor.getConstructorInputs()) {
-                        statement.append(", $N");
-                        params.add(input.getName());
-                    }
-                    statement.append(" )");
-                    method.addStatement(statement.toString(), params.toArray());
+                final var constructor = CodeBlock.builder()
+                        .add("new $T" + infix + "( $N", descriptor.getArezClassName(), nativeViewName);
+                for (final var input : descriptor.getConstructorInputs()) {
+                    constructor.add(", $N", input.getName());
                 }
+                create = constructor.add(" )").build();
             }
-
+            final var instantiate = prefix.isEmpty()
+                    ? create
+                    : CodeBlock.of("$L ? null : $L", CodeBlock.of(prefix.toString(), params.toArray()), create);
             if (descriptor.shouldValidateInputs()) {
+                body.addStatement("final $T $N = $L", viewFieldType, createdViewName, instantiate);
                 final var block = CodeBlock.builder();
                 block.beginControlFlow("if ( $T.shouldValidateInputValues() )", REACT_CLASSNAME);
                 block.addStatement("assert null != inputs");
@@ -1151,32 +1125,45 @@ final class ViewGenerator {
                     block.addStatement("$T.$N( inputs )", descriptor.getEnhancedClassName(), VALIDATE_INPUTS_METHOD);
                 } else {
                     if (descriptor.hasDisposableInput()) {
-                        block.beginControlFlow("if ( null != $N )", VIEW_FIELD);
+                        block.beginControlFlow("if ( null != $N )", createdViewName);
                     }
-                    block.addStatement("$N.$N( inputs )", VIEW_FIELD, VALIDATE_INPUTS_METHOD);
+                    block.addStatement("$N.$N( inputs )", createdViewName, VALIDATE_INPUTS_METHOD);
                     if (descriptor.hasDisposableInput()) {
                         block.endControlFlow();
                     }
                 }
                 block.endControlFlow();
-                method.addCode(block.build());
+                body.add(block.build());
             }
 
+            final var checks = descriptor.hasDisposableInput();
+            if (body.isEmpty()) {
+                method.addStatement(
+                        "super( $N, ($N, inputs) -> $L, $L )",
+                        FRAMEWORK_INTERNAL_PREFIX + "inputs",
+                        nativeViewName,
+                        instantiate,
+                        checks);
+            } else {
+                body.addStatement(
+                        "return $L",
+                        descriptor.shouldValidateInputs() ? CodeBlock.of("$N", createdViewName) : instantiate);
+                method.addCode(
+                        "super( $N, ($T $N, $T inputs) -> {\n$>$L$<}, $L );\n",
+                        FRAMEWORK_INTERNAL_PREFIX + "inputs",
+                        NATIVE_VIEW_CLASSNAME,
+                        nativeViewName,
+                        Nullability.nullable(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME),
+                        body.build(),
+                        checks);
+            }
             builder.addMethod(method.build());
         }
 
         if (lite ? descriptor.generateComponentDidMountInLiteLifecycle() : descriptor.generateComponentDidMount()) {
             // We add this so the DevTool sees any debug data saved
-            builder.addMethod(buildNativeViewDidMount(descriptor));
+            builder.addMethod(buildNativeViewDidMount());
         }
-        if (descriptor.generateShouldComponentUpdateInLiteLifecycle() && !descriptor.generateShouldComponentUpdate()) {
-            builder.addMethod(buildNativeShouldComponentUpdate(descriptor, true));
-        } else if (lite
-                ? descriptor.generateShouldComponentUpdateInLiteLifecycle()
-                : descriptor.generateShouldComponentUpdate()) {
-            builder.addMethod(buildNativeShouldComponentUpdate(descriptor, false));
-        }
-
         if (descriptor.generateComponentPreUpdate()) {
             builder.addMethod(buildNativeViewPreUpdate(descriptor));
         }
@@ -1184,83 +1171,18 @@ final class ViewGenerator {
             // We add this for Arez views so the DevTool sees any debug data saved
             builder.addMethod(buildNativeViewDidUpdate(descriptor));
         }
-        if (lite
-                ? descriptor.generateComponentWillUnmountInLiteLifecycle()
-                : descriptor.generateComponentWillUnmount()) {
-            builder.addMethod(buildNativeViewWillUnmount(descriptor));
-        }
         if (descriptor.generateComponentDidCatch()) {
             builder.addMethod(buildNativeViewDidCatch(descriptor).build());
         }
 
-        builder.addMethod(buildNativeRender(descriptor));
-
         return builder.build();
     }
 
-    private static MethodSpec buildNativeRender(final ViewDescriptor descriptor) {
-        final var method = MethodSpec.methodBuilder("render")
-                .addAnnotation(Override.class)
-                .addModifiers(Modifier.FINAL, Modifier.PUBLIC)
-                .returns(Nullability.nullable(REACT_NODE_CLASSNAME));
-        if (descriptor.shouldGenerateRender()) {
-            if (descriptor.hasDisposableInput()) {
-                final var block = CodeBlock.builder();
-                block.beginControlFlow(
-                        "if ( null != $N && $T.isNotDisposed( $N ) )", VIEW_FIELD, DISPOSABLE_CLASSNAME, VIEW_FIELD);
-                block.addStatement("return $N.$N()", VIEW_FIELD, RENDER_METHOD);
-                block.nextControlFlow("else");
-                block.addStatement("return null");
-                block.endControlFlow();
-                method.addCode(block.build());
-            } else {
-                method.addStatement("return $N.$N()", VIEW_FIELD, RENDER_METHOD);
-            }
-        } else {
-            method.addStatement("return null");
-        }
-        return method.build();
-    }
-
-    private static MethodSpec buildNativeViewDidMount(final ViewDescriptor descriptor) {
+    private static MethodSpec buildNativeViewDidMount() {
         final var method = MethodSpec.methodBuilder("componentDidMount")
                 .addAnnotation(Override.class)
                 .addModifiers(Modifier.FINAL, Modifier.PUBLIC);
-        if (descriptor.hasDisposableInput()) {
-            final var block = CodeBlock.builder();
-            block.beginControlFlow(
-                    "if ( null != $N && $T.isNotDisposed( $N ) )", VIEW_FIELD, DISPOSABLE_CLASSNAME, VIEW_FIELD);
-            block.addStatement("$N.$N()", VIEW_FIELD, COMPONENT_DID_MOUNT_METHOD);
-            block.endControlFlow();
-            method.addCode(block.build());
-        } else {
-            method.addStatement("$N.$N()", VIEW_FIELD, COMPONENT_DID_MOUNT_METHOD);
-        }
-        return method.build();
-    }
-
-    private static MethodSpec buildNativeShouldComponentUpdate(
-            final ViewDescriptor descriptor, final boolean fastReturnFalse) {
-        final var method = MethodSpec.methodBuilder("shouldComponentUpdate")
-                .addAnnotation(Override.class)
-                .addModifiers(Modifier.FINAL, Modifier.PUBLIC)
-                .returns(TypeName.BOOLEAN)
-                .addParameter(ParameterSpec.builder(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "nextInputs", Modifier.FINAL)
-                        .build());
-        if (fastReturnFalse) {
-            method.addStatement("return false");
-        } else if (descriptor.hasDisposableInput()) {
-            final var block = CodeBlock.builder();
-            block.beginControlFlow(
-                    "if ( null != $N && $T.isNotDisposed( $N ) )", VIEW_FIELD, DISPOSABLE_CLASSNAME, VIEW_FIELD);
-            block.addStatement("return $N.$N( nextInputs )", VIEW_FIELD, SHOULD_COMPONENT_UPDATE_METHOD);
-            block.nextControlFlow("else");
-            block.addStatement("return false");
-            block.endControlFlow();
-            method.addCode(block.build());
-        } else {
-            method.addStatement("return $N.$N( nextInputs )", VIEW_FIELD, SHOULD_COMPONENT_UPDATE_METHOD);
-        }
+        addNativeLifecycleCall(method, CodeBlock.of("$N.$N()", VIEW_FIELD, COMPONENT_DID_MOUNT_METHOD));
         return method.build();
     }
 
@@ -1271,22 +1193,13 @@ final class ViewGenerator {
                 .returns(Nullability.nullable(TypeName.get(Object.class)))
                 .addParameter(ParameterSpec.builder(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "prevInputs", Modifier.FINAL)
                         .build());
-        if (descriptor.hasDisposableInput()) {
-            final var block = CodeBlock.builder();
-            block.beginControlFlow(
-                    "if ( null != $N && $T.isNotDisposed( $N ) )", VIEW_FIELD, DISPOSABLE_CLASSNAME, VIEW_FIELD);
-            block.addStatement(
-                    "$N.$N(" + (descriptor.hasPreUpdateOnInputChange() ? " prevInputs " : "") + ")",
-                    VIEW_FIELD,
-                    COMPONENT_PRE_UPDATE_METHOD);
-            block.endControlFlow();
-            method.addCode(block.build());
-        } else {
-            method.addStatement(
-                    "$N.$N(" + (descriptor.hasPreUpdateOnInputChange() ? " prevInputs " : "") + ")",
-                    VIEW_FIELD,
-                    COMPONENT_PRE_UPDATE_METHOD);
-        }
+        addNativeLifecycleCall(
+                method,
+                CodeBlock.of(
+                        "$N.$N($L)",
+                        VIEW_FIELD,
+                        COMPONENT_PRE_UPDATE_METHOD,
+                        descriptor.hasPreUpdateOnInputChange() ? " prevInputs " : ""));
         method.addStatement("return null");
         return method.build();
     }
@@ -1297,41 +1210,13 @@ final class ViewGenerator {
                 .addModifiers(Modifier.FINAL, Modifier.PUBLIC)
                 .addParameter(ParameterSpec.builder(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "prevInputs", Modifier.FINAL)
                         .build());
-        if (descriptor.hasDisposableInput()) {
-            final var block = CodeBlock.builder();
-            block.beginControlFlow(
-                    "if ( null != $N && $T.isNotDisposed( $N ) )", VIEW_FIELD, DISPOSABLE_CLASSNAME, VIEW_FIELD);
-            if (descriptor.hasPostUpdateOnInputChange()) {
-                block.addStatement("$N.$N( prevInputs )", VIEW_FIELD, COMPONENT_DID_UPDATE_METHOD);
-            } else {
-                block.addStatement("$N.$N()", VIEW_FIELD, COMPONENT_DID_UPDATE_METHOD);
-            }
-            block.endControlFlow();
-            method.addCode(block.build());
-        } else {
-            if (descriptor.hasPostUpdateOnInputChange()) {
-                method.addStatement("$N.$N( prevInputs )", VIEW_FIELD, COMPONENT_DID_UPDATE_METHOD);
-            } else {
-                method.addStatement("$N.$N()", VIEW_FIELD, COMPONENT_DID_UPDATE_METHOD);
-            }
-        }
-        return method.build();
-    }
-
-    private static MethodSpec buildNativeViewWillUnmount(final ViewDescriptor descriptor) {
-        final var method = MethodSpec.methodBuilder("componentWillUnmount")
-                .addAnnotation(Override.class)
-                .addModifiers(Modifier.FINAL, Modifier.PUBLIC);
-        if (descriptor.hasDisposableInput()) {
-            final var block = CodeBlock.builder();
-            block.beginControlFlow(
-                    "if ( null != $N && $T.isNotDisposed( $N ) )", VIEW_FIELD, DISPOSABLE_CLASSNAME, VIEW_FIELD);
-            block.addStatement("$N.$N()", VIEW_FIELD, COMPONENT_WILL_UNMOUNT_METHOD);
-            block.endControlFlow();
-            method.addCode(block.build());
-        } else {
-            method.addStatement("$N.$N()", VIEW_FIELD, COMPONENT_WILL_UNMOUNT_METHOD);
-        }
+        addNativeLifecycleCall(
+                method,
+                CodeBlock.of(
+                        "$N.$N($L)",
+                        VIEW_FIELD,
+                        COMPONENT_DID_UPDATE_METHOD,
+                        descriptor.hasPostUpdateOnInputChange() ? " prevInputs " : ""));
         return method.build();
     }
 
@@ -1359,17 +1244,15 @@ final class ViewGenerator {
                                 .collect(Collectors.joining(", "))
                         + " )";
 
-        if (descriptor.hasDisposableInput()) {
-            final var block = CodeBlock.builder();
-            block.beginControlFlow(
-                    "if ( null != $N && $T.isNotDisposed( $N ) )", VIEW_FIELD, DISPOSABLE_CLASSNAME, VIEW_FIELD);
-            block.addStatement("$N.$N" + args, VIEW_FIELD, onError.getSimpleName());
-            block.endControlFlow();
-            method.addCode(block.build());
-        } else {
-            method.addStatement("$N.$N" + args, VIEW_FIELD, onError.getSimpleName());
-        }
+        addNativeLifecycleCall(method, CodeBlock.of("$N.$N" + args, VIEW_FIELD, onError.getSimpleName()));
         return method;
+    }
+
+    private static void addNativeLifecycleCall(final MethodSpec.Builder method, final CodeBlock call) {
+        method.addStatement("final var $N = activeView()", VIEW_FIELD);
+        method.beginControlFlow("if ( null != $N )", VIEW_FIELD);
+        method.addStatement("$L", call);
+        method.endControlFlow();
     }
 
     private static boolean hasTypeAnnotations(final TypeMirror type) {

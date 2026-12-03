@@ -7,7 +7,6 @@ import arez.annotations.SuppressArezWarnings;
 import java.util.Date;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
-import jsinterop.annotations.JsConstructor;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -16,8 +15,7 @@ import org.realityforge.braincheck.Guards;
 import react4j.React;
 import react4j.ReactNode;
 import react4j.Renderable;
-import react4j.internal.OnComponentWillUnmount;
-import react4j.internal.OnShouldComponentUpdate;
+import react4j.internal.GeneratedView;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -29,19 +27,11 @@ import react4j.internal.ViewConstructorFunction;
     sting = Feature.DISABLE,
     allowEmpty = true)
 @Generated("react4j.processor.React4jProcessor")
-abstract class React4j_MyView extends MyView {
+abstract class React4j_MyView extends MyView implements GeneratedView.Component {
   private final react4j.internal.NativeView $$react4j$$_nativeView;
 
   React4j_MyView(final react4j.internal.NativeView $$react4j$$_nativeView) {
     this.$$react4j$$_nativeView = $$react4j$$_nativeView;
-  }
-
-  private static ViewConstructorFunction getConstructorFunction() {
-    final ViewConstructorFunction viewConstructor = NativeView::new;
-    if (React.enableViewNames()) {
-      Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(viewConstructor).set("displayName", "My");
-    }
-    return viewConstructor;
   }
 
   @Override
@@ -89,9 +79,8 @@ abstract class React4j_MyView extends MyView {
     }
   }
 
-  private boolean $$react4j$$_shouldComponentUpdate(
-      final @Nullable JsPropertyMap<@Nullable Object> nextInputs) {
-    assert null != nextInputs;
+  @Override
+  public boolean $$react4j$$_shouldUpdateView(final JsPropertyMap<@Nullable Object> nextInputs) {
     if (React.shouldValidateInputValues()) {
       $$react4j$$_validateInputValues(nextInputs);
     }
@@ -108,12 +97,13 @@ abstract class React4j_MyView extends MyView {
     return false;
   }
 
-  private void $$react4j$$_componentWillUnmount() {
+  @Override
+  public void $$react4j$$_componentWillUnmount() {
     ((Arez_React4j_MyView) this).dispose();
   }
 
-  @Nullable
-  ReactNode $$react4j$$_render() {
+  @Override
+  public @Nullable ReactNode $$react4j$$_renderView() {
     assert Disposable.isNotDisposed(this);
     preRenderPushingDateRange();
     final var result = Renderable.toReactNode(render());
@@ -122,7 +112,8 @@ abstract class React4j_MyView extends MyView {
   }
 
   static final class Factory {
-    static final ViewConstructorFunction TYPE = getConstructorFunction();
+    static final ViewConstructorFunction TYPE =
+        ViewConstructorFunction.named("My", NativeView::new);
 
     private Factory() {}
   }
@@ -137,33 +128,21 @@ abstract class React4j_MyView extends MyView {
     private Inputs() {}
   }
 
-  private static final class NativeView extends react4j.internal.NativeView
-      implements OnShouldComponentUpdate, OnComponentWillUnmount {
-    private final React4j_MyView view;
-
-    @JsConstructor
-    NativeView(final @Nullable JsPropertyMap<@Nullable Object> inputs) {
-      super(inputs);
-      view = new Arez_React4j_MyView(this);
-      if (React.shouldValidateInputValues()) {
-        assert null != inputs;
-        React4j_MyView.$$react4j$$_validateInputValues(inputs);
-      }
-    }
-
-    @Override
-    public final boolean shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
-      return view.$$react4j$$_shouldComponentUpdate(nextInputs);
-    }
-
-    @Override
-    public final void componentWillUnmount() {
-      view.$$react4j$$_componentWillUnmount();
-    }
-
-    @Override
-    public final @Nullable ReactNode render() {
-      return view.$$react4j$$_render();
+  private static final class NativeView extends GeneratedView<React4j_MyView> {
+    NativeView(final @Nullable JsPropertyMap<@Nullable Object> $$react4j$$_inputs) {
+      super(
+          $$react4j$$_inputs,
+          (react4j.internal.NativeView $$react4j$$_nativeView,
+              @Nullable JsPropertyMap<@Nullable Object> inputs) -> {
+            final React4j_MyView $$react4j$$_nativeView$view =
+                new Arez_React4j_MyView($$react4j$$_nativeView);
+            if (React.shouldValidateInputValues()) {
+              assert null != inputs;
+              React4j_MyView.$$react4j$$_validateInputValues(inputs);
+            }
+            return $$react4j$$_nativeView$view;
+          },
+          false);
     }
   }
 }

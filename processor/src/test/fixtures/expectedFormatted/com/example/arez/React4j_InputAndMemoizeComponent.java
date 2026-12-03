@@ -18,7 +18,6 @@ import arez.annotations.ObserverRef;
 import arez.annotations.Priority;
 import arez.annotations.SuppressArezWarnings;
 import javax.annotation.processing.Generated;
-import jsinterop.annotations.JsConstructor;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -27,11 +26,10 @@ import org.realityforge.braincheck.Guards;
 import react4j.React;
 import react4j.ReactNode;
 import react4j.Renderable;
+import react4j.internal.GeneratedView;
 import react4j.internal.IntrospectUtil;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
-import react4j.internal.OnComponentWillUnmount;
-import react4j.internal.OnShouldComponentUpdate;
 import react4j.internal.SchedulerUtil;
 import react4j.internal.ViewConstructorFunction;
 import react4j.internal.ViewState;
@@ -45,25 +43,14 @@ import react4j.internal.ViewState;
     sting = Feature.DISABLE,
     defaultPriority = Priority.LOWEST)
 @Generated("react4j.processor.React4jProcessor")
-abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent {
+abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
+    implements GeneratedView.Component {
   private final react4j.internal.NativeView $$react4j$$_nativeView;
 
   private int $$react4j$$_state;
 
   React4j_InputAndMemoizeComponent(final react4j.internal.NativeView $$react4j$$_nativeView) {
     this.$$react4j$$_nativeView = $$react4j$$_nativeView;
-  }
-
-  private static ViewConstructorFunction getConstructorFunction() {
-    final ViewConstructorFunction viewConstructor =
-        (React.shouldStoreDebugDataAsState() || React.shouldValidateInputValues())
-            ? NativeView::new
-            : LiteNativeView::new;
-    if (React.enableViewNames()) {
-      Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(viewConstructor)
-          .set("displayName", "InputAndMemoizeComponent");
-    }
-    return viewConstructor;
   }
 
   @Override
@@ -82,9 +69,7 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
   abstract ObservableValue<?> getValueObservableValue();
 
   @Action(verifyRequired = false, skipIfDisposed = Feature.DISABLE, reportParameters = false)
-  boolean $$react4j$$_shouldComponentUpdate(
-      final @Nullable JsPropertyMap<@Nullable Object> nextInputs) {
-    assert null != nextInputs;
+  boolean $$react4j$$_shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
     final JsPropertyMap<@Nullable Object> inputs = $$react4j$$_nativeView.requireInputs();
     var modified = false;
     if (!Js.isTripleEqual(inputs.get(Inputs.value), nextInputs.get(Inputs.value))) {
@@ -92,6 +77,11 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
       modified = true;
     }
     return modified || ViewState.SCHEDULED == $$react4j$$_state;
+  }
+
+  @Override
+  public boolean $$react4j$$_shouldUpdateView(final JsPropertyMap<@Nullable Object> nextInputs) {
+    return $$react4j$$_shouldComponentUpdate(nextInputs);
   }
 
   private void $$react4j$$_componentDidMount() {
@@ -106,7 +96,8 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
     }
   }
 
-  private void $$react4j$$_componentWillUnmount() {
+  @Override
+  public void $$react4j$$_componentWillUnmount() {
     ((Arez_React4j_InputAndMemoizeComponent) this).dispose();
     $$react4j$$_state = ViewState.UNMOUNTED;
   }
@@ -138,6 +129,11 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
     return result;
   }
 
+  @Override
+  public @Nullable ReactNode $$react4j$$_renderView() {
+    return $$react4j$$_render();
+  }
+
   void onRenderDepsChange() {
     if (ViewState.IDLE == $$react4j$$_state) {
       $$react4j$$_state = ViewState.SCHEDULED;
@@ -163,7 +159,11 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
   }
 
   static final class Factory {
-    static final ViewConstructorFunction TYPE = getConstructorFunction();
+    static final ViewConstructorFunction TYPE = ViewConstructorFunction.named(
+        "InputAndMemoizeComponent",
+        (React.shouldStoreDebugDataAsState() || React.shouldValidateInputValues())
+            ? NativeView::new
+            : LiteNativeView::new);
 
     private Factory() {}
   }
@@ -174,68 +174,36 @@ abstract class React4j_InputAndMemoizeComponent extends InputAndMemoizeComponent
     private Inputs() {}
   }
 
-  private static final class LiteNativeView extends react4j.internal.NativeView
-      implements OnShouldComponentUpdate, OnComponentWillUnmount {
-    private final React4j_InputAndMemoizeComponent view;
-
-    @JsConstructor
-    LiteNativeView(final @Nullable JsPropertyMap<@Nullable Object> inputs) {
-      super(inputs);
-      view = new Arez_React4j_InputAndMemoizeComponent(this);
-    }
-
-    @Override
-    public final boolean shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
-      return view.$$react4j$$_shouldComponentUpdate(nextInputs);
-    }
-
-    @Override
-    public final void componentWillUnmount() {
-      view.$$react4j$$_componentWillUnmount();
-    }
-
-    @Override
-    public final @Nullable ReactNode render() {
-      return view.$$react4j$$_render();
+  private static class LiteNativeView extends GeneratedView<React4j_InputAndMemoizeComponent> {
+    LiteNativeView(final @Nullable JsPropertyMap<@Nullable Object> $$react4j$$_inputs) {
+      super(
+          $$react4j$$_inputs,
+          ($$react4j$$_nativeView, inputs) ->
+              new Arez_React4j_InputAndMemoizeComponent($$react4j$$_nativeView),
+          false);
     }
   }
 
-  private static final class NativeView extends react4j.internal.NativeView
-      implements OnComponentDidMount,
-          OnComponentDidUpdate,
-          OnShouldComponentUpdate,
-          OnComponentWillUnmount {
-    private final React4j_InputAndMemoizeComponent view;
-
-    @JsConstructor
+  private static final class NativeView extends LiteNativeView
+      implements OnComponentDidMount, OnComponentDidUpdate {
     NativeView(final @Nullable JsPropertyMap<@Nullable Object> inputs) {
       super(inputs);
-      view = new Arez_React4j_InputAndMemoizeComponent(this);
     }
 
     @Override
     public final void componentDidMount() {
-      view.$$react4j$$_componentDidMount();
-    }
-
-    @Override
-    public final boolean shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
-      return view.$$react4j$$_shouldComponentUpdate(nextInputs);
+      final var view = activeView();
+      if (null != view) {
+        view.$$react4j$$_componentDidMount();
+      }
     }
 
     @Override
     public final void componentDidUpdate(final JsPropertyMap<@Nullable Object> prevInputs) {
-      view.$$react4j$$_componentDidUpdate();
-    }
-
-    @Override
-    public final void componentWillUnmount() {
-      view.$$react4j$$_componentWillUnmount();
-    }
-
-    @Override
-    public final @Nullable ReactNode render() {
-      return view.$$react4j$$_render();
+      final var view = activeView();
+      if (null != view) {
+        view.$$react4j$$_componentDidUpdate();
+      }
     }
   }
 }

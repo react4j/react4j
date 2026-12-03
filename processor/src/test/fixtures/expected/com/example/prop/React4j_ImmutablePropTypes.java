@@ -6,7 +6,6 @@ import arez.annotations.Feature;
 import arez.annotations.SuppressArezWarnings;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
-import jsinterop.annotations.JsConstructor;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -15,8 +14,7 @@ import org.realityforge.braincheck.Guards;
 import react4j.React;
 import react4j.ReactNode;
 import react4j.Renderable;
-import react4j.internal.OnComponentWillUnmount;
-import react4j.internal.OnShouldComponentUpdate;
+import react4j.internal.GeneratedView;
 import react4j.internal.ViewConstructorFunction;
 
 @NullMarked
@@ -32,20 +30,12 @@ import react4j.internal.ViewConstructorFunction;
     allowEmpty = true
 )
 @Generated("react4j.processor.React4jProcessor")
-abstract class React4j_ImmutablePropTypes extends ImmutablePropTypes {
+abstract class React4j_ImmutablePropTypes extends ImmutablePropTypes implements GeneratedView.Component {
   React4j_ImmutablePropTypes(final react4j.internal.NativeView $$react4j$$_nativeView,
       final ImmutablePropTypes. @Nullable MyComponent myProp, final @Nullable String myOtherProp,
       final int stillAnotherProp, final ImmutablePropTypes. @Nullable KeyedComponent bobsProp,
       final ImmutablePropTypes. @Nullable Foo someProp, final @Nullable Object object) {
     super( myProp, myOtherProp, stillAnotherProp, bobsProp, someProp, object );
-  }
-
-  private static ViewConstructorFunction getConstructorFunction() {
-    final ViewConstructorFunction viewConstructor = NativeView::new;
-    if ( React.enableViewNames() ) {
-      Js.<JsPropertyMap<@Nullable Object>>uncheckedCast( viewConstructor ).set( "displayName", "ImmutablePropTypes" );
-    }
-    return viewConstructor;
   }
 
   private static void $$react4j$$_validateInputValues(
@@ -56,26 +46,27 @@ abstract class React4j_ImmutablePropTypes extends ImmutablePropTypes {
     }
   }
 
-  private boolean $$react4j$$_shouldComponentUpdate(
-      final @Nullable JsPropertyMap<@Nullable Object> nextInputs) {
-    assert null != nextInputs;
+  @Override
+  public boolean $$react4j$$_shouldUpdateView(final JsPropertyMap<@Nullable Object> nextInputs) {
     if ( React.shouldValidateInputValues() ) {
       $$react4j$$_validateInputValues( nextInputs );
     }
     return false;
   }
 
-  private void $$react4j$$_componentWillUnmount() {
+  @Override
+  public void $$react4j$$_componentWillUnmount() {
     ((Arez_React4j_ImmutablePropTypes) this).dispose();
   }
 
-  @Nullable ReactNode $$react4j$$_render() {
+  @Override
+  public @Nullable ReactNode $$react4j$$_renderView() {
     assert Disposable.isNotDisposed( this );
     return Renderable.toReactNode( render() );
   }
 
   static final class Factory {
-    static final ViewConstructorFunction TYPE = getConstructorFunction();
+    static final ViewConstructorFunction TYPE = ViewConstructorFunction.named("ImmutablePropTypes", NativeView::new);
 
     private Factory() {
     }
@@ -98,79 +89,53 @@ abstract class React4j_ImmutablePropTypes extends ImmutablePropTypes {
     }
   }
 
-  private static final class NativeView extends react4j.internal.NativeView implements OnShouldComponentUpdate, OnComponentWillUnmount {
-    private final @Nullable React4j_ImmutablePropTypes view;
-
-    @JsConstructor
-    NativeView(final @Nullable JsPropertyMap<@Nullable Object> inputs) {
-      super( inputs );
-      assert null != inputs;
-      ImmutablePropTypes.MyComponent myProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$myProp = inputs.getAsAny( Inputs.myProp );
-        myProp = null != raw$myProp ? raw$myProp.cast() : null;
-      } else {
-        myProp = Js.uncheckedCast( inputs.getAsAny( Inputs.myProp ) );
-      }
-      String myOtherProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$myOtherProp = inputs.getAsAny( Inputs.myOtherProp );
-        myOtherProp = null != raw$myOtherProp ? raw$myOtherProp.asString() : null;
-      } else {
-        myOtherProp = Js.uncheckedCast( inputs.getAsAny( Inputs.myOtherProp ) );
-      }
-      final var stillAnotherProp = Objects.requireNonNull( inputs.getAsAny( Inputs.stillAnotherProp ) ).asInt();
-      ImmutablePropTypes.KeyedComponent bobsProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$bobsProp = inputs.getAsAny( Inputs.bobsProp );
-        bobsProp = null != raw$bobsProp ? raw$bobsProp.cast() : null;
-      } else {
-        bobsProp = Js.uncheckedCast( inputs.getAsAny( Inputs.bobsProp ) );
-      }
-      ImmutablePropTypes.Foo someProp;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$someProp = inputs.getAsAny( Inputs.someProp );
-        someProp = null != raw$someProp ? raw$someProp.cast() : null;
-      } else {
-        someProp = Js.uncheckedCast( inputs.getAsAny( Inputs.someProp ) );
-      }
-      Object object;
-      if ( React.shouldCheckInvariants() ) {
-        final var raw$object = inputs.getAsAny( Inputs.object );
-        object = null != raw$object ? raw$object.cast() : null;
-      } else {
-        object = Js.uncheckedCast( inputs.getAsAny( Inputs.object ) );
-      }
-      view = Disposable.isDisposed( Js.uncheckedCast( inputs.getAsAny( Inputs.myProp ) ) ) ? null : new Arez_React4j_ImmutablePropTypes( this, myProp, myOtherProp, stillAnotherProp, bobsProp, someProp, object );
-      if ( React.shouldValidateInputValues() ) {
+  private static final class NativeView extends GeneratedView<React4j_ImmutablePropTypes> {
+    NativeView(final @Nullable JsPropertyMap<@Nullable Object> $$react4j$$_inputs) {
+      super( $$react4j$$_inputs, (react4j.internal.NativeView $$react4j$$_nativeView, @Nullable JsPropertyMap<@Nullable Object> inputs) -> {
         assert null != inputs;
-        React4j_ImmutablePropTypes.$$react4j$$_validateInputValues( inputs );
-      }
-    }
-
-    @Override
-    public final boolean shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        return view.$$react4j$$_shouldComponentUpdate( nextInputs );
-      } else {
-        return false;
-      }
-    }
-
-    @Override
-    public final void componentWillUnmount() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        view.$$react4j$$_componentWillUnmount();
-      }
-    }
-
-    @Override
-    public final @Nullable ReactNode render() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        return view.$$react4j$$_render();
-      } else {
-        return null;
-      }
+        ImmutablePropTypes.MyComponent myProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$myProp = inputs.getAsAny( Inputs.myProp );
+          myProp = null != raw$myProp ? raw$myProp.cast() : null;
+        } else {
+          myProp = Js.uncheckedCast( inputs.getAsAny( Inputs.myProp ) );
+        }
+        String myOtherProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$myOtherProp = inputs.getAsAny( Inputs.myOtherProp );
+          myOtherProp = null != raw$myOtherProp ? raw$myOtherProp.asString() : null;
+        } else {
+          myOtherProp = Js.uncheckedCast( inputs.getAsAny( Inputs.myOtherProp ) );
+        }
+        final var stillAnotherProp = Objects.requireNonNull( inputs.getAsAny( Inputs.stillAnotherProp ) ).asInt();
+        ImmutablePropTypes.KeyedComponent bobsProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$bobsProp = inputs.getAsAny( Inputs.bobsProp );
+          bobsProp = null != raw$bobsProp ? raw$bobsProp.cast() : null;
+        } else {
+          bobsProp = Js.uncheckedCast( inputs.getAsAny( Inputs.bobsProp ) );
+        }
+        ImmutablePropTypes.Foo someProp;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$someProp = inputs.getAsAny( Inputs.someProp );
+          someProp = null != raw$someProp ? raw$someProp.cast() : null;
+        } else {
+          someProp = Js.uncheckedCast( inputs.getAsAny( Inputs.someProp ) );
+        }
+        Object object;
+        if ( React.shouldCheckInvariants() ) {
+          final var raw$object = inputs.getAsAny( Inputs.object );
+          object = null != raw$object ? raw$object.cast() : null;
+        } else {
+          object = Js.uncheckedCast( inputs.getAsAny( Inputs.object ) );
+        }
+        final React4j_ImmutablePropTypes $$react4j$$_nativeView$view = Disposable.isDisposed( Js.uncheckedCast( inputs.getAsAny( Inputs.myProp ) ) ) ? null : new Arez_React4j_ImmutablePropTypes( $$react4j$$_nativeView, myProp, myOtherProp, stillAnotherProp, bobsProp, someProp, object );
+        if ( React.shouldValidateInputValues() ) {
+          assert null != inputs;
+          React4j_ImmutablePropTypes.$$react4j$$_validateInputValues( inputs );
+        }
+        return $$react4j$$_nativeView$view;
+      }, true );
     }
   }
 }

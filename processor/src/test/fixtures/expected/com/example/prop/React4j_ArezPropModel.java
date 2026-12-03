@@ -14,7 +14,6 @@ import arez.annotations.ObserverRef;
 import arez.annotations.Priority;
 import arez.annotations.SuppressArezWarnings;
 import javax.annotation.processing.Generated;
-import jsinterop.annotations.JsConstructor;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -23,11 +22,10 @@ import org.realityforge.braincheck.Guards;
 import react4j.React;
 import react4j.ReactNode;
 import react4j.Renderable;
+import react4j.internal.GeneratedView;
 import react4j.internal.IntrospectUtil;
 import react4j.internal.OnComponentDidMount;
 import react4j.internal.OnComponentDidUpdate;
-import react4j.internal.OnComponentWillUnmount;
-import react4j.internal.OnShouldComponentUpdate;
 import react4j.internal.SchedulerUtil;
 import react4j.internal.ViewConstructorFunction;
 import react4j.internal.ViewState;
@@ -41,21 +39,13 @@ import react4j.internal.ViewState;
     sting = Feature.DISABLE
 )
 @Generated("react4j.processor.React4jProcessor")
-abstract class React4j_ArezPropModel extends ArezPropModel {
+abstract class React4j_ArezPropModel extends ArezPropModel implements GeneratedView.Component {
   private final react4j.internal.NativeView $$react4j$$_nativeView;
 
   private int $$react4j$$_state;
 
   React4j_ArezPropModel(final react4j.internal.NativeView $$react4j$$_nativeView) {
     this.$$react4j$$_nativeView = $$react4j$$_nativeView;
-  }
-
-  private static ViewConstructorFunction getConstructorFunction() {
-    final ViewConstructorFunction viewConstructor = ( React.shouldStoreDebugDataAsState() || React.shouldValidateInputValues() ) ? NativeView::new : LiteNativeView::new;
-    if ( React.enableViewNames() ) {
-      Js.<JsPropertyMap<@Nullable Object>>uncheckedCast( viewConstructor ).set( "displayName", "ArezPropModel" );
-    }
-    return viewConstructor;
   }
 
   @Override
@@ -78,9 +68,8 @@ abstract class React4j_ArezPropModel extends ArezPropModel {
     }
   }
 
-  private boolean $$react4j$$_shouldComponentUpdate(
-      final @Nullable JsPropertyMap<@Nullable Object> nextInputs) {
-    assert null != nextInputs;
+  @Override
+  public boolean $$react4j$$_shouldUpdateView(final JsPropertyMap<@Nullable Object> nextInputs) {
     final JsPropertyMap<@Nullable Object> inputs = $$react4j$$_nativeView.requireInputs();
     if ( !Js.isTripleEqual( inputs.get( Inputs.value ), nextInputs.get( Inputs.value ) ) ) {
       return true;
@@ -103,7 +92,8 @@ abstract class React4j_ArezPropModel extends ArezPropModel {
     }
   }
 
-  private void $$react4j$$_componentWillUnmount() {
+  @Override
+  public void $$react4j$$_componentWillUnmount() {
     ((Arez_React4j_ArezPropModel) this).dispose();
     $$react4j$$_state = ViewState.UNMOUNTED;
   }
@@ -125,6 +115,11 @@ abstract class React4j_ArezPropModel extends ArezPropModel {
       Guards.invariant( () -> !$$react4j$$_getRenderObserver().getContext().getSpy().asObserverInfo( $$react4j$$_getRenderObserver() ).getDependencies().isEmpty(), () -> "View render completed on '" + this + "' without accessing any Arez dependencies but has a type set to TRACKING. The render method needs to access an Arez dependency or the type should be changed to STATEFUL or MAYBE_TRACKING." );
     }
     return result;
+  }
+
+  @Override
+  public @Nullable ReactNode $$react4j$$_renderView() {
+    return $$react4j$$_render();
   }
 
   void onRenderDepsChange() {
@@ -154,7 +149,7 @@ abstract class React4j_ArezPropModel extends ArezPropModel {
   }
 
   static final class Factory {
-    static final ViewConstructorFunction TYPE = getConstructorFunction();
+    static final ViewConstructorFunction TYPE = ViewConstructorFunction.named("ArezPropModel", (React.shouldStoreDebugDataAsState() || React.shouldValidateInputValues()) ? NativeView::new : LiteNativeView::new);
 
     private Factory() {
     }
@@ -169,89 +164,30 @@ abstract class React4j_ArezPropModel extends ArezPropModel {
     }
   }
 
-  private static final class LiteNativeView extends react4j.internal.NativeView implements OnShouldComponentUpdate, OnComponentWillUnmount {
-    private final React4j_ArezPropModel view;
-
-    @JsConstructor
-    LiteNativeView(final @Nullable JsPropertyMap<@Nullable Object> inputs) {
-      super( inputs );
-      view = new Arez_React4j_ArezPropModel( this );
-    }
-
-    @Override
-    public final boolean shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        return view.$$react4j$$_shouldComponentUpdate( nextInputs );
-      } else {
-        return false;
-      }
-    }
-
-    @Override
-    public final void componentWillUnmount() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        view.$$react4j$$_componentWillUnmount();
-      }
-    }
-
-    @Override
-    public final @Nullable ReactNode render() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        return view.$$react4j$$_render();
-      } else {
-        return null;
-      }
+  private static class LiteNativeView extends GeneratedView<React4j_ArezPropModel> {
+    LiteNativeView(final @Nullable JsPropertyMap<@Nullable Object> $$react4j$$_inputs) {
+      super( $$react4j$$_inputs, ($$react4j$$_nativeView, inputs) -> new Arez_React4j_ArezPropModel( $$react4j$$_nativeView ), true );
     }
   }
 
-  private static final class NativeView extends react4j.internal.NativeView implements OnComponentDidMount,
-      OnComponentDidUpdate,
-      OnShouldComponentUpdate,
-      OnComponentWillUnmount {
-    private final React4j_ArezPropModel view;
-
-    @JsConstructor
+  private static final class NativeView extends LiteNativeView implements OnComponentDidMount, OnComponentDidUpdate {
     NativeView(final @Nullable JsPropertyMap<@Nullable Object> inputs) {
       super( inputs );
-      view = new Arez_React4j_ArezPropModel( this );
     }
 
     @Override
     public final void componentDidMount() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
+      final var view = activeView();
+      if ( null != view ) {
         view.$$react4j$$_componentDidMount();
       }
     }
 
     @Override
-    public final boolean shouldComponentUpdate(final JsPropertyMap<@Nullable Object> nextInputs) {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        return view.$$react4j$$_shouldComponentUpdate( nextInputs );
-      } else {
-        return false;
-      }
-    }
-
-    @Override
     public final void componentDidUpdate(final JsPropertyMap<@Nullable Object> prevInputs) {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
+      final var view = activeView();
+      if ( null != view ) {
         view.$$react4j$$_componentDidUpdate();
-      }
-    }
-
-    @Override
-    public final void componentWillUnmount() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        view.$$react4j$$_componentWillUnmount();
-      }
-    }
-
-    @Override
-    public final @Nullable ReactNode render() {
-      if ( null != view && Disposable.isNotDisposed( view ) ) {
-        return view.$$react4j$$_render();
-      } else {
-        return null;
       }
     }
   }

@@ -439,23 +439,9 @@ final class ViewDescriptor {
         }
     }
 
-    private boolean shouldGenerateLifecycle() {
-        return generateComponentDidMount()
-                || generateShouldComponentUpdate()
-                || generateComponentPreUpdate()
-                || generateComponentDidUpdate()
-                || generateComponentWillUnmount()
-                || generateComponentDidCatch();
-    }
-
     boolean shouldGenerateLiteLifecycle() {
-        // A "Lite" lifecycle is the one used in production code and is a subset of the non-lite lifecycle. The
-        // non-lite exists if there are extra lifecycle methods generated for collecting debug information.
-        // If both modes have the same lifecycle hooks then we avoid generating a lite variant.
-        return (generateComponentDidUpdateInLiteLifecycle() != generateComponentDidUpdate()
-                        || generateComponentWillUnmountInLiteLifecycle() != generateComponentWillUnmount()
-                        || generateComponentDidMountInLiteLifecycle() != generateComponentDidMount())
-                && shouldGenerateLifecycle();
+        return trackRender()
+                && (!generateComponentDidMountInLiteLifecycle() || !generateComponentDidUpdateInLiteLifecycle());
     }
 
     boolean generateShouldComponentUpdate() {
@@ -465,22 +451,8 @@ final class ViewDescriptor {
                 || shouldValidateInputs();
     }
 
-    boolean generateShouldComponentUpdateInLiteLifecycle() {
-        // We currently always generate shouldComponentUpdate. If we happen to be a non-tracking view
-        // with no mutable inputs and no inputs that are validated, then we just return false to block re-render
-        return true;
-    }
-
     boolean generateComponentDidCatch() {
         return null != _onError;
-    }
-
-    boolean generateComponentWillUnmountInLiteLifecycle() {
-        return true; // type == STATELESS || type == TRACKING || MAYBE_TRACKING
-    }
-
-    boolean generateComponentWillUnmount() {
-        return true; // type == STATELESS || type == TRACKING || MAYBE_TRACKING
     }
 
     boolean generateComponentPreUpdate() {
