@@ -29,7 +29,7 @@ public final class PropertiesBrowserTest {
                 }
                 var signature = method.split("__");
                 var name = signature[0].substring(2);
-                if (name.startsWith("get")) {
+                if (name.startsWith("get") || name.startsWith("set")) {
                     continue;
                 }
                 var types = Arrays.copyOfRange(signature, 3, signature.length - 1);
@@ -137,6 +137,10 @@ public final class PropertiesBrowserTest {
             equal("details-title", element.getAttribute("aria-labelledby"));
             equal("true", element.getAttribute("aria-pressed"));
             equal("dialog", popover.getAttribute("role"));
+            equal("typed-props-panel", element.getAttribute("popovertarget"));
+            equal("show", element.getAttribute("popovertargetaction"));
+            equal("typed-props-panel", Browser.query(container, "input").getAttribute("popovertarget"));
+            equal("hide", Browser.query(container, "input").getAttribute("popovertargetaction"));
             element.click();
             check(popover.matches(":popover-open"), "Button target opens popover");
             Browser.query(container, "input").click();

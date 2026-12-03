@@ -80,7 +80,7 @@ public class HtmlGlobalFields<T extends HtmlGlobalFields<T>> {
     @JsProperty
     protected native void setDangerouslySetInnerHTML(JsPropertyMap<Object> __html);
 
-    // Accessibility attributes use their literal hyphenated names on the props object.
+    // Literal keys preserve attribute names that Closure may otherwise rename.
     @JsOverlay
     public final @Nullable String getAriaLabel() {
         return Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).get("aria-label");
@@ -132,17 +132,25 @@ public class HtmlGlobalFields<T extends HtmlGlobalFields<T>> {
         return self();
     }
 
-    @JsProperty(name = "popovertarget")
-    public native @Nullable String getPopoverTarget();
+    @JsOverlay
+    public final @Nullable String getPopoverTarget() {
+        return Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).get("popovertarget");
+    }
 
-    @JsProperty(name = "popovertarget")
-    protected native void setPopoverTarget(@Nullable String value);
+    @JsOverlay
+    protected final void setPopoverTarget(@Nullable String value) {
+        Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).set("popovertarget", value);
+    }
 
-    @JsProperty(name = "popovertargetaction")
-    public native @Nullable String getPopoverTargetAction();
+    @JsOverlay
+    public final @Nullable String getPopoverTargetAction() {
+        return Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).get("popovertargetaction");
+    }
 
-    @JsProperty(name = "popovertargetaction")
-    protected native void setPopoverTargetAction(@Nullable @PopoverTargetAction String value);
+    @JsOverlay
+    protected final void setPopoverTargetAction(@Nullable @PopoverTargetAction String value) {
+        Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).set("popovertargetaction", value);
+    }
 
     // React Specific
     @JsProperty
