@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.arrayEqual;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
@@ -11,7 +12,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import react4j.ReactElement;
+import react4j.HostElements;
 import react4j.ReactNode;
 import react4j.webtesting.Browser;
 import react4j.webtesting.BrowserPromise;
@@ -47,7 +48,7 @@ public final class OriginalHostCasesBrowserTest {
             warnAttribute(container, "warningCase", "value");
             warnAttribute(container, "warningCase", "value");
             ReactDOM.render(
-                    DOM.section(ReactElement.createHostElement(
+                    DOM.section(HostElements.create(
                             "span",
                             null,
                             null,
@@ -59,8 +60,8 @@ public final class OriginalHostCasesBrowserTest {
             ReactDOM.unmountComponentAtNode(container);
             ReactDOM.render(DOM.option(DOM.span("unsupported")), container);
             ReactDOM.unmountComponentAtNode(container);
-            final var selected = ReactElement.createHostElement(
-                    "option", null, null, JsPropertyMap.of("selected", Browser.bool(false)));
+            final var selected =
+                    HostElements.create("option", null, null, JsPropertyMap.of("selected", Browser.bool(false)));
             ReactDOM.render(selected, container);
             ReactDOM.unmountComponentAtNode(container);
             ReactDOM.render(selected, container);
@@ -81,9 +82,7 @@ public final class OriginalHostCasesBrowserTest {
     }
 
     private static void warnAttribute(Browser.Element container, String name, Object value) {
-        ReactDOM.render(
-                DOM.section(ReactElement.createHostElement("span", null, null, JsPropertyMap.of(name, value))),
-                container);
+        ReactDOM.render(DOM.section(HostElements.create("span", null, null, JsPropertyMap.of(name, value))), container);
     }
 
     private static void styleAndAriaWarnings(Browser.Element container) {
@@ -102,7 +101,7 @@ public final class OriginalHostCasesBrowserTest {
             warnAttribute(container, "aria-label", "warning probe");
             warnAttribute(container, "aria-warning-prop", "unknown");
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "span",
                             null,
                             null,
@@ -118,8 +117,7 @@ public final class OriginalHostCasesBrowserTest {
             warnAttribute(container, "ariaHasPopup", "true");
             warnAttribute(container, "ariaJavaDiagnosticUnknown", "true");
             ReactDOM.render(
-                    ReactElement.createHostElement(
-                            "warning-probe", null, null, JsPropertyMap.of("aria-warning-custom", "quiet")),
+                    HostElements.create("warning-probe", null, null, JsPropertyMap.of("aria-warning-custom", "quiet")),
                     container);
         });
         if ("production".equals(System.getProperty("react4j.environment"))) {
@@ -150,11 +148,11 @@ public final class OriginalHostCasesBrowserTest {
             warnAttribute(container, "innerHTML", "ignored");
             warnAttribute(container, "a bad attribute", "ignored");
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "div", null, null, JsPropertyMap.of("contentEditable", Browser.bool(true), "children", "")),
                     container);
             ReactDOM.render(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "div",
                             null,
                             null,
@@ -166,9 +164,8 @@ public final class OriginalHostCasesBrowserTest {
                                     "suppressContentEditableWarning",
                                     Browser.bool(true))),
                     container);
-            ReactDOM.render(ReactElement.createHostElement("IMG", null, null, JsPropertyMap.of()), container);
-            ReactDOM.render(
-                    ReactElement.createHostElement("react4junknownhost", null, null, JsPropertyMap.of()), container);
+            ReactDOM.render(HostElements.create("IMG", null, null, JsPropertyMap.of()), container);
+            ReactDOM.render(HostElements.create("react4junknownhost", null, null, JsPropertyMap.of()), container);
         });
         final var production = "production".equals(System.getProperty("react4j.environment"));
         check(production != isFrozen(style), "Only development freezes style objects after mounting");
@@ -198,9 +195,9 @@ public final class OriginalHostCasesBrowserTest {
     static native String[] captureWarnings(BrowserPromise.Action render);
 
     private static void inputAttributeOrder(Browser.Element container) {
-        final var input = ReactElement.createHostElement(
-                "input", null, null, JsPropertyMap.of("value", "0", "type", "range", "min", "0"));
-        input.input("max", "100").input("step", "1");
+        final var input =
+                HostElements.create("input", null, null, JsPropertyMap.of("value", "0", "type", "range", "min", "0"));
+        withInput(withInput(input, "max", "100"), "step", "1");
         final var attributes = inputAttributeTrace(() -> ReactDOM.render(input, container));
         arrayEqual(new String[] {"type", "min", "max", "step", "value", "checked", "checked"}, attributes);
         equal("0", Browser.string(Browser.property(container.getFirstElementChild(), "value")));
@@ -228,14 +225,12 @@ public final class OriginalHostCasesBrowserTest {
 
     private static void noscript(Browser.Element container) {
         ReactDOM.render(
-                ReactElement.createHostElement(
-                        "noscript", null, null, JsPropertyMap.of("children", DOM.div("Enable JavaScript"))),
+                HostElements.create("noscript", null, null, JsPropertyMap.of("children", DOM.div("Enable JavaScript"))),
                 container);
         final var noscript = container.getFirstElementChild();
         check(null == Browser.property(noscript, "firstChild"), "Client noscript skips element children");
         ReactDOM.render(
-                ReactElement.createHostElement(
-                        "noscript", null, null, JsPropertyMap.of("children", "Enable JavaScript")),
+                HostElements.create("noscript", null, null, JsPropertyMap.of("children", "Enable JavaScript")),
                 container);
         check(noscript == container.getFirstElementChild(), "Updating noscript keeps the host");
         equal("Enable JavaScript", noscript.getTextContent());
@@ -261,18 +256,14 @@ public final class OriginalHostCasesBrowserTest {
             "a string", "0", "-1", "42", "9000.99", "NaN", "[object Object]", "custom", null, null, null, null
         };
         for (int i = 0; i < values.length; i++) {
-            ReactDOM.render(
-                    ReactElement.createHostElement("div", null, null, JsPropertyMap.of("unknown", "old")), container);
+            ReactDOM.render(HostElements.create("div", null, null, JsPropertyMap.of("unknown", "old")), container);
             final var host = container.getFirstElementChild();
-            ReactDOM.render(
-                    ReactElement.createHostElement("div", null, null, JsPropertyMap.of("unknown", values[i])),
-                    container);
+            ReactDOM.render(HostElements.create("div", null, null, JsPropertyMap.of("unknown", values[i])), container);
             check(host == container.getFirstElementChild(), "Updating an unknown attribute keeps its host");
             check(Js.isTripleEqual(expected[i], host.getAttribute("unknown")), "Unknown attribute case " + i);
         }
 
-        ReactDOM.render(
-                ReactElement.createHostElement("div", null, null, JsPropertyMap.of("helloWorld", "value")), container);
+        ReactDOM.render(HostElements.create("div", null, null, JsPropertyMap.of("helloWorld", "value")), container);
         final var host = container.getFirstElementChild();
         equal("value", host.getAttribute("helloworld"));
         ReactDOM.render(DOM.div(), container);

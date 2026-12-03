@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -134,9 +135,10 @@ public final class IsolatedErrorHandlingTest {
     private static void multipleCommitFailures(Fixture f) {
         final int[] count = {0};
         final int[] caught = {0};
-        final var broken = f.effects(view -> f.log("BadMount", null)).input("mount", (Action)
+        final var broken = withInput(f.effects(view -> f.log("BadMount", null)), "mount", (Action)
                 view -> Reconciler.throwRaw(FixtureValues.error("Error " + ++count[0])));
-        final var tree = f.boundary(
+        final var tree = withInput(
+                f.boundary(
                         array(broken, broken.dup(), broken.dup()),
                         "ErrorBoundary",
                         null,
@@ -144,8 +146,9 @@ public final class IsolatedErrorHandlingTest {
                         (boundary, error) -> {
                             f.trace.add("componentDidCatch: " + message(error));
                             boundary.recoverWith(++caught[0]);
-                        })
-                .input("manual", true);
+                        }),
+                "manual",
+                true);
         f.render(tree);
         f.expect(
                 "ErrorBoundary",
@@ -179,7 +182,7 @@ public final class IsolatedErrorHandlingTest {
         if (synchronous) {
             final Reconciler.Task mount = () -> f.harness.memory.flushSync(() -> {
                 if (9 == number || 13 == number) {
-                    f.root.render(tree.dup().input("child", ReactNode.of("Before the storm.")), null);
+                    f.root.render(withInput(tree.dup(), "child", ReactNode.of("Before the storm.")), null);
                 }
                 f.root.render(tree, null);
             });
@@ -251,8 +254,8 @@ public final class IsolatedErrorHandlingTest {
 
     private static void rootReusable(Fixture f, int number) {
         if (19 == number) {
-            f.render(f.effects(view -> host("div", null, null))
-                    .input("unmount", (Action) view -> Reconciler.throwRaw(FixtureValues.error("Hello"))));
+            f.render(withInput(f.effects(view -> host("div", null, null)), "unmount", (Action)
+                    view -> Reconciler.throwRaw(FixtureValues.error("Hello"))));
             f.root.render(host("div", null, null), null);
             f.reject(f.harness::flush, "Hello");
         } else {
@@ -270,7 +273,7 @@ public final class IsolatedErrorHandlingTest {
 
     private static void abandonedBoundary(Fixture f, boolean unmountError) {
         if (unmountError) {
-            final var unstable = f.effects(view -> null).input("unmount", (Action) view -> {
+            final var unstable = withInput(f.effects(view -> null), "unmount", (Action) view -> {
                 f.trace.add("ThrowsOnUnmount componentWillUnmount");
                 Reconciler.throwRaw(FixtureValues.error("unmount error"));
             });
@@ -280,8 +283,8 @@ public final class IsolatedErrorHandlingTest {
                     null,
                     error -> null,
                     (view, error) -> f.trace.add("Caught error: " + message(error)));
-            final var root = f.effects(view -> boundary)
-                    .input("unmount", (Action) view -> f.trace.add("Parent componentWillUnmount"));
+            final var root = withInput(f.effects(view -> boundary), "unmount", (Action)
+                    view -> f.trace.add("Parent componentWillUnmount"));
             f.render(root);
             f.root.render(null, null);
             f.flush();
@@ -293,14 +296,16 @@ public final class IsolatedErrorHandlingTest {
                 if (view.removed) {
                     return null;
                 }
-                final var child = f.effects(unused -> null).input("update", (Action) unused -> {
+                final var child = withInput(f.effects(unused -> null), "update", (Action) unused -> {
                     f.trace.add("child update");
                     view.removed = true;
                     view.invalidate();
                     Reconciler.throwRaw(FixtureValues.error("update error"));
                 });
-                return f.boundary(child, null, null, error -> null, (boundary, error) -> f.trace.add("catch"))
-                        .input("manual", true);
+                return withInput(
+                        f.boundary(child, null, null, error -> null, (boundary, error) -> f.trace.add("catch")),
+                        "manual",
+                        true);
             });
             f.render(parent);
             captureWarnings(() -> f.harness.memory.flushSync(() -> f.root.render(parent.dup(), null)));
@@ -440,7 +445,7 @@ public final class IsolatedErrorHandlingTest {
         final var tree = f.boundary(
                 probe, null, null, error -> span(message(error)), (view, error) -> errors.add(message(error)));
         if (26 == number) {
-            f.render(tree.dup().input("child", probe.dup().input("output", (Function<Effects, ReactNode>)
+            f.render(withInput(tree.dup(), "child", withInput(probe.dup(), "output", (Function<Effects, ReactNode>)
                     view -> host("span", null, null))));
         }
         f.render(tree);
@@ -458,17 +463,19 @@ public final class IsolatedErrorHandlingTest {
     }
 
     private static void disposal(Fixture f) {
-        final var brokenOutput = f.effects(view -> {
+        final var brokenOutput = withInput(
+                f.effects(view -> {
                     if (view.fail) {
                         Reconciler.throwRaw(FixtureValues.error("Hello."));
                     }
                     return null;
-                })
-                .input("unmount", (Action) view -> f.trace.add("BrokenRenderAndUnmount componentWillUnmount"));
+                }),
+                "unmount",
+                (Action) view -> f.trace.add("BrokenRenderAndUnmount componentWillUnmount"));
         final var ref = FixtureValues.<@Nullable Object>of("current", null);
         final var broken = FixtureElement.withRef(brokenOutput, ref);
         final Function<ReactNode, ReactElement> parent =
-                child -> f.effects(view -> child).input("unmount", (Action) view -> {
+                child -> withInput(f.effects(view -> child), "unmount", (Action) view -> {
                     f.trace.add("Parent componentWillUnmount [!]");
                     Reconciler.throwRaw(FixtureValues.error("One does not simply unmount me."));
                 });
@@ -486,7 +493,7 @@ public final class IsolatedErrorHandlingTest {
 
     private static void detachRef(Fixture f) {
         final var bar = FixtureElement.withRef(
-                f.effects(view -> span("Bar")).input("unmount", (Action) view -> f.trace.add("Bar unmount")),
+                withInput(f.effects(view -> span("Bar")), "unmount", (Action) view -> f.trace.add("Bar unmount")),
                 (Ref) value -> {
                     if (null == value) {
                         f.trace.add("barRef detach");
@@ -580,13 +587,15 @@ public final class IsolatedErrorHandlingTest {
 
     private static void boundaryLifecycle(Fixture f) {
         final ViewConstructorFunction type = UpdatingBoundary::new;
-        final var tree = f.configure(
+        final var tree = withInput(
+                f.configure(
                         type,
                         f.fail("throw", "oops!"),
                         "render",
                         "render error message",
-                        error -> span("Caught an error: " + message(error)))
-                .input("report", (BiConsumer<Catching, Object>) (view, error) -> f.trace.add("did catch"));
+                        error -> span("Caught an error: " + message(error))),
+                "report",
+                (BiConsumer<Catching, Object>) (view, error) -> f.trace.add("did catch"));
         f.render(tree);
         f.expect("render", "throw", "render", "throw", "did catch", "render error message", "did update");
         f.output("Caught an error: oops!");
@@ -596,11 +605,18 @@ public final class IsolatedErrorHandlingTest {
         final var broken = f.fail("BrokenRender", "Hello");
         props(f.view).set("displayName", "BrokenRender");
         props(f.boundary).set("displayName", "ErrorBoundary");
-        final var tree = f.boundary(
-                        broken, null, null, error -> span("Caught an error:" + error + "."), (view, error) -> {})
-                .input("manual", true)
-                .input("info", (BiConsumer<Catching, ReactErrorInfo>)
-                        (view, info) -> view.recoverWith(info.componentStack));
+        final var tree = withInput(
+                withInput(
+                        f.boundary(
+                                broken,
+                                null,
+                                null,
+                                error -> span("Caught an error:" + error + "."),
+                                (view, error) -> {}),
+                        "manual",
+                        true),
+                "info",
+                (BiConsumer<Catching, ReactErrorInfo>) (view, info) -> view.recoverWith(info.componentStack));
         f.render(tree);
         f.output("Caught an error:\n    in BrokenRender\n    in ErrorBoundary.");
     }
@@ -631,7 +647,7 @@ public final class IsolatedErrorHandlingTest {
     }
 
     private static ReactElement span(Object text) {
-        return host("span", null, null).input("prop", text);
+        return withInput(host("span", null, null), "prop", text);
     }
 
     private static String message(Object value) {
@@ -687,7 +703,7 @@ public final class IsolatedErrorHandlingTest {
                 @Nullable String catchLabel,
                 Function<Object, @Nullable ReactNode> fallback,
                 BiConsumer<Catching, Object> report) {
-            return configure(boundary, child, tryLabel, catchLabel, fallback).input("report", report);
+            return withInput(configure(boundary, child, tryLabel, catchLabel, fallback), "report", report);
         }
 
         private ReactElement configure(

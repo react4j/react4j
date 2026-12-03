@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 
 import java.util.LinkedHashMap;
@@ -170,8 +171,8 @@ public final class FiberReconciliationTest {
             trace.append("primary,");
             return ReactNode.of("primary");
         });
-        final var boundary = ReactElement.createSuspense(null, ReactNode.of("fallback"), 0, committedChild)
-                .input("maxDuration", 0);
+        final var boundary = withInput(
+                ReactElement.createSuspense(null, ReactNode.of("fallback"), 0, committedChild), "maxDuration", 0);
         root.render(boundary);
         scheduler.runNext();
         check("fallback".equals(container.textContent), "The first boundary commits its fallback");
@@ -222,8 +223,8 @@ public final class FiberReconciliationTest {
         final var abandoned = new Pending();
         final var abandonedChild =
                 context.consumer().render(ignored -> RuntimeParityBrowserTest.throwPending(abandoned.thenable()));
-        root.render(ReactElement.createSuspense(null, ReactNode.of("waiting"), 0, abandonedChild)
-                .input("maxDuration", 0));
+        root.render(withInput(
+                ReactElement.createSuspense(null, ReactNode.of("waiting"), 0, abandonedChild), "maxDuration", 0));
         scheduler.runNext();
         root.unmount(() -> trace.append("unmounted,"));
         scheduler.runNext();

@@ -8,6 +8,7 @@ import react4j.Buildable;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.Renderable;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -35,7 +36,7 @@ final class SingleChildPropComponentBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_SingleChildPropComponent.Factory.TYPE);
 
     @Override

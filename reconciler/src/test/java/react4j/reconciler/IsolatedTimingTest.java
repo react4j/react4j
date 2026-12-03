@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -73,12 +74,11 @@ public final class IsolatedTimingTest {
                 }
                 case 1 -> forwardRefs(f);
                 case 2 -> {
-                    final var profiler = raw(React.Profiler)
-                            .input("id", "test")
-                            .input(
-                                    "children",
-                                    ReactElement.createStrictMode(
-                                            f.parent(raw(React.ConcurrentMode).input("children", f.child()))));
+                    final var profiler = withInput(
+                            withInput(raw(React.Profiler), "id", "test"),
+                            "children",
+                            ReactElement.createStrictMode(
+                                    f.parent(withInput(raw(React.ConcurrentMode), "children", f.child()))));
                     f.render(profiler);
                     f.measuredInOrder("Child [mount]", "Parent [mount]", "Profiler [mount]");
                     f.excludes("StrictMode [", "ConcurrentMode [");
@@ -93,7 +93,7 @@ public final class IsolatedTimingTest {
                 case 5, 6 -> cascading(f, 6 == number);
                 case 7, 8 -> lifecycles(f, number, development);
                 case 9 -> {
-                    final var hidden = host("div", null, f.child()).input("hidden", true);
+                    final var hidden = withInput(host("div", null, f.child()), "hidden", true);
                     f.harness.memory.flushSync(() -> f.root.render(f.parent(hidden), null));
                     f.measuredInOrder("Parent [mount]", "(Committing Changes)");
                     f.excludes("Child [mount]");
@@ -120,7 +120,7 @@ public final class IsolatedTimingTest {
                 case 17 -> {
                     final var component = f.named("Component");
                     final var node =
-                            f.view(component, null).input("didMount", (Consumer<Probe>) view -> view.invalidate());
+                            withInput(f.view(component, null), "didMount", (Consumer<Probe>) view -> view.invalidate());
                     f.harness.memory.flushSync(() -> f.root.render(node, null));
                     f.measuredInOrder(
                             "Component [mount]",
@@ -189,7 +189,7 @@ public final class IsolatedTimingTest {
 
     private static void cascading(Fixture f, boolean secondRoot) {
         final var other = f.harness.memory.createRoot(true);
-        final var target = f.view(f.named("Cascading"), null).input("didMount", (Consumer<Probe>) view -> {
+        final var target = withInput(f.view(f.named("Cascading"), null), "didMount", (Consumer<Probe>) view -> {
             if (secondRoot) {
                 other.render(f.child(), null);
             } else {
@@ -215,7 +215,7 @@ public final class IsolatedTimingTest {
         if (8 == number) {
             props(type).set("childContextTypes", FixtureValues.of("foo", ANY_CONTEXT));
         }
-        final var element = f.view(type, null).input("hooks", 7 == number ? "state" : "all");
+        final var element = withInput(f.view(type, null), "hooks", 7 == number ? "state" : "all");
         final var warning = captureWarnings(() -> f.render(7 == number ? f.parent(element) : element));
         if (development) {
             check(
@@ -256,8 +256,8 @@ public final class IsolatedTimingTest {
 
     private static void splitRender(Fixture f) {
         final var observed = new ArrayList<String>();
-        final var a = f.view(f.named("A"), f.child()).input("visit", (Runnable) () -> observed.add("A"));
-        final var b = f.view(f.named("B"), f.child()).input("visit", (Runnable) () -> observed.add("B"));
+        final var a = withInput(f.view(f.named("A"), f.child()), "visit", (Runnable) () -> observed.add("A"));
+        final var b = withInput(f.view(f.named("B"), f.child()), "visit", (Runnable) () -> observed.add("B"));
         f.root.render(f.parent(array(a, b)), null);
         untilYield(f.harness, observed, 1);
         untilYield(f.harness, observed, 2);
@@ -272,7 +272,7 @@ public final class IsolatedTimingTest {
     }
 
     private static void errors(Fixture f, boolean caught) {
-        final var broken = f.view(f.named("Baddie"), null).input("visit", (Runnable) () -> {
+        final var broken = withInput(f.view(f.named("Baddie"), null), "visit", (Runnable) () -> {
             throw new IllegalStateException("Game over");
         });
         if (caught) {
@@ -313,7 +313,7 @@ public final class IsolatedTimingTest {
         equal(1, f.count("A.componentDidUpdate"));
         equal(1, f.count("B.componentDidUpdate"));
         f.timeline.reset();
-        f.render(f.parent(array(a.dup(), b.dup(), a.dup(), b.dup().input("didUpdate", (Consumer<Probe>) view -> {
+        f.render(f.parent(array(a.dup(), b.dup(), a.dup(), withInput(b.dup(), "didUpdate", (Consumer<Probe>) view -> {
             if (!view.cascaded) {
                 view.cascaded = true;
                 view.invalidate();
@@ -330,17 +330,16 @@ public final class IsolatedTimingTest {
         final var pending = new IsolatedWrappedViewsTest.Pending();
         final var lazy = raw(FixtureValues.of("$$typeof", React.Lazy, "_status", -1, "_ctor", (Load) () -> pending));
         final var spinner = f.view(f.named("Spinner"), null);
-        f.render(f.parent(ReactElement.createSuspense(null, spinner, 5000, lazy).input("maxDuration", 5000)));
+        f.render(f.parent(withInput(ReactElement.createSuspense(null, spinner, 5000, lazy), "maxDuration", 5000)));
         f.measuredInOrder("Spinner [mount]", "Parent [mount]");
         pending.module(f.plain("Foo"));
-        f.render(f.parent(
-                ReactElement.createSuspense(null, null, 5000, lazy.dup()).input("maxDuration", 5000)));
+        f.render(f.parent(withInput(ReactElement.createSuspense(null, null, 5000, lazy.dup()), "maxDuration", 5000)));
         f.measuredInOrder("Spinner [mount]", "Foo [mount]", "(Committing Changes)");
     }
 
     private static void interrupted(Fixture f) {
         final var trace = new ArrayList<String>();
-        final var first = f.view(f.named("Foo"), null).input("visit", (Runnable) () -> trace.add("Foo"));
+        final var first = withInput(f.view(f.named("Foo"), null), "visit", (Runnable) () -> trace.add("Foo"));
         f.root.render(first, null);
         untilYield(f.harness, trace, 1);
         f.harness.memory.flushSync(() -> f.root.render(first.dup(), null));

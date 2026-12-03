@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -141,19 +142,23 @@ public final class IsolatedIncrementalTest {
                         null,
                         array(
                                 f.view(() -> f.yield("Bar", host("div", null, ReactNode.of(value)))),
-                                host(
+                                withInput(
+                                        host(
                                                 "section",
                                                 null,
                                                 f.view(() ->
-                                                        f.yield("Middle", host("span", null, ReactNode.of(value)))))
-                                        .input("hidden", true),
+                                                        f.yield("Middle", host("span", null, ReactNode.of(value))))),
+                                        "hidden",
+                                        true),
                                 f.view(() -> f.yield("Bar", host("div", null, ReactNode.of(value)))),
-                                host(
+                                withInput(
+                                        host(
                                                 "footer",
                                                 null,
                                                 f.view(() ->
-                                                        f.yield("Middle", host("span", null, ReactNode.of("Footer")))))
-                                        .input("hidden", true)))));
+                                                        f.yield("Middle", host("span", null, ReactNode.of("Footer"))))),
+                                        "hidden",
+                                        true)))));
         if (fromSync) {
             f.harness.memory.flushSync(() -> f.root.render(app.apply("foo"), null));
             f.harness.flush();
@@ -173,30 +178,34 @@ public final class IsolatedIncrementalTest {
     }
 
     private static void memoizedInputs(Fixture f) {
-        final var view = f.probe(() -> f.yield("render", host("div", null, null)))
-                .input("step", 1)
-                .input("check", (Predicate) (old, next) -> {
-                    final boolean update = 1 != FixtureValues.intValue(old.get("step"));
-                    f.trace.add("shouldComponentUpdate: " + update);
-                    return update;
-                });
+        final var view = withInput(
+                withInput(f.probe(() -> f.yield("render", host("div", null, null))), "step", 1), "check", (Predicate)
+                        (old, next) -> {
+                            final boolean update = 1 != FixtureValues.intValue(old.get("step"));
+                            f.trace.add("shouldComponentUpdate: " + update);
+                            return update;
+                        });
         f.render(view);
         f.trace("render");
-        f.render(view.dup().input("step", 2));
+        f.render(withInput(view.dup(), "step", 2));
         f.trace("shouldComponentUpdate: false");
-        f.render(view.dup().input("step", 3));
+        f.render(withInput(view.dup(), "step", 3));
         f.trace("shouldComponentUpdate: true", "render");
     }
 
     private static void forceUpdate(Fixture f, boolean clear) {
         if (clear) {
             final int[] a = {0};
-            final var view = f.probe(() -> {
-                        final var message = "A: " + a[0] + ", B: 0";
-                        return f.yield(message, ReactNode.of(message));
-                    })
-                    .input("b", 0)
-                    .input("check", (Predicate) (old, next) -> !Objects.equals(old.get("b"), next.get("b")));
+            final var view = withInput(
+                    withInput(
+                            f.probe(() -> {
+                                final var message = "A: " + a[0] + ", B: 0";
+                                return f.yield(message, ReactNode.of(message));
+                            }),
+                            "b",
+                            0),
+                    "check",
+                    (Predicate) (old, next) -> !Objects.equals(old.get("b"), next.get("b")));
             f.render(view);
             f.trace("A: 0, B: 0");
             a[0] = 1;
@@ -206,8 +215,10 @@ public final class IsolatedIncrementalTest {
             f.render(view.dup());
             f.trace();
         } else {
-            final var view = f.probe(() -> f.yield("Bar", f.view(() -> f.yield("Baz", host("div", null, null)))))
-                    .input("check", (Predicate) (old, next) -> false);
+            final var view = withInput(
+                    f.probe(() -> f.yield("Bar", f.view(() -> f.yield("Baz", host("div", null, null))))),
+                    "check",
+                    (Predicate) (old, next) -> false);
             f.render(f.view(() -> f.yield("Foo", host("div", null, view))));
             equal(List.of("Foo", "Bar", "Baz"), f.trace);
             f.instance().forceUpdate();

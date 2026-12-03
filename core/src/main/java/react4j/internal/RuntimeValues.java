@@ -23,7 +23,7 @@ import react4j.Renderable;
 /** Operations at the boundary between the renderer and JavaScript values. */
 public final class RuntimeValues {
     private static final ValueProvider PROVIDER = new ValueProvider();
-    public static final boolean IS_JAVASCRIPT = PROVIDER.isJavaScript();
+    public static final boolean IS_JAVASCRIPT = ValueProvider.IS_JAVASCRIPT;
 
     private RuntimeValues() {}
 
@@ -115,6 +115,10 @@ public final class RuntimeValues {
     }
 
     private static final class ValueProvider extends AbstractValueProvider {
+        // J2CL strips this field and resolves the inherited compile-time constant.
+        @GwtIncompatible
+        static final boolean IS_JAVASCRIPT = false;
+
         @GwtIncompatible
         private static final Object UNDEFINED = new Object();
 
@@ -143,12 +147,6 @@ public final class RuntimeValues {
                 return null != parent && get(parent);
             }
         };
-
-        @GwtIncompatible
-        @Override
-        boolean isJavaScript() {
-            return false;
-        }
 
         @GwtIncompatible
         private record Symbol(String name) {}
@@ -407,9 +405,7 @@ public final class RuntimeValues {
 
     @SuppressWarnings("unused")
     private abstract static class AbstractValueProvider {
-        boolean isJavaScript() {
-            return true;
-        }
+        static final boolean IS_JAVASCRIPT = true;
 
         Object symbol(String name) {
             return nativeSymbol(name);

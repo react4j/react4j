@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.equal;
 import static react4j.reconciler.IsolatedReconcilerTest.props;
@@ -15,6 +16,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.FixtureElement;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -47,7 +49,7 @@ public final class IsolatedStrictClassTest {
                         : List.of("constructor", "render", "mount"),
                 trace);
         trace.clear();
-        root.render(wrap(strict, input.dup().input("update", true)), null);
+        root.render(wrap(strict, withInput(input.dup(), "update", true)), null);
         equal(
                 twice ? List.of("predicate", "render", "render", "update") : List.of("predicate", "render", "update"),
                 trace);
@@ -59,18 +61,18 @@ public final class IsolatedStrictClassTest {
 
     public static void subtreeWarnings(boolean development) {
         final var root = new MemoryRenderer(new Driver(false, false)).createTestRoot(false);
-        final var allHooks = diagnosticView("AllHooks").input("allHooks", true);
+        final var allHooks = withInput(diagnosticView("AllHooks"), "allHooks", true);
         final var mount = diagnosticView("OnlyMount");
         final var late = diagnosticView("LateMount");
         final var legacy = diagnosticView("LegacyProvider");
         final var legacyChild = diagnosticView("LegacyConsumer");
         props(legacy.type()).set("childContextTypes", FixtureValues.of());
         props(legacyChild.type()).set("contextTypes", FixtureValues.of());
-        legacy.input("children", legacyChild);
+        withInput(legacy, "children", legacyChild);
         final var first = region("first", React.ConcurrentMode, allHooks);
         final var second = region("second", React.StrictMode, mount);
         final var third = region("third", React.StrictMode, legacy);
-        final var tree = ReactElement.createHostElement(
+        final var tree = HostElements.create(
                 "div", null, null, FixtureValues.of("children", new Object[] {first, second, third}));
         final var initial = captureWarnings(() -> root.render(tree, null));
         if (development) {
@@ -104,7 +106,9 @@ public final class IsolatedStrictClassTest {
             equal("", initial);
         }
         final var later = captureWarnings(() -> root.render(
-                tree.dup().input("children", new Object[] {first, second.dup().input("children", late), third}), null));
+                withInput(
+                        tree.dup(), "children", new Object[] {first, withInput(second.dup(), "children", late), third}),
+                null));
         if (development) {
             contains(later, "componentDidMount instead: LateMount");
             equal(false, later.contains("AllHooks"));
@@ -122,11 +126,10 @@ public final class IsolatedStrictClassTest {
         final var driver = new Driver(false, false);
         props(driver).set("warnDeprecatedLifecycles", true);
         final var root = new MemoryRenderer(driver).createTestRoot(false);
-        final var first = diagnosticView("ZLegacyHooks").input("deprecated", true);
-        final var second = diagnosticView("ALegacyHooks").input("deprecated", true);
-        final var suppressed = diagnosticView("SuppressedLegacyHooks")
-                .input("deprecated", true)
-                .input("suppressed", true);
+        final var first = withInput(diagnosticView("ZLegacyHooks"), "deprecated", true);
+        final var second = withInput(diagnosticView("ALegacyHooks"), "deprecated", true);
+        final var suppressed =
+                withInput(withInput(diagnosticView("SuppressedLegacyHooks"), "deprecated", true), "suppressed", true);
         final var tree = ReactElement.createFragment(null, first, second, suppressed);
         final var warnings = captureLowPriorityWarnings(() -> root.render(tree, null));
         if (development) {
@@ -144,7 +147,9 @@ public final class IsolatedStrictClassTest {
         equal(
                 "",
                 captureLowPriorityWarnings(() -> root.render(
-                        tree.dup().input("children", new ReactElement[] {first.dup(), second.dup(), suppressed.dup()}),
+                        withInput(
+                                tree.dup(), "children", new ReactElement[] {first.dup(), second.dup(), suppressed.dup()
+                                }),
                         null)));
         root.unmount(null);
         equal("", captureLowPriorityWarnings(() -> root.render(tree, null)));
@@ -158,7 +163,7 @@ public final class IsolatedStrictClassTest {
     public static void stringRefWarnings(boolean development) {
         final var root = new MemoryRenderer(new Driver(false, false)).createRoot(false);
         final var owner = new DiagnosticView[1];
-        final var parent = diagnosticView("RefOwner").input("owner", owner);
+        final var parent = withInput(diagnosticView("RefOwner"), "owner", owner);
         final var tree = ReactElement.createStrictMode(parent);
         final var warning = captureWarnings(() -> root.render(tree, null));
         if (development) {
@@ -225,7 +230,7 @@ public final class IsolatedStrictClassTest {
 
     private static ReactElement region(String key, Object type, ReactNode child) {
         final var element = FixtureElement.withType(
-                ReactElement.createHostElement("div", key, null, FixtureValues.of("children", child)), type);
+                HostElements.create("div", key, null, FixtureValues.of("children", child)), type);
         return element;
     }
 
@@ -268,7 +273,7 @@ public final class IsolatedStrictClassTest {
         @Override
         public @Nullable ReactNode render() {
             if (requireInputs().has("owner")) {
-                return ReactElement.createHostElement("span", null, "strictRef", FixtureValues.of());
+                return HostElements.create("span", null, "strictRef", FixtureValues.of());
             }
             final var children = requireInputs().get("children");
             return null == children ? null : Js.uncheckedCast(children);

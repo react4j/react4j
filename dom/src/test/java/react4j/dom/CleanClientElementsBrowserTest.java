@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -12,6 +13,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -147,8 +149,8 @@ public final class CleanClientElementsBrowserTest {
             final Ref secondRef = node -> _second = Js.uncheckedCast(node);
             return children(
                     "div",
-                    ReactElement.createHostElement("div", "a", firstRef, JsPropertyMap.of("onClick", first)),
-                    ReactElement.createHostElement("div", "b", secondRef, JsPropertyMap.of("onClick", second)));
+                    HostElements.create("div", "a", firstRef, JsPropertyMap.of("onClick", first)),
+                    HostElements.create("div", "b", secondRef, JsPropertyMap.of("onClick", second)));
         }
 
         @Override
@@ -168,18 +170,18 @@ public final class CleanClientElementsBrowserTest {
                 tag(element, name.toUpperCase(Locale.ROOT));
                 check(1 == Js.asInt(Browser.property(element, "nodeType")), "A wrapped host is a DOM element");
             }
-            final var bird = keyed("div", "theBird", null).input("className", "bird");
-            final var dog = keyed("div", "theDog", null).input("className", "dog");
+            final var bird = withInput(keyed("div", "theBird", null), "className", "bird");
+            final var dog = withInput(keyed("div", "theDog", null), "className", "dog");
             ReactDOM.render(children("div", dog, bird), root);
             final var retired = Browser.query(root, ".dog");
-            ReactDOM.render(children("div", dog.dup().input("className", "dogbeforedelete"), bird), root);
+            ReactDOM.render(children("div", withInput(dog.dup(), "className", "dogbeforedelete"), bird), root);
             check(retired == Browser.query(root, ".dogbeforedelete"), "Same key updates the mounted host");
             ReactDOM.render(children("div", bird), root);
             check(null == Browser.property(retired, "parentNode"), "The old host is detached");
             ReactDOM.render(children("div", dog, bird), root);
             final var active = Browser.query(root, ".dog");
             check(active != retired, "A remounted key allocates a new host");
-            ReactDOM.render(children("div", dog.dup().input("className", "bigdog"), bird), root);
+            ReactDOM.render(children("div", withInput(dog.dup(), "className", "bigdog"), bird), root);
             check(active == Browser.query(root, ".bigdog"), "The attribute mutation reaches the replacement host");
             equal("bigdog", active.getAttribute("class"));
 
@@ -187,8 +189,8 @@ public final class CleanClientElementsBrowserTest {
                     output(output(children(
                             "section",
                             "orangepurple",
-                            host("span", "orange").input("className", "red\nlarge"),
-                            host("span", "purple").input("className", "other"),
+                            withInput(host("span", "orange"), "className", "red\nlarge"),
+                            withInput(host("span", "purple"), "className", "other"),
                             host("hr"),
                             output(host("hr"))))),
                     root);
@@ -246,7 +248,7 @@ public final class CleanClientElementsBrowserTest {
             trace.setLength(0);
 
             final Ref note = node -> trace.append(null == node ? "unmount " : "mount ");
-            final var child = ReactElement.createHostElement("span", null, note, JsPropertyMap.of());
+            final var child = HostElements.create("span", null, note, JsPropertyMap.of());
             ReactDOM.render(output(child), root);
             tag(child(root, 0), "SPAN");
             ReactDOM.render(output(null), root);
@@ -365,7 +367,7 @@ public final class CleanClientElementsBrowserTest {
             if ("nested-empty".equals(type)) {
                 return output(output(null));
             }
-            return ReactElement.createHostElement(Js.asString(type), null, _ref, JsPropertyMap.of());
+            return HostElements.create(Js.asString(type), null, _ref, JsPropertyMap.of());
         }
 
         @Override
@@ -401,10 +403,13 @@ public final class CleanClientElementsBrowserTest {
             final var profiled = mount(
                     root,
                     production,
-                    typed(symbol("react.profiler"), null)
-                            .input("id", "profiler")
-                            .input("onRender", (Profile) (id, phase) -> {})
-                            .input("children", host("div", "Test")));
+                    withInput(
+                            withInput(
+                                    withInput(typed(symbol("react.profiler"), null), "id", "profiler"),
+                                    "onRender",
+                                    (Profile) (id, phase) -> {}),
+                            "children",
+                            host("div", "Test")));
             tag(profiled, "DIV");
             equal("Test", profiled.getTextContent());
 
@@ -417,9 +422,8 @@ public final class CleanClientElementsBrowserTest {
                     mount(
                                     root,
                                     production,
-                                    typed(basic, null)
-                                            .input("count", Browser.number(0))
-                                            .input("yield", yield))
+                                    withInput(
+                                            withInput(typed(basic, null), "count", Browser.number(0)), "yield", yield))
                             .getTextContent());
             trace.setLength(0);
 
@@ -431,7 +435,7 @@ public final class CleanClientElementsBrowserTest {
                     .input("yield", inputs.get("yield"));
             final var wrapper = JsPropertyMap.of("$$typeof", symbol("react.forward_ref"), "render", forward);
             final var count = JsPropertyMap.of("current", Browser.number(0));
-            mount(root, production, typed(memo(wrapper, null), count).input("yield", yield));
+            mount(root, production, withInput(typed(memo(wrapper, null), count), "yield", yield));
             equal("Count: 0 ", trace.toString());
             trace.setLength(0);
 
@@ -445,9 +449,10 @@ public final class CleanClientElementsBrowserTest {
                 mount(
                         root,
                         production,
-                        typed(memo(counter, compare), null)
-                                .input("count", Browser.number(0))
-                                .input("yield", yield));
+                        withInput(
+                                withInput(typed(memo(counter, compare), null), "count", Browser.number(0)),
+                                "yield",
+                                yield));
                 equal("Count: 0 ", trace.toString());
                 trace.setLength(0);
             }
@@ -505,11 +510,11 @@ public final class CleanClientElementsBrowserTest {
     public static void progress(boolean production) {
         final var root = Browser.append("div");
         try {
-            final var initial = mount(root, production, host("progress").input("value", null));
+            final var initial = mount(root, production, withInput(host("progress"), "value", null));
             check(!initial.hasAttribute("value"), "A null value leaves progress indeterminate");
             equal(
                     "50",
-                    mount(root, production, host("progress").input("value", Browser.number(50)))
+                    mount(root, production, withInput(host("progress"), "value", Browser.number(50)))
                             .getAttribute("value"));
         } finally {
             ReactDOM.unmountComponentAtNode(root);
@@ -525,7 +530,7 @@ public final class CleanClientElementsBrowserTest {
     }
 
     private static ReactElement keyed(String tag, String key, @Nullable Object value) {
-        return ReactElement.createHostElement(tag, key, null, JsPropertyMap.of("children", value));
+        return HostElements.create(tag, key, null, JsPropertyMap.of("children", value));
     }
 
     private static ReactElement typed(Object type, @Nullable Object ref) {
@@ -540,8 +545,10 @@ public final class CleanClientElementsBrowserTest {
         final Forward render = (inputs, forwarded) -> ReactElement.createViewElement(REF_OWNER)
                 .input("refValue", forwarded)
                 .input("text", inputs.get("label"));
-        return typed(JsPropertyMap.of("$$typeof", symbol("react.forward_ref"), "render", render), ref)
-                .input("label", label);
+        return withInput(
+                typed(JsPropertyMap.of("$$typeof", symbol("react.forward_ref"), "render", render), ref),
+                "label",
+                label);
     }
 
     private static Object memo(Object type, @Nullable Compare compare) {
@@ -600,7 +607,7 @@ public final class CleanClientElementsBrowserTest {
         @Override
         public ReactNode render() {
             final var inputs = requireInputs();
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "div", null, inputs.get("refValue"), JsPropertyMap.of("children", inputs.get("text")));
         }
     }
@@ -666,12 +673,12 @@ public final class CleanClientElementsBrowserTest {
     private static void namespaces(Browser.Element root, boolean production) {
         final var svg = mount(root, production, host("svg"));
         namespace(svg, "svg", SVG);
-        final var viewBox = mount(root, production, host("svg").input("viewBox", "0 0 0 0"));
+        final var viewBox = mount(root, production, withInput(host("svg"), "viewBox", "0 0 0 0"));
         namespace(viewBox, "svg", SVG);
         equal("0 0 0 0", viewBox.getAttribute("viewBox"));
 
         final var image =
-                child(mount(root, production, children("svg", host("image").input("xlinkHref", IMAGE))), 0);
+                child(mount(root, production, children("svg", withInput(host("image"), "xlinkHref", IMAGE))), 0);
         namespace(image, "image", SVG);
         equal(IMAGE, attributeIn(image, XLINK, "href"));
 
@@ -679,18 +686,18 @@ public final class CleanClientElementsBrowserTest {
                 mount(
                         root,
                         production,
-                        children("svg", host("image").input("xlinkhref", IMAGE)),
+                        children("svg", withInput(host("image"), "xlinkhref", IMAGE)),
                         "Invalid DOM property `xlinkhref`. Did you mean `xlinkHref`?"),
                 0);
         check(null == attributeIn(raw, XLINK, "href"), "A legacy alias with incorrect casing has no XLink namespace");
         equal(IMAGE, raw.getAttribute("xlinkhref"));
 
-        final var indexed = mount(root, production, host("svg").input("tabIndex", "1"));
+        final var indexed = mount(root, production, withInput(host("svg"), "tabIndex", "1"));
         check(1 == Js.asInt(Browser.property(indexed, "tabIndex")), "tabIndex is reflected through the SVG property");
         final var lowercase = mount(
                 root,
                 production,
-                host("svg").input("tabindex", "1"),
+                withInput(host("svg"), "tabindex", "1"),
                 "Invalid DOM property `tabindex`. Did you mean `tabIndex`?");
         check(1 == Js.asInt(Browser.property(lowercase, "tabIndex")), "The browser reflects the lowercased attribute");
 
@@ -765,28 +772,28 @@ public final class CleanClientElementsBrowserTest {
             }
         }
 
-        final var single = host("div").input("id", "child");
-        final var first = host("div").input("id", "child1");
-        final var second = host("div").input("id", "child2");
-        var e = mount(root, production, host("div", single).input("id", "parent"));
+        final var single = withInput(host("div"), "id", "child");
+        final var first = withInput(host("div"), "id", "child1");
+        final var second = withInput(host("div"), "id", "child2");
+        var e = mount(root, production, withInput(host("div", single), "id", "parent"));
         equal("parent", e.getId());
         count(e, 1);
         childWithId(e, 0, "child");
 
-        e = mount(root, production, children("div", first, second).input("id", "parent"));
+        e = mount(root, production, withInput(children("div", first, second), "id", "parent"));
         equal("parent", e.getId());
         count(e, 2);
         childWithId(e, 0, "child1");
         childWithId(e, 1, "child2");
 
-        e = mount(root, production, children("div", first, " ", second).input("id", "parent"));
+        e = mount(root, production, withInput(children("div", first, " ", second), "id", "parent"));
         equal("parent", e.getId());
         count(e, 3);
         childWithId(e, 0, "child1");
         text(child(e, 1), " ");
         childWithId(e, 2, "child2");
 
-        e = mount(root, production, children("div", "  ", single, "   ").input("id", "parent"));
+        e = mount(root, production, withInput(children("div", "  ", single, "   "), "id", "parent"));
         equal("parent", e.getId());
         count(e, 3);
         text(child(e, 0), "  ");
@@ -809,7 +816,7 @@ public final class CleanClientElementsBrowserTest {
         final var special = "foo\rbar\r\nbaz\nqux\0";
         texts(mount(root, production, host("div", special)), special);
         texts(mount(root, production, children("div", "foo\rbar", "\r\nbaz\nqux\0")), "foo\rbar", "\r\nbaz\nqux\0");
-        final var anchor = mount(root, production, host("a").input("title", special));
+        final var anchor = mount(root, production, withInput(host("a"), "title", special));
         equal(special, Browser.string(Browser.property(anchor, "title")));
     }
 
@@ -817,8 +824,7 @@ public final class CleanClientElementsBrowserTest {
     public static void mockedUndefined(boolean production) {
         final var root = Browser.append("div");
         try {
-            final var element =
-                    rawOutput(false, "MockedComponent", Js.undefined()).input("mockRender", true);
+            final var element = withInput(rawOutput(false, "MockedComponent", Js.undefined()), "mockRender", true);
             if (production) {
                 failure(root, element, "Nothing was returned from render.", 152);
                 failure(root, element.dup(), "Nothing was returned from render.", 152);
@@ -926,11 +932,11 @@ public final class CleanClientElementsBrowserTest {
     }
 
     private static ReactElement host(String tag) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of());
+        return HostElements.create(tag, null, null, JsPropertyMap.of());
     }
 
     private static ReactElement host(String tag, @Nullable Object child) {
-        return host(tag).input("children", child);
+        return withInput(host(tag), "children", child);
     }
 
     private static ReactElement children(String tag, @Nullable Object... children) {
@@ -938,7 +944,7 @@ public final class CleanClientElementsBrowserTest {
     }
 
     private static ReactElement raw(String tag, @Nullable Object markup) {
-        return host(tag).input("dangerouslySetInnerHTML", JsPropertyMap.of("__html", markup));
+        return withInput(host(tag), "dangerouslySetInnerHTML", JsPropertyMap.of("__html", markup));
     }
 
     private static ReactElement output(@Nullable Object value) {

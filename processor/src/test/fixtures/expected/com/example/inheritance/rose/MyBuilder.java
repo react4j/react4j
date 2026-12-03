@@ -9,6 +9,7 @@ import react4j.Context;
 import react4j.Contexts;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -44,7 +45,7 @@ final class MyBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_MyView.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_MyView.Factory.TYPE );
 
     private final Context.ConsumerRenderFunction<Date> _$context_dateRange = this::$context_dateRange;
 
@@ -59,7 +60,7 @@ final class MyBuilder {
       return build();
     }
 
-    private ReactNode build(final ReactElement element) {
+    private ReactNode build(final ViewElement element) {
       return element;
     }
 
@@ -77,7 +78,7 @@ final class MyBuilder {
 
     private ReactNode $context_field1InLeaf(final @Nullable Boolean field1InLeaf) {
       _element.input( React4j_MyView.Inputs.field1InLeaf, field1InLeaf );
-      return build( _element.dup() );
+      return build( _element.dupView() );
     }
   }
 }

@@ -187,6 +187,7 @@ java_testng(
         ":jvm_memory_renderer",
         "//core",
         "//reconciler/src/main/java/react4j/reconciler",
+        "//reconciler/src/test/java/react4j:fixture_element_jvm",
         "//third_party/java:base",
     ],
 )

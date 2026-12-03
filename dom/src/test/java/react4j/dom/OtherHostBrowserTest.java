@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -13,6 +14,7 @@ import jsinterop.base.JsArrayLike;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -41,7 +43,7 @@ public final class OtherHostBrowserTest {
     }
 
     private static void svgOrder(Browser.Element container) {
-        final var a = host("path", null).input("opacity", 0.1d);
+        final var a = withInput(host("path", null), "opacity", 0.1d);
         a.setKey("a");
         final var b = host("path", null);
         b.setKey("b");
@@ -50,9 +52,8 @@ public final class OtherHostBrowserTest {
         final var defs = host("defs", host("linearGradient", null));
         defs.setKey("defs");
         final var group = host("g", ReactNode.of(defs, a, b, c));
-        final var surface = host("svg", ReactNode.of(host("defs", null), group))
-                .input("width", 150d)
-                .input("height", 200d);
+        final var surface = withInput(
+                withInput(host("svg", ReactNode.of(host("defs", null), group)), "width", 150d), "height", 200d);
         ReactDOM.render(surface, container);
         final var svg = node(container, 0, "svg");
         equal("http://www.w3.org/2000/svg", Js.asString(Browser.property(svg, "namespaceURI")));
@@ -67,12 +68,11 @@ public final class OtherHostBrowserTest {
         equal("0.1", first.getAttribute("opacity"));
         check(!second.hasAttribute("opacity"), "The second path omits opacity");
         ReactDOM.render(
-                surface.dup()
-                        .input(
-                                "children",
-                                ReactNode.of(
-                                        host("defs", null),
-                                        group.dup().input("children", ReactNode.of(defs, b, a, c)))),
+                withInput(
+                        surface.dup(),
+                        "children",
+                        ReactNode.of(
+                                host("defs", null), withInput(group.dup(), "children", ReactNode.of(defs, b, a, c)))),
                 container);
         check(svg == node(container, 0, "svg") && g == node(svg, 1, "g"), "SVG and group nodes remain mounted");
         node(node(g, 0, "defs"), 0, "linearGradient");
@@ -112,14 +112,14 @@ public final class OtherHostBrowserTest {
             final var trace = new ArrayList<String>();
             final ReactEventHandler first = ignored -> trace.add("first");
             final ReactEventHandler second = ignored -> trace.add("second");
-            final var path = host(click ? "path" : "span", null).input(input, first);
+            final var path = withInput(host(click ? "path" : "span", null), input, first);
             final var whole = host(click ? "svg" : "div", path);
             ReactDOM.render(whole, container);
             final var target = container.getFirstElementChild().getFirstElementChild();
             check(trace.isEmpty(), "Handlers do not run during registration");
             event(target, name);
             check(trace.equals(List.of("first")), "The first event invokes only the first committed listener");
-            ReactDOM.render(whole.dup().input("children", path.dup().input(input, second)), container);
+            ReactDOM.render(withInput(whole.dup(), "children", withInput(path.dup(), input, second)), container);
             check(
                     target == container.getFirstElementChild().getFirstElementChild(),
                     "The event target retains identity");
@@ -176,12 +176,19 @@ public final class OtherHostBrowserTest {
     }
 
     private static ReactElement touchNode(String tag, String label, @Nullable ReactNode child, List<String> log) {
-        return host(tag, child)
-                .input("data-foo", label)
-                .input("onTouchStartCapture", (ReactEventHandler) ignored -> log.add(label + " touchstart capture"))
-                .input("onTouchStart", (ReactEventHandler) ignored -> log.add(label + " touchstart"))
-                .input("onTouchEndCapture", (ReactEventHandler) ignored -> log.add(label + " touchend capture"))
-                .input("onTouchEnd", (ReactEventHandler) ignored -> log.add(label + " touchend"));
+        return withInput(
+                withInput(
+                        withInput(
+                                withInput(
+                                        withInput(host(tag, child), "data-foo", label),
+                                        "onTouchStartCapture",
+                                        (ReactEventHandler) ignored -> log.add(label + " touchstart capture")),
+                                "onTouchStart",
+                                (ReactEventHandler) ignored -> log.add(label + " touchstart")),
+                        "onTouchEndCapture",
+                        (ReactEventHandler) ignored -> log.add(label + " touchend capture")),
+                "onTouchEnd",
+                (ReactEventHandler) ignored -> log.add(label + " touchend"));
     }
 
     private static void touches(Object target) {
@@ -192,8 +199,7 @@ public final class OtherHostBrowserTest {
     private static void rootCallbackInstance(Browser.Element container) {
         final @Nullable Object[] ref = {null};
         final @Nullable Object[] receiver = {null};
-        final var element =
-                ReactElement.createHostElement("div", null, (Observe) value -> ref[0] = value, JsPropertyMap.of());
+        final var element = HostElements.create("div", null, (Observe) value -> ref[0] = value, JsPropertyMap.of());
         final var invariants = React.shouldCheckInvariants();
         ReactTestUtil.noCheckInvariants();
         try {
@@ -232,7 +238,7 @@ public final class OtherHostBrowserTest {
     }
 
     private static ReactElement propertyWithText(String property, String text) {
-        return host("div", ReactNode.of(text)).input("data-foo", property);
+        return withInput(host("div", ReactNode.of(text)), "data-foo", property);
     }
 
     private static Browser.Element node(Browser.Element parent, int index, String type) {
@@ -243,7 +249,7 @@ public final class OtherHostBrowserTest {
     }
 
     private static ReactElement host(String tag, @Nullable ReactNode content) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of("children", content));
+        return HostElements.create(tag, null, null, JsPropertyMap.of("children", content));
     }
 
     @JsMethod

@@ -3,7 +3,6 @@ package com.example.input_semantics;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -11,6 +10,7 @@ import react4j.Buildable;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.ArrayKeyStrategy;
 import react4j.internal.InputKeys;
 
@@ -83,7 +83,7 @@ final class MixedArrayScalarsBuilder {
 
   private static class Builder
       implements Step1, Step2, Step3, Step4, Step5, Step6, Step7, Step8, Step9, Step10 {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_MixedArrayScalarsView.Factory.TYPE);
 
     @Override
@@ -159,38 +159,37 @@ final class MixedArrayScalarsBuilder {
     @Override
     @Contract(pure = true)
     public final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
       _element.setKey(InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<String[]>uncheckedCast(
-                  inputs.get(React4j_MixedArrayScalarsView.Inputs.values))),
+                  _element.input(React4j_MixedArrayScalarsView.Inputs.values))),
               1,
               ArrayKeyStrategy.STRING))
-          + InputKeys.frame(String.valueOf(
-              Objects.requireNonNull(inputs.getAsAny(React4j_MixedArrayScalarsView.Inputs.count))
-                  .asInt()))
-          + InputKeys.frame(String.valueOf(
-              Objects.requireNonNull(inputs.getAsAny(React4j_MixedArrayScalarsView.Inputs.letter))
-                  .asChar()))
-          + InputKeys.frame(String.valueOf(
-              Objects.requireNonNull(inputs.getAsAny(React4j_MixedArrayScalarsView.Inputs.id))
-                  .asLong()))
-          + InputKeys.frame(String.valueOf(
-              Objects.requireNonNull(inputs.getAsAny(React4j_MixedArrayScalarsView.Inputs.rate))
-                  .asFloat()))
-          + InputKeys.frame(String.valueOf(
-              Objects.requireNonNull(inputs.getAsAny(React4j_MixedArrayScalarsView.Inputs.flag))
-                  .asBoolean()))
-          + InputKeys.frame(String.valueOf(
-              Objects.requireNonNull(inputs.getAsAny(React4j_MixedArrayScalarsView.Inputs.size))
-                  .asDouble()))
-          + InputKeys.frame(String.valueOf(
-              Objects.requireNonNull(inputs.getAsAny(React4j_MixedArrayScalarsView.Inputs.tiny))
-                  .asByte()))
-          + InputKeys.frame(String.valueOf(
-              Objects.requireNonNull(inputs.getAsAny(React4j_MixedArrayScalarsView.Inputs.small))
-                  .asShort()))
+          + InputKeys.frame(String.valueOf(Objects.requireNonNull(
+                  Js.asAny(_element.input(React4j_MixedArrayScalarsView.Inputs.count)))
+              .asInt()))
+          + InputKeys.frame(String.valueOf(Objects.requireNonNull(
+                  Js.asAny(_element.input(React4j_MixedArrayScalarsView.Inputs.letter)))
+              .asChar()))
+          + InputKeys.frame(String.valueOf(Objects.requireNonNull(
+                  Js.asAny(_element.input(React4j_MixedArrayScalarsView.Inputs.id)))
+              .asLong()))
+          + InputKeys.frame(String.valueOf(Objects.requireNonNull(
+                  Js.asAny(_element.input(React4j_MixedArrayScalarsView.Inputs.rate)))
+              .asFloat()))
+          + InputKeys.frame(String.valueOf(Objects.requireNonNull(
+                  Js.asAny(_element.input(React4j_MixedArrayScalarsView.Inputs.flag)))
+              .asBoolean()))
+          + InputKeys.frame(String.valueOf(Objects.requireNonNull(
+                  Js.asAny(_element.input(React4j_MixedArrayScalarsView.Inputs.size)))
+              .asDouble()))
+          + InputKeys.frame(String.valueOf(Objects.requireNonNull(
+                  Js.asAny(_element.input(React4j_MixedArrayScalarsView.Inputs.tiny)))
+              .asByte()))
+          + InputKeys.frame(String.valueOf(Objects.requireNonNull(
+                  Js.asAny(_element.input(React4j_MixedArrayScalarsView.Inputs.small)))
+              .asShort()))
           + InputKeys.frame(String.valueOf(Js.<@Nullable Long>uncheckedCast(
-              inputs.get(React4j_MixedArrayScalarsView.Inputs.wrapped))))
+              _element.input(React4j_MixedArrayScalarsView.Inputs.wrapped))))
           + (React.enableViewNames()
               ? "_MixedArrayScalarsView_36952042"
               : MixedArrayScalarsView.class.getName()));

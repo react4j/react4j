@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.equal;
@@ -123,7 +125,7 @@ public final class IsolatedSuspenseVariantsTest {
             s.output("A", "B");
         } else {
             final var missing = s.boundary(5000, "Loading...", s.async("Async", 2000));
-            missing.inputs().delete("fallback");
+            inputs(missing).delete("fallback");
             s.harness.memory.interactiveUpdates(() -> s.root.render(missing, null));
             s.root.render(s.textNode("(empty)"), null);
             s.flush();
@@ -233,7 +235,7 @@ public final class IsolatedSuspenseVariantsTest {
         final ViewConstructorFunction type = CommitText::new;
         final var node = ReactElement.createViewElement(type).input("scenario", s);
         for (final var text : new String[] {"", "go", "good", "goodbye"}) {
-            s.root.render(node.dup().input("text", text), null);
+            s.root.render(withInput(node.dup(), "text", text), null);
             if (!"goodbye".equals(text)) {
                 expire(s, 1000);
                 s.time(1000);
@@ -257,7 +259,7 @@ public final class IsolatedSuspenseVariantsTest {
         final var pending = new IsolatedWrappedViewsTest.Pending();
         final var never = s.wrapper(() -> Reconciler.suspend(pending), null);
         s.render(array(
-                ReactElement.createSuspense(null, null, 1000, never).input("maxDuration", 1000), s.textNode("A")));
+                withInput(ReactElement.createSuspense(null, null, 1000, never), "maxDuration", 1000), s.textNode("A")));
         s.output();
         s.time(800);
         expire(s, 800);

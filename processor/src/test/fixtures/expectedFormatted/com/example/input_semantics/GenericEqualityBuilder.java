@@ -6,6 +6,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -28,7 +29,7 @@ final class GenericEqualityBuilder {
   }
 
   private static class Builder<T extends @Nullable Object> implements Step1<T> {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_GenericEqualityView.Factory.TYPE);
 
     @Override

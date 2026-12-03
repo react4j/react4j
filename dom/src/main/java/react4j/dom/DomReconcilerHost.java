@@ -1,5 +1,7 @@
 package react4j.dom;
 
+import static react4j.ElementInputs.inputs;
+
 import java.util.Objects;
 import jsinterop.annotations.JsMethod;
 import jsinterop.annotations.JsPackage;
@@ -32,7 +34,7 @@ final class DomReconcilerHost
 
     @Override
     public boolean deferHiddenChildren(ReactElement element) {
-        return Js.isTruthy(element.inputs().get("hidden"));
+        return Js.isTruthy(inputs(element).get("hidden"));
     }
 
     @Override
@@ -41,10 +43,10 @@ final class DomReconcilerHost
             ReactElement element,
             @Nullable ReactElement previousElement,
             boolean mounting) {
-        final var inputs = element.inputs();
+        final var inputs = inputs(element);
         final var tag = Js.asString(fiber.type());
         final var content = inputs.get("children");
-        final var previous = null == previousElement ? null : previousElement.inputs();
+        final var previous = null == previousElement ? null : inputs(previousElement);
         final var oldContent = null == previous ? null : previous.get("children");
         if (DEVELOPMENT) {
             final var text = isText(content) && (mounting || !Js.typeof(content).equals(Js.typeof(oldContent)))
@@ -114,7 +116,7 @@ final class DomReconcilerHost
     public Element createElement(
             HostFiber<HostNode, HostElement, String> fiber, HostNode container, ReactElement element, DomPlan plan) {
         final var tag = Js.asString(fiber.type());
-        final var inputs = element.inputs();
+        final var inputs = inputs(element);
         final var namespace = Objects.requireNonNull(plan.namespace());
         final var host = DomHost.createElement(container.node(), namespace, tag, inputs);
         if (DEVELOPMENT) {
@@ -126,7 +128,7 @@ final class DomReconcilerHost
 
     @Override
     public DomEvents.State initializeElement(HostElement instance, ReactElement element, DomPlan plan) {
-        return DomHost.prepareInitial(instance.element(), Js.asString(element.type()), element.inputs(), plan.text());
+        return DomHost.prepareInitial(instance.element(), Js.asString(element.type()), inputs(element), plan.text());
     }
 
     @Override
@@ -181,7 +183,7 @@ final class DomReconcilerHost
         if (hidden) {
             instance.element().style.setProperty("display", "none");
         } else {
-            final var style = element.inputs().get("style");
+            final var style = inputs(element).get("style");
             final var display = null == style
                     ? null
                     : Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(style).get("display");

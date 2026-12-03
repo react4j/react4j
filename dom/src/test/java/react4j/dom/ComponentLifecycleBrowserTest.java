@@ -1,5 +1,7 @@
 package react4j.dom;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -14,6 +16,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
@@ -186,9 +189,9 @@ public final class ComponentLifecycleBrowserTest {
                 trace.add("ref");
             }
         };
-        render(viewWithRef(parent, firstRef, element.inputs()), host);
+        render(viewWithRef(parent, firstRef, inputs(element)), host);
         // New inputs ensure React reconciles the wrapper and invokes didUpdate.
-        render(viewWithRef(parent, nextRef, element.dup().inputs()), host);
+        render(viewWithRef(parent, nextRef, inputs(element.dup())), host);
         check(
                 trace.equals(List.of("will mount", "render", "did mount", "ref", "render", "did update", "ref")),
                 "The module pattern commits context and lifecycle callbacks in order: " + trace);
@@ -205,7 +208,7 @@ public final class ComponentLifecycleBrowserTest {
                     ReconcilerTestAccess.initializeModuleComponent(this);
                     _initialized = true;
                 }
-                return ReactElement.createHostElement("div", null, "elemRef", JsPropertyMap.of());
+                return HostElements.create("div", null, "elemRef", JsPropertyMap.of());
             }
         };
         classDescriptor(factory, "Factory").set("functionComponent", true);
@@ -235,10 +238,7 @@ public final class ComponentLifecycleBrowserTest {
                 child.setKey(key);
                 children[i] = child;
             }
-            render(
-                    ReactElement.createHostElement(
-                            "div", null, null, JsPropertyMap.of("children", ReactNode.of(children))),
-                    host);
+            render(HostElements.create("div", null, null, JsPropertyMap.of("children", ReactNode.of(children))), host);
         }
         check(
                 trace.equals(List.of(
@@ -288,7 +288,7 @@ public final class ComponentLifecycleBrowserTest {
                                 : List.of("outer willMount", "inner willMount", "inner didMount", "outer didMount")),
                 "Nested mount hooks run in source and commit order: " + phase);
         phase.clear();
-        render(app.dup().input("value", 2), host);
+        render(withInput(app.dup(), "value", 2), host);
         final var expected = modern
                 ? List.of(
                         "outer shouldUpdate",
@@ -364,7 +364,7 @@ public final class ComponentLifecycleBrowserTest {
             expectWarning(
                     true,
                     "Unsafe legacy lifecycles will not be called",
-                    () -> render(element.dup().input("value", 2), host));
+                    () -> render(withInput(element.dup(), "value", 2), host));
             check(
                     log.equals(
                             legacy
@@ -411,7 +411,7 @@ public final class ComponentLifecycleBrowserTest {
                     .input("message", "one");
             render(element, host);
             equal("one", auxiliary.getTextContent());
-            render(element.dup().input("message", "two"), host);
+            render(withInput(element.dup(), "message", "two"), host);
             equal("two", auxiliary.getTextContent());
             ReactDOM.unmountComponentAtNode(host);
         } finally {
@@ -500,10 +500,10 @@ public final class ComponentLifecycleBrowserTest {
                 .set("childContextTypes", JsPropertyMap.of("foo", ANY_CONTEXT, "bar", ANY_CONTEXT));
         final var child = ReactElement.createViewElement(childType);
         final var parent = ReactElement.createViewElement(parentType).input("child", child);
-        render(parent.dup().input("foo", "abc"), host);
+        render(withInput(parent.dup(), "foo", "abc"), host);
         checkLegacyContext(trace, "abc", "abc", "abc");
         trace.clear();
-        render(parent.dup().input("foo", "def"), host);
+        render(withInput(parent.dup(), "foo", "def"), host);
         checkLegacyContext(trace, "abc", "def", "abc", "def", "abc", "def", "def", "def");
         ReactDOM.unmountComponentAtNode(host);
     }
@@ -824,7 +824,7 @@ public final class ComponentLifecycleBrowserTest {
                         Objects.requireNonNull(requireInputs().get("seen")));
                 seen[0] = ReconcilerTestAccess.hostInstance(ReconcilerTestAccess.children(fiber)[0]);
             }
-            return ReactElement.createHostElement("div", null, null, JsPropertyMap.of());
+            return HostElements.create("div", null, null, JsPropertyMap.of());
         }
     }
 
@@ -882,7 +882,7 @@ public final class ComponentLifecycleBrowserTest {
             check(
                     2 == Js.coerceToInt(ReconcilerTestAccess.properties(context).get("x")),
                     "The child's legacy context is two");
-            return ReactElement.createHostElement("div", null, null, JsPropertyMap.of());
+            return HostElements.create("div", null, null, JsPropertyMap.of());
         }
     }
 
@@ -902,7 +902,7 @@ public final class ComponentLifecycleBrowserTest {
         @Override
         public ReactNode render() {
             mark("render");
-            return ReactElement.createHostElement("div", null, null, JsPropertyMap.of());
+            return HostElements.create("div", null, null, JsPropertyMap.of());
         }
 
         @Override
@@ -1124,7 +1124,7 @@ public final class ComponentLifecycleBrowserTest {
         @Override
         public ReactNode render() {
             _trace.add("render");
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "div",
                     null,
                     (Ref) value -> _host = Js.uncheckedCast(value),

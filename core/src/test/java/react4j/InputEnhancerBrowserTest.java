@@ -1,5 +1,6 @@
 package react4j;
 
+import static react4j.ElementInputs.inputs;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -56,7 +57,7 @@ public final class InputEnhancerBrowserTest {
                 .extra("tail")
                 .child(child);
         final ReactElement scalarElement = Js.uncheckedCast(scalarNode);
-        final ReactNode[] childValues = Js.uncheckedCast(scalarElement.inputs().get("children"));
+        final ReactNode[] childValues = Js.uncheckedCast(inputs(scalarElement).get("children"));
         check(1 == childValues.length && child == childValues[0], "Scalar child retains its React children array");
         RuntimeBrowserTest.render(scalarNode, root);
         equal("scalar:tail:value", root.getTextContent());

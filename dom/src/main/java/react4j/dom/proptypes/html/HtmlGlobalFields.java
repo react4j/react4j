@@ -6,7 +6,6 @@ import jsinterop.annotations.JsOverlay;
 import jsinterop.annotations.JsPackage;
 import jsinterop.annotations.JsProperty;
 import jsinterop.annotations.JsType;
-import jsinterop.base.Any;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.Nullable;
@@ -61,12 +60,6 @@ public class HtmlGlobalFields<T extends HtmlGlobalFields<T>> {
     @JsOverlay
     public final T dangerouslySetInnerHTML(final String html) {
         setDangerouslySetInnerHTML(JsPropertyMap.of("__html", html));
-        return self();
-    }
-
-    @JsOverlay
-    public final T prop(final String key, @Nullable final Any value) {
-        Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(this).set(key, value);
         return self();
     }
 

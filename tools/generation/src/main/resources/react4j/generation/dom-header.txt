@@ -6,6 +6,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.Renderable;

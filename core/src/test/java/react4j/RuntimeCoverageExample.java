@@ -54,16 +54,12 @@ public final class RuntimeCoverageExample {
     }
 
     public static ReactElement element(ViewConstructorFunction constructor) {
-        var original = ReactElement.createViewElement(constructor);
-        original.input("label", "original");
-        original.setInputs(Js.uncheckedCast(JsPropertyMap.of("label", "replacement")));
-        var copy = original.dup();
-        copy.input("label", "copy");
+        var original = ReactElement.createViewElement(constructor).input("label", "original");
+        var copy = original.dupView().input("label", "copy");
         copy.setKey("copy-key");
         check(null == original.key() && "copy-key".equals(copy.key()), "independent keys");
-        check("replacement".equals(original.inputs().get("label")), "independent copied inputs");
-        var host = ReactElement.createHostElement(
-                "span", "host", null, Js.uncheckedCast(JsPropertyMap.of("title", "host")));
+        check("original".equals(original.input("label")), "independent copied inputs");
+        var host = HostElements.create("span", "host", null, Js.uncheckedCast(JsPropertyMap.of("title", "host")));
         var fragment = ReactElement.createFragment("fragment", host, ReactNode.of("child"));
         check("fragment".equals(fragment.key()), "fragment key");
         return copy;

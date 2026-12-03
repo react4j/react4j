@@ -3,7 +3,6 @@ package com.example.input_semantics;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -13,6 +12,7 @@ import react4j.Contexts;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.ArrayKeyStrategy;
 import react4j.internal.InputKeys;
 
@@ -48,13 +48,12 @@ final class ContextArrayBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element = ReactElement.createViewElement( React4j_ContextArrayView.Factory.TYPE );
+    private final ViewElement _element = ReactElement.createViewElement( React4j_ContextArrayView.Factory.TYPE );
 
     private final Context.ConsumerRenderFunction<String[]> _$context_values = this::$context_values;
 
-    private ReactNode build(final ReactElement element) {
-      final JsPropertyMap<@Nullable Object> inputs = element.inputs();
-      element.setKey(InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<String[]>uncheckedCast(inputs.get(React4j_ContextArrayView.Inputs.values))), 1, ArrayKeyStrategy.STRING)) + (React.enableViewNames() ? "_ContextArrayView_d0384ae8" : ContextArrayView.class.getName()));
+    private ReactNode build(final ViewElement element) {
+      element.setKey(InputKeys.frame(InputKeys.arrayKey(Objects.requireNonNull(Js.<String[]>uncheckedCast(element.input( React4j_ContextArrayView.Inputs.values ))), 1, ArrayKeyStrategy.STRING)) + (React.enableViewNames() ? "_ContextArrayView_d0384ae8" : ContextArrayView.class.getName()));
       return element;
     }
 
@@ -67,7 +66,7 @@ final class ContextArrayBuilder {
 
     private ReactNode $context_values(final String @Nullable [] values) {
       _element.input( React4j_ContextArrayView.Inputs.values, values );
-      return build( _element.dup() );
+      return build( _element.dupView() );
     }
   }
 }

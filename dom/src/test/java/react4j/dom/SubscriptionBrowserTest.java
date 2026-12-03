@@ -10,6 +10,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -181,7 +182,7 @@ public final class SubscriptionBrowserTest {
                 _observedPrecommit = pending;
                 pending.run();
             }
-            return ReactElement.createHostElement("div", null, null, JsPropertyMap.of("children", _rendered));
+            return HostElements.create("div", null, null, JsPropertyMap.of("children", _rendered));
         }
 
         @Override

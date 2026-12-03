@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -14,6 +15,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
 import react4j.Contexts;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -49,7 +51,7 @@ public final class DomPortalBrowserTest {
             committedHandlers(root);
             memoizedHost(root);
             containerValidation(target);
-            ReactDOM.render(tree("div", host("div")).input("hidden", true), root);
+            ReactDOM.render(withInput(tree("div", host("div")), "hidden", true), root);
             check(Browser.query(root, "div").hasAttribute("hidden"), "The hidden subtree renders successfully");
         } finally {
             ReactDOM.unmountComponentAtNode(root);
@@ -64,13 +66,13 @@ public final class DomPortalBrowserTest {
     private static void contextAcrossPortal(Browser.Element root, Browser.Element target) {
         Contexts.register(String.class, "portal-input", null);
         final var context = Contexts.get(String.class, "portal-input");
-        final var simple = context.consumer().render(value -> host("div").input("children", value));
+        final var simple = context.consumer().render(value -> withInput(host("div"), "children", value));
         ReactDOM.render(context.provide("bar", ReactDOM.createPortal(simple, target)), root);
         equal("", markup(root));
         equal("<div>bar</div>", markup(target));
         ReactDOM.unmountComponentAtNode(root);
 
-        final var plain = ReactDOM.createPortal(host("div").input("children", "hello"), target);
+        final var plain = ReactDOM.createPortal(withInput(host("div"), "children", "hello"), target);
         ReactDOM.render(passThrough(plain), root);
         equal("<div>hello</div>", markup(target));
         final var contextual = ReactDOM.createPortal(simple, target);
@@ -80,7 +82,8 @@ public final class DomPortalBrowserTest {
         equal("<div>foo</div>", markup(target));
         ReactDOM.unmountComponentAtNode(root);
 
-        final var compound = context.consumer().render(value -> host("div").input("children", value + "-" + value));
+        final var compound =
+                context.consumer().render(value -> withInput(host("div"), "children", value + "-" + value));
         final var provider = ReactElement.createViewElement(PROVIDER)
                 .input("context", context)
                 .input("portal", ReactDOM.createPortal(compound, target));
@@ -92,10 +95,10 @@ public final class DomPortalBrowserTest {
         equal("<div>changed-changed</div>", markup(target));
         equal("", markup(root));
         ReactDOM.unmountComponentAtNode(root);
-        ReactDOM.render(provider.dup().input("value", "initial"), root);
+        ReactDOM.render(withInput(provider.dup(), "value", "initial"), root);
         equal("<div>initial-initial</div>", markup(target));
         equal("", markup(root));
-        ReactDOM.render(provider.dup().input("value", "changed"), root);
+        ReactDOM.render(withInput(provider.dup(), "value", "changed"), root);
         equal("<div>changed-changed</div>", markup(target));
         equal("", markup(root));
         ReactDOM.unmountComponentAtNode(root);
@@ -104,14 +107,17 @@ public final class DomPortalBrowserTest {
     private static void propagation(Browser.Element root, Browser.Element target) {
         final var trace = new ArrayList<String>();
         ReactDOM.render(
-                tree(
+                withInput(
+                        tree(
                                 "div",
                                 ReactDOM.createPortal(
-                                        host("div")
-                                                .input("onClick", handler(trace, "portal clicked"))
-                                                .input("children", "portal"),
-                                        target))
-                        .input("onClick", handler(trace, "parent clicked")),
+                                        withInput(
+                                                withInput(host("div"), "onClick", handler(trace, "portal clicked")),
+                                                "children",
+                                                "portal"),
+                                        target)),
+                        "onClick",
+                        handler(trace, "parent clicked")),
                 root);
         final var portal = Browser.query(target, "div");
         equal("DIV", Browser.string(Browser.property(portal, "tagName")));
@@ -120,18 +126,25 @@ public final class DomPortalBrowserTest {
         ReactDOM.unmountComponentAtNode(root);
         trace.clear();
 
-        final var parent = tree(
-                        "div",
-                        host("div").input("id", "portal-first"),
-                        ReactDOM.createPortal(
-                                host("div")
-                                        .input("id", "portal-second")
-                                        .input("onMouseEnter", handler(trace, "enter portal"))
-                                        .input("onMouseLeave", handler(trace, "leave portal")),
-                                target))
-                .input("onMouseEnter", handler(trace, "enter parent"))
-                .input("onMouseLeave", handler(trace, "leave parent"));
-        ReactDOM.render(tree("div", parent, host("div").input("id", "portal-third")), root);
+        final var parent = withInput(
+                withInput(
+                        tree(
+                                "div",
+                                withInput(host("div"), "id", "portal-first"),
+                                ReactDOM.createPortal(
+                                        withInput(
+                                                withInput(
+                                                        withInput(host("div"), "id", "portal-second"),
+                                                        "onMouseEnter",
+                                                        handler(trace, "enter portal")),
+                                                "onMouseLeave",
+                                                handler(trace, "leave portal")),
+                                        target)),
+                        "onMouseEnter",
+                        handler(trace, "enter parent")),
+                "onMouseLeave",
+                handler(trace, "leave parent"));
+        ReactDOM.render(tree("div", parent, withInput(host("div"), "id", "portal-third")), root);
         final var first = Browser.query(root, "#portal-first");
         final var second = Browser.query(target, "#portal-second");
         final var third = Browser.query(root, "#portal-third");
@@ -173,7 +186,7 @@ public final class DomPortalBrowserTest {
 
         final var click = ReactElement.createViewElement(CLICK_EARLY).input("target", node);
         click.setKey("b");
-        ReactDOM.render(ReactNode.of(element.dup().input("forceA", true), click), root);
+        ReactDOM.render(ReactNode.of(withInput(element.dup(), "forceA", true), click), root);
         check(trace.equals(List.of("B")), trace.toString());
         trace.clear();
         node.click();
@@ -187,10 +200,10 @@ public final class DomPortalBrowserTest {
                 tree(
                         "div",
                         ReactElement.createViewElement(CAPTURE_UPDATE),
-                        host("input")
-                                .input("type", "checkbox")
-                                .input("checked", true)
-                                .input("onChange", handler(trace, "change"))),
+                        withInput(
+                                withInput(withInput(host("input"), "type", "checkbox"), "checked", true),
+                                "onChange",
+                                handler(trace, "change"))),
                 root);
         Browser.query(root, "input").click();
         check(
@@ -214,11 +227,11 @@ public final class DomPortalBrowserTest {
     }
 
     private static ReactElement host(String tag) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of());
+        return HostElements.create(tag, null, null, JsPropertyMap.of());
     }
 
     private static ReactElement tree(String tag, Renderable... children) {
-        return host(tag).input("children", ReactNode.of(children));
+        return withInput(host(tag), "children", ReactNode.of(children));
     }
 
     private static String markup(Browser.Element element) {
@@ -276,7 +289,7 @@ public final class DomPortalBrowserTest {
         public ReactNode render() {
             final boolean flip = _flip;
             final var props = requireInputs();
-            return host("div").input("onClick", props.get(!Js.isTruthy(props.get("forceA")) && flip ? "b" : "a"));
+            return withInput(host("div"), "onClick", props.get(!Js.isTruthy(props.get("forceA")) && flip ? "b" : "a"));
         }
     }
 

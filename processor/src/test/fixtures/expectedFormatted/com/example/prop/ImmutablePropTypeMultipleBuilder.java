@@ -4,7 +4,6 @@ import arez.Disposable;
 import arez.component.Identifiable;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -13,6 +12,7 @@ import react4j.Keyed;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -177,7 +177,7 @@ final class ImmutablePropTypeMultipleBuilder {
           Step14,
           Step15,
           Step16 {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_ImmutablePropTypeMultiple.Factory.TYPE);
 
     @Override
@@ -431,43 +431,43 @@ final class ImmutablePropTypeMultipleBuilder {
     @Override
     @Contract(pure = true)
     public final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      final Object $objectProp$ = inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.objectProp);
+      final Object $objectProp$ =
+          _element.input(React4j_ImmutablePropTypeMultiple.Inputs.objectProp);
       final Object $nullableObjectProp$ =
-          inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableObjectProp);
+          _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableObjectProp);
       _element.setKey(String.valueOf((boolean) Objects.requireNonNull(
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.booleanProp)))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.booleanProp)))
           + "-"
-          + String.valueOf((byte) (double)
-              Objects.requireNonNull(inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.byteProp)))
+          + String.valueOf((byte) (double) Objects.requireNonNull(
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.byteProp)))
           + "-"
-          + String.valueOf((char)
-              Objects.requireNonNull(inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.charProp)))
+          + String.valueOf((char) Objects.requireNonNull(
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.charProp)))
           + "-"
           + String.valueOf((double) Objects.requireNonNull(
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.doubleProp)))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.doubleProp)))
           + "-"
           + String.valueOf((float) (double) Objects.requireNonNull(
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.floatProp)))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.floatProp)))
           + "-"
-          + String.valueOf((int) (double)
-              Objects.requireNonNull(inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.intProp)))
+          + String.valueOf((int) (double) Objects.requireNonNull(
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.intProp)))
           + "-"
-          + String.valueOf((long) (double)
-              Objects.requireNonNull(inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.longProp)))
+          + String.valueOf((long) (double) Objects.requireNonNull(
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.longProp)))
           + "-"
           + String.valueOf((short) (double) Objects.requireNonNull(
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.shortProp)))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.shortProp)))
           + "-"
           + ((ImmutablePropTypeMultiple.MyEnum)
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.enumProp))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.enumProp))
           + "-"
           + Keyed.getKey((ImmutablePropTypeMultiple.KeyedComponent)
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.keyedComponentProp))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.keyedComponentProp))
           + "-"
           + String.valueOf(
               Identifiable.<Object>getArezId((ImmutablePropTypeMultiple.IdentifiableComponent)
-                  inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.identifiableProp)))
+                  _element.input(React4j_ImmutablePropTypeMultiple.Inputs.identifiableProp)))
           + "-"
           + ($objectProp$ instanceof Keyed
               ? Keyed.getKey($objectProp$)
@@ -477,46 +477,48 @@ final class ImmutablePropTypeMultipleBuilder {
           + "-"
           + String.valueOf(
               Identifiable.<Object>getArezId((ImmutablePropTypeMultiple.ArezComponentLikeComponent)
-                  inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.arezComponentLikeProp)))
+                  _element.input(React4j_ImmutablePropTypeMultiple.Inputs.arezComponentLikeProp)))
           + "-"
           + String.valueOf(
               Identifiable.<Object>getArezId((ImmutablePropTypeMultiple.ArezComponentComponent)
-                  inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.arezComponentProp)))
+                  _element.input(React4j_ImmutablePropTypeMultiple.Inputs.arezComponentProp)))
           + "-"
           + String.valueOf(Identifiable.<Object>getArezId(
-              (ImmutablePropTypeMultiple.ArezComponentWithExplicitRequireIdComponent) inputs.get(
-                  React4j_ImmutablePropTypeMultiple.Inputs.arezComponentWithExplicitRequireIdProp)))
+              (ImmutablePropTypeMultiple.ArezComponentWithExplicitRequireIdComponent)
+                  _element.input(
+                      React4j_ImmutablePropTypeMultiple.Inputs
+                          .arezComponentWithExplicitRequireIdProp)))
           + "-"
           + ((ImmutablePropTypeMultiple.MyEnum)
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableEnumProp))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableEnumProp))
           + "-"
           + Keyed.getKey((ImmutablePropTypeMultiple.KeyedComponent)
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableKeyedComponentProp))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableKeyedComponentProp))
           + "-"
-          + String.valueOf(
-              Identifiable.<Object>getArezId((ImmutablePropTypeMultiple.IdentifiableComponent)
-                  inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableIdentifiableProp)))
+          + String.valueOf(Identifiable.<Object>getArezId(
+              (ImmutablePropTypeMultiple.IdentifiableComponent) _element.input(
+                  React4j_ImmutablePropTypeMultiple.Inputs.nullableIdentifiableProp)))
           + "-"
           + String.valueOf((Boolean)
-              inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedBooleanProp))
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedBooleanProp))
           + "-"
           + String.valueOf(
-              (Byte) inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedByteProp))
+              (Byte) _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedByteProp))
+          + "-"
+          + String.valueOf((Double)
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedDoubleProp))
+          + "-"
+          + String.valueOf((Float)
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedFloatProp))
+          + "-"
+          + String.valueOf((Integer)
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedIntProp))
           + "-"
           + String.valueOf(
-              (Double) inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedDoubleProp))
+              (Long) _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedLongProp))
           + "-"
-          + String.valueOf(
-              (Float) inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedFloatProp))
-          + "-"
-          + String.valueOf(
-              (Integer) inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedIntProp))
-          + "-"
-          + String.valueOf(
-              (Long) inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedLongProp))
-          + "-"
-          + String.valueOf(
-              (Short) inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedShortProp))
+          + String.valueOf((Short)
+              _element.input(React4j_ImmutablePropTypeMultiple.Inputs.nullableBoxedShortProp))
           + "-"
           + ($nullableObjectProp$ instanceof Keyed
               ? Keyed.getKey($nullableObjectProp$)
@@ -525,17 +527,18 @@ final class ImmutablePropTypeMultipleBuilder {
                   : String.valueOf($nullableObjectProp$))
           + "-"
           + String.valueOf(Identifiable.<Object>getArezId(
-              (ImmutablePropTypeMultiple.ArezComponentLikeComponent) inputs.get(
+              (ImmutablePropTypeMultiple.ArezComponentLikeComponent) _element.input(
                   React4j_ImmutablePropTypeMultiple.Inputs.nullableArezComponentLikeProp)))
           + "-"
-          + String.valueOf(
-              Identifiable.<Object>getArezId((ImmutablePropTypeMultiple.ArezComponentComponent)
-                  inputs.get(React4j_ImmutablePropTypeMultiple.Inputs.nullableArezComponentProp)))
+          + String.valueOf(Identifiable.<Object>getArezId(
+              (ImmutablePropTypeMultiple.ArezComponentComponent) _element.input(
+                  React4j_ImmutablePropTypeMultiple.Inputs.nullableArezComponentProp)))
           + "-"
           + String.valueOf(Identifiable.<Object>getArezId(
-              (ImmutablePropTypeMultiple.ArezComponentWithExplicitRequireIdComponent) inputs.get(
-                  React4j_ImmutablePropTypeMultiple.Inputs
-                      .nullableArezComponentWithExplicitRequireIdProp)))
+              (ImmutablePropTypeMultiple.ArezComponentWithExplicitRequireIdComponent)
+                  _element.input(
+                      React4j_ImmutablePropTypeMultiple.Inputs
+                          .nullableArezComponentWithExplicitRequireIdProp)))
           + (React.enableViewNames()
               ? "_ImmutablePropTypeMultiple_c22e3e8e"
               : ImmutablePropTypeMultiple.class.getName()));

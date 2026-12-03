@@ -4,6 +4,8 @@
 
 * Closure can rename the `render` and `invalidate` methods on view instances in optimized JavaScript. Java callers continue to use the same methods.
 * Add typed fluent DOM props for accessibility labels, pressed states, roles, popovers and popover targets, including nullable removal and mixed toggle states.
+* Breaking: remove `HtmlGlobalFields.prop(name, value)`. Use typed DOM setters such as `ariaLabel(value)` and `data(suffix, value)` for data attributes.
+* Breaking: create host elements through the generated DOM factories. `ReactElement` no longer exposes `createHostElement`, a string-keyed input setter, or its mutable input map. Set view inputs through their generated builders. Rebuild previously generated builders against this version.
 * Support React 16.6 lazy, memo and forwarded-ref elements, observed context bits, class error recovery and synchronous updates in the Java reconciler. Schedule view invalidations by priority and run their callbacks after commit.
 * Preserve mount and update lifecycle order when an error boundary retries a failed render. Deliver errors from commit and cleanup to the next eligible boundary.
 * Pass the pre-mutation snapshot to JavaScript class update hooks. Report incompatible lifecycle methods and invalid snapshots during development.

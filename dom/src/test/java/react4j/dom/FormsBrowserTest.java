@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -13,6 +14,7 @@ import jsinterop.base.JsArrayLike;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.dom.events.ReactEventHandler;
@@ -141,9 +143,8 @@ public final class FormsBrowserTest {
             selections(multiple, false, true, true);
 
             reset(root);
-            final var disabled = host("option", "children", "disabled").input("disabled", true);
-            final var otherDisabled =
-                    host("option", "children", "still disabled").input("disabled", true);
+            final var disabled = withInput(host("option", "children", "disabled"), "disabled", true);
+            final var otherDisabled = withInput(host("option", "children", "still disabled"), "disabled", true);
             ReactDOM.render(
                     select(
                             "defaultValue",
@@ -231,7 +232,7 @@ public final class FormsBrowserTest {
                             "value",
                             "b",
                             false,
-                            host("optgroup", "label", "group").input("children", choices("a", "b", "c"))),
+                            withInput(host("optgroup", "label", "group"), "children", choices("a", "b", "c"))),
                     root);
             selections(node(root), false, true, false);
         } finally {
@@ -250,7 +251,7 @@ public final class FormsBrowserTest {
             equal("giraffe", control.getValue());
 
             final ReactEventHandler remove = event -> ReactDOM.unmountComponentAtNode(root);
-            ReactDOM.render(select("value", "giraffe", false, animals).input("onChange", remove), root);
+            ReactDOM.render(withInput(select("value", "giraffe", false, animals), "onChange", remove), root);
             Browser.setValue(control, "monkey");
             check(null == Browser.property(root, "firstElementChild"), "A select change can unmount its root");
 
@@ -259,7 +260,7 @@ public final class FormsBrowserTest {
             try {
                 final ReactEventHandler update = event -> ReactDOM.render(
                         select("value", Browser.property(event.getTarget(), "value"), false, animals), nested);
-                ReactDOM.render(select("value", "giraffe", false, animals).input("onChange", update), nested);
+                ReactDOM.render(withInput(select("value", "giraffe", false, animals), "onChange", update), nested);
                 final var nestedSelect = node(nested);
                 equal("giraffe", nestedSelect.getValue());
                 properties(nestedSelect).set("value", "gorilla");
@@ -282,7 +283,7 @@ public final class FormsBrowserTest {
             for (final var unsupported : new Object[] {symbol("option"), (Stringifier) () -> "unused"}) {
                 for (final var property : new String[] {"value", "defaultValue"}) {
                     final var options = ReactNode.of(
-                            host("option", "value", unsupported).input("children", "other"),
+                            withInput(host("option", "value", unsupported), "children", "other"),
                             choice("monkey"),
                             choice("giraffe"));
                     reset(root);
@@ -529,7 +530,7 @@ public final class FormsBrowserTest {
             reset(root);
             final ReactEventHandler update = event ->
                     ReactDOM.render(input("text", "value", Browser.property(event.getTarget(), "value")), root);
-            ReactDOM.render(input("text", "value", Browser.number(2)).input("onChange", update), root);
+            ReactDOM.render(withInput(input("text", "value", Browser.number(2)), "onChange", update), root);
             Browser.setValue(node(root), "2.0");
             equal("2.0", node(root).getValue());
             attribute(node(root), "value", "2.0");
@@ -652,11 +653,13 @@ public final class FormsBrowserTest {
     public static void inputWriteOrder() {
         final var root = Browser.append("div");
         try {
-            final var range = control("input", "value", "0")
-                    .input("type", "range")
-                    .input("min", "0")
-                    .input("max", "100")
-                    .input("step", "1");
+            final var range = withInput(
+                    withInput(
+                            withInput(withInput(control("input", "value", "0"), "type", "range"), "min", "0"),
+                            "max",
+                            "100"),
+                    "step",
+                    "1");
             final var writes = inputWriteTrace(() -> ReactDOM.render(range, root));
             check(
                     writes.startsWith("type,min,max,step,write:0,"),
@@ -665,7 +668,7 @@ public final class FormsBrowserTest {
             equal("0", node(root).getValue());
             reset(root);
 
-            ReactDOM.render(control("input", "value", "hi").input("type", "radio"), root);
+            ReactDOM.render(withInput(control("input", "value", "hi"), "type", "radio"), root);
             equal("hi", node(root).getValue());
             reset(root);
 
@@ -711,7 +714,7 @@ public final class FormsBrowserTest {
     public static void inputChanges() {
         final var root = Browser.append("div");
         try {
-            captureWarnings(() -> ReactDOM.render(host("input", "value", "lion").input("type", "text"), root));
+            captureWarnings(() -> ReactDOM.render(withInput(host("input", "value", "lion"), "type", "text"), root));
             Browser.setValue(node(root), "giraffe");
             equal("lion", node(root).getValue());
 
@@ -721,17 +724,20 @@ public final class FormsBrowserTest {
             final ReactEventHandler change = event -> {
                 final var first = Browser.query(root, "#editing");
                 ReactDOM.render(
-                        ReactNode.of(input("text", "value", first.getValue()).input("id", "editing"), destination),
+                        ReactNode.of(withInput(input("text", "value", first.getValue()), "id", "editing"), destination),
                         root);
                 elementEvent(first, "input");
                 focus(Browser.query(root, "#destination"));
             };
             ReactDOM.render(
                     ReactNode.of(
-                            input("text", "value", "lion")
-                                    .input("id", "editing")
-                                    .input("onChange", change)
-                                    .input("onBlur", recordBlur),
+                            withInput(
+                                    withInput(
+                                            withInput(input("text", "value", "lion"), "id", "editing"),
+                                            "onChange",
+                                            change),
+                                    "onBlur",
+                                    recordBlur),
                             destination),
                     root);
             final var first = Browser.query(root, "#editing");
@@ -744,8 +750,8 @@ public final class FormsBrowserTest {
                     event -> Browser.query(root, "#nested-check").click();
             ReactDOM.render(
                     ReactNode.of(
-                            input("text", "value", "lion").input("onChange", nested),
-                            input("checkbox", "checked", true).input("id", "nested-check")),
+                            withInput(input("text", "value", "lion"), "onChange", nested),
+                            withInput(input("checkbox", "checked", true), "id", "nested-check")),
                     root);
             final var changed = node(root);
             Browser.setValue(changed, "giraffe");
@@ -755,12 +761,13 @@ public final class FormsBrowserTest {
             final var valueTrace = new StringBuilder();
             final ReactEventHandler recordChange =
                     event -> valueTrace.append(Browser.property(event.getTarget(), "value"));
-            ReactDOM.render(input("text", "value", Js.undefined()).input("onChange", recordChange), root);
+            ReactDOM.render(withInput(input("text", "value", Js.undefined()), "onChange", recordChange), root);
             Browser.setValue(node(root), "giraffe");
             equal("giraffe", valueTrace.toString());
             final int[] receiverCalls = {0};
             ReactDOM.render(
-                    input("text", "value", Js.undefined()).input("onChange", unbound(() -> receiverCalls[0]++)), root);
+                    withInput(input("text", "value", Js.undefined()), "onChange", unbound(() -> receiverCalls[0]++)),
+                    root);
             Browser.setValue(node(root), "new text");
             check(1 == receiverCalls[0], "An unbound change handler has undefined this and is called once");
 
@@ -789,9 +796,10 @@ public final class FormsBrowserTest {
                             host(
                                     "form",
                                     "children",
-                                    input("radio", "defaultChecked", true)
-                                            .input("name", "fruit")
-                                            .input("id", "separate"))),
+                                    withInput(
+                                            withInput(input("radio", "defaultChecked", true), "name", "fruit"),
+                                            "id",
+                                            "separate"))),
                     root);
             final var first = Browser.query(root, "#first");
             final var second = Browser.query(root, "#second");
@@ -817,7 +825,7 @@ public final class FormsBrowserTest {
                     root);
             ReactDOM.render(
                     ReactNode.of(
-                            host("button", "onClick", rename).input("type", "button"),
+                            withInput(host("button", "onClick", rename), "type", "button"),
                             radio("first", "firstName", false),
                             radio("second", "firstName", true)),
                     root);
@@ -836,7 +844,7 @@ public final class FormsBrowserTest {
                 ReactDOM.render(radio("a", "fruit", false), root);
             };
             try {
-                ReactDOM.render(radio("a", "fruit", false).input("onChange", attach), root);
+                ReactDOM.render(withInput(radio("a", "fruit", false), "onChange", attach), root);
                 final var a = node(root);
                 checked(a, false);
                 checked(b, true);
@@ -860,25 +868,21 @@ public final class FormsBrowserTest {
             final var missingValue = captureWarnings(() -> {
                 for (final var value : new Object[] {Browser.number(0), "", "0"}) {
                     reset(root);
-                    ReactDOM.render(host("input", "value", value).input("type", "text"), root);
+                    ReactDOM.render(withInput(host("input", "value", value), "type", "text"), root);
                 }
                 reset(root);
-                ReactDOM.render(host("input", "value", "read only").input("readOnly", true), root);
+                ReactDOM.render(withInput(host("input", "value", "read only"), "readOnly", true), root);
                 reset(root);
-                ReactDOM.render(host("input", "value", "editable").input("readOnly", false), root);
+                ReactDOM.render(withInput(host("input", "value", "editable"), "readOnly", false), root);
             });
             final var missingChecked = captureWarnings(() -> {
                 reset(root);
                 ReactDOM.render(
-                        host("input", "checked", false)
-                                .input("type", "checkbox")
-                                .input("readOnly", true),
+                        withInput(withInput(host("input", "checked", false), "type", "checkbox"), "readOnly", true),
                         root);
                 reset(root);
                 ReactDOM.render(
-                        host("input", "checked", false)
-                                .input("type", "checkbox")
-                                .input("readOnly", false),
+                        withInput(withInput(host("input", "checked", false), "type", "checkbox"), "readOnly", false),
                         root);
             });
             final var uncontrolled = captureWarnings(() -> {
@@ -902,13 +906,13 @@ public final class FormsBrowserTest {
             });
             check(0 == repeatedNull.length, "Renderer-wide null value warnings are deduplicated");
             final var inputValueConflict =
-                    warnOnFresh(root, input("text", "value", "control").input("defaultValue", "default"));
+                    warnOnFresh(root, withInput(input("text", "value", "control"), "defaultValue", "default"));
             final var checkedConflict =
-                    warnOnFresh(root, input("checkbox", "checked", true).input("defaultChecked", false));
+                    warnOnFresh(root, withInput(input("checkbox", "checked", true), "defaultChecked", false));
             final var selectConflict =
-                    warnOnFresh(root, select("value", "a", false, choices("a")).input("defaultValue", "a"));
+                    warnOnFresh(root, withInput(select("value", "a", false, choices("a")), "defaultValue", "a"));
             final var textareaConflict =
-                    warnOnFresh(root, control("textarea", "value", "a").input("defaultValue", "b"));
+                    warnOnFresh(root, withInput(control("textarea", "value", "a"), "defaultValue", "b"));
             final var optionSelected = warnOnFresh(
                     root,
                     host(
@@ -938,8 +942,8 @@ public final class FormsBrowserTest {
                 ReactDOM.render(input("radio", "value", "first"), root);
                 ReactDOM.render(input("radio", "value", "second"), root);
                 reset(root);
-                ReactDOM.render(input("radio", "value", "first").input("checked", false), root);
-                ReactDOM.render(input("radio", "value", "second").input("checked", true), root);
+                ReactDOM.render(withInput(input("radio", "value", "first"), "checked", false), root);
+                ReactDOM.render(withInput(input("radio", "value", "second"), "checked", true), root);
             });
             check(0 == radios.length, "Changing a radio value without changing its controlledness is quiet");
             if (!production) {
@@ -972,15 +976,16 @@ public final class FormsBrowserTest {
                 final boolean input = "input".equals(tag);
                 cleanValue(cleanMount(root, control(tag, "value", value), production), input, value);
                 cleanValue(
-                        cleanMount(root, host(tag, "value", value).input("readOnly", true), production), input, value);
+                        cleanMount(root, withInput(host(tag, "value", value), "readOnly", true), production),
+                        input,
+                        value);
                 cleanValue(cleanMount(root, host(tag, "value", value), production, missingHandler), input, value);
                 cleanValue(cleanMount(root, host(tag, "defaultValue", value), production), input, value);
                 cleanValue(
                         cleanMount(
                                 root,
-                                host(tag, "value", value)
-                                        .input("defaultValue", "bar")
-                                        .input("readOnly", true),
+                                withInput(
+                                        withInput(host(tag, "value", value), "defaultValue", "bar"), "readOnly", true),
                                 production,
                                 conflict),
                         input,
@@ -988,9 +993,8 @@ public final class FormsBrowserTest {
                 cleanValue(
                         cleanMount(
                                 root,
-                                host(tag, "defaultValue", "bar")
-                                        .input("value", value)
-                                        .input("readOnly", true),
+                                withInput(
+                                        withInput(host(tag, "defaultValue", "bar"), "value", value), "readOnly", true),
                                 production,
                                 conflict),
                         input,
@@ -1007,7 +1011,7 @@ public final class FormsBrowserTest {
         try {
             final var conflict = "with both checked and defaultChecked props";
             checked(cleanMount(root, input("checkbox", "checked", true), production), true);
-            checked(cleanMount(root, checkbox("checked", true).input("readOnly", true), production), true);
+            checked(cleanMount(root, withInput(checkbox("checked", true), "readOnly", true), production), true);
             checked(
                     cleanMount(
                             root,
@@ -1018,12 +1022,12 @@ public final class FormsBrowserTest {
             cleanChecked(cleanMount(root, checkbox("defaultChecked", true), production));
             cleanChecked(cleanMount(
                     root,
-                    checkbox("checked", true).input("defaultChecked", false).input("readOnly", true),
+                    withInput(withInput(checkbox("checked", true), "defaultChecked", false), "readOnly", true),
                     production,
                     conflict));
             cleanChecked(cleanMount(
                     root,
-                    checkbox("defaultChecked", false).input("checked", true).input("readOnly", true),
+                    withInput(withInput(checkbox("defaultChecked", false), "checked", true), "readOnly", true),
                     production,
                     conflict));
         } finally {
@@ -1042,9 +1046,7 @@ public final class FormsBrowserTest {
             cleanSelection(
                     cleanMount(
                             root,
-                            host("select", "value", "bar")
-                                    .input("readOnly", true)
-                                    .input("children", choices),
+                            withInput(withInput(host("select", "value", "bar"), "readOnly", true), "children", choices),
                             production),
                     false);
             final var multiple = new String[] {"bar", "baz"};
@@ -1052,54 +1054,66 @@ public final class FormsBrowserTest {
             cleanSelection(
                     cleanMount(
                             root,
-                            host("select", "value", multiple)
-                                    .input("multiple", true)
-                                    .input("readOnly", true)
-                                    .input("children", choices),
+                            withInput(
+                                    withInput(
+                                            withInput(host("select", "value", multiple), "multiple", true),
+                                            "readOnly",
+                                            true),
+                                    "children",
+                                    choices),
                             production),
                     true);
             cleanSelection(
                     cleanMount(
                             root,
-                            host("select", "value", "bar").input("children", choices),
+                            withInput(host("select", "value", "bar"), "children", choices),
                             production,
                             missingHandler),
                     false);
             cleanSelection(
-                    cleanMount(root, host("select", "defaultValue", "bar").input("children", choices), production),
+                    cleanMount(root, withInput(host("select", "defaultValue", "bar"), "children", choices), production),
                     false);
             cleanSelection(
                     cleanMount(
                             root,
-                            host("select", "value", "bar")
-                                    .input("defaultValue", "baz")
-                                    .input("readOnly", true)
-                                    .input("children", choices),
+                            withInput(
+                                    withInput(
+                                            withInput(host("select", "value", "bar"), "defaultValue", "baz"),
+                                            "readOnly",
+                                            true),
+                                    "children",
+                                    choices),
                             production,
                             conflict),
                     false);
             cleanSelection(
                     cleanMount(
                             root,
-                            host("select", "defaultValue", "baz")
-                                    .input("value", "bar")
-                                    .input("readOnly", true)
-                                    .input("children", choices),
+                            withInput(
+                                    withInput(
+                                            withInput(host("select", "defaultValue", "baz"), "value", "bar"),
+                                            "readOnly",
+                                            true),
+                                    "children",
+                                    choices),
                             production,
                             conflict),
                     false);
 
             final var rawOptions = ReactNode.of(
-                    rawOption("foo", "Foo").input("children", Js.undefined()),
-                    rawOption("bar", "Bar").input("children", null),
+                    withInput(rawOption("foo", "Foo"), "children", Js.undefined()),
+                    withInput(rawOption("bar", "Bar"), "children", null),
                     rawOption("baz", "Baz"));
             cleanSelection(
                     cleanMount(
                             root,
-                            host("select", "defaultValue", "baz")
-                                    .input("value", "bar")
-                                    .input("readOnly", true)
-                                    .input("children", rawOptions),
+                            withInput(
+                                    withInput(
+                                            withInput(host("select", "defaultValue", "baz"), "value", "bar"),
+                                            "readOnly",
+                                            true),
+                                    "children",
+                                    rawOptions),
                             production,
                             conflict),
                     false);
@@ -1107,10 +1121,13 @@ public final class FormsBrowserTest {
                 reset(root);
                 fails(
                         root,
-                        host("select", "defaultValue", "baz")
-                                .input("value", "foo")
-                                .input("readOnly", true)
-                                .input("children", rawOption("foo", "Foo").input("children", child)),
+                        withInput(
+                                withInput(
+                                        withInput(host("select", "defaultValue", "baz"), "value", "foo"),
+                                        "readOnly",
+                                        true),
+                                "children",
+                                withInput(rawOption("foo", "Foo"), "children", child)),
                         "Can only set one of `children` or `props.dangerouslySetInnerHTML`.",
                         60,
                         production);
@@ -1118,9 +1135,10 @@ public final class FormsBrowserTest {
 
             final var flat = cleanMount(
                     root,
-                    host("select", "value", "bar")
-                            .input("readOnly", true)
-                            .input("children", choice("bar").input("children", new String[] {"A ", "B"})),
+                    withInput(
+                            withInput(host("select", "value", "bar"), "readOnly", true),
+                            "children",
+                            withInput(choice("bar"), "children", new String[] {"A ", "B"})),
                     production);
             final var text = node(flat);
             final var childNodes = Js.<JsArrayLike<Object>>uncheckedCast(Browser.property(text, "childNodes"));
@@ -1131,11 +1149,10 @@ public final class FormsBrowserTest {
 
             final var mixed = cleanMount(
                     root,
-                    host("select", "value", "bar")
-                            .input("readOnly", true)
-                            .input("children", choice("bar").input("children", new Object[] {
-                                "Bar", false, "Foo", DOM.div(), "Baz"
-                            })),
+                    withInput(
+                            withInput(host("select", "value", "bar"), "readOnly", true),
+                            "children",
+                            withInput(choice("bar"), "children", new Object[] {"Bar", false, "Foo", DOM.div(), "Baz"})),
                     production,
                     "Only strings and numbers are supported as <option> children.");
             cleanSelection(mixed, false, true);
@@ -1177,7 +1194,7 @@ public final class FormsBrowserTest {
     }
 
     private static ReactElement checkbox(String property, boolean value) {
-        return host("input", "type", "checkbox").input(property, value);
+        return withInput(host("input", "type", "checkbox"), property, value);
     }
 
     private static void cleanChecked(Browser.Element element) {
@@ -1206,9 +1223,10 @@ public final class FormsBrowserTest {
     }
 
     private static ReactElement rawOption(String value, String markup) {
-        return host("option", "value", value)
-                .input("id", value)
-                .input("dangerouslySetInnerHTML", JsPropertyMap.of("__html", markup));
+        return withInput(
+                withInput(host("option", "value", value), "id", value),
+                "dangerouslySetInnerHTML",
+                JsPropertyMap.of("__html", markup));
     }
 
     private static Browser.Element cleanMount(
@@ -1240,12 +1258,12 @@ public final class FormsBrowserTest {
             final var state = _value;
             final var property = "checkbox".equals(_mode) ? "checked" : "value";
             final var control = "checkbox".equals(_mode)
-                    ? host("input", "type", "checkbox").input(property, state)
+                    ? withInput(host("input", "type", "checkbox"), property, state)
                     : host(_mode, property, state);
             if ("select".equals(_mode)) {
-                control.input("children", choices("Hello", "Goodbye"));
+                withInput(control, "children", choices("Hello", "Goodbye"));
             }
-            return control.input("onChange", (ReactEventHandler) event -> {
+            return withInput(control, "onChange", (ReactEventHandler) event -> {
                 _changed.run();
                 _value = Browser.property(event.getTarget(), property);
                 forceUpdate();
@@ -1264,7 +1282,7 @@ public final class FormsBrowserTest {
     }
 
     private static ReactElement radio(String id, String name, @Nullable Object checked) {
-        return input("radio", "checked", checked).input("id", id).input("name", name);
+        return withInput(withInput(input("radio", "checked", checked), "id", id), "name", name);
     }
 
     private static void checkedAttributes(Browser.Element first, Browser.Element second, Browser.Element separate) {
@@ -1280,7 +1298,7 @@ public final class FormsBrowserTest {
     }
 
     private static ReactElement input(String type, String property, @Nullable Object value) {
-        return control("input", property, value).input("type", type);
+        return withInput(control("input", property, value), "type", type);
     }
 
     private static void selections(Browser.Element select, boolean... expected) {
@@ -1303,8 +1321,7 @@ public final class FormsBrowserTest {
     }
 
     private static ReactElement choice(String value) {
-        return ReactElement.createHostElement(
-                "option", value, null, JsPropertyMap.of("value", value, "children", value));
+        return HostElements.create("option", value, null, JsPropertyMap.of("value", value, "children", value));
     }
 
     private static ReactNode dynamicAnimals(String current) {
@@ -1312,7 +1329,7 @@ public final class FormsBrowserTest {
         final String[] values = {"monkey", "giraffe", "gorilla"};
         for (int i = 0; i < values.length; i++) {
             final var value = values[i];
-            nodes[i] = choice(value).input("children", new @Nullable Object[] {
+            nodes[i] = withInput(choice(value), "children", new @Nullable Object[] {
                 "A " + value + " ", value.equals(current) ? "is chosen" : null, "!"
             });
         }
@@ -1325,10 +1342,10 @@ public final class FormsBrowserTest {
 
     private static ReactElement select(
             String property, @Nullable Object value, boolean multiple, @Nullable ReactNode options) {
-        return host("select", property, value)
-                .input("multiple", multiple)
-                .input("children", options)
-                .input("onChange", IGNORE);
+        return withInput(
+                withInput(withInput(host("select", property, value), "multiple", multiple), "children", options),
+                "onChange",
+                IGNORE);
     }
 
     private static void fails(
@@ -1375,11 +1392,11 @@ public final class FormsBrowserTest {
     }
 
     private static ReactElement host(String tag, String name, @Nullable Object value) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of(name, value));
+        return HostElements.create(tag, null, null, JsPropertyMap.of(name, value));
     }
 
     private static ReactElement control(String tag, String name, @Nullable Object value) {
-        return host(tag, name, value).input("onChange", IGNORE);
+        return withInput(host(tag, name, value), "onChange", IGNORE);
     }
 
     private static String defaultValue(Browser.Element element) {

@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
 import static react4j.reconciler.IsolatedReconcilerTest.equal;
 import static react4j.reconciler.IsolatedReconcilerTest.host;
@@ -123,7 +124,7 @@ public final class IsolatedSchedulingTest {
         final var harness = new IsolatedReconcilerTest.Harness();
         final var root = harness.memory.createRoot(true);
         if (0 == number) {
-            root.render(host("span", null, null).input("prop", "done"), null);
+            root.render(withInput(host("span", null, null), "prop", "done"), null);
             rootShape(root, "");
             harness.memory.flushExpired();
             rootShape(root, "");
@@ -142,7 +143,7 @@ public final class IsolatedSchedulingTest {
         final var trace = new ArrayList<String>();
         final ViewConstructorFunction text = CommitText::new;
         final var a = ReactElement.createViewElement(text).input("text", "A").input("trace", trace);
-        final var b = a.dup().input("text", "B");
+        final var b = withInput(a.dup(), "text", "B");
         root.render(a, null);
         harness.advance(2000);
         harness.memory.flushExpired();
@@ -251,7 +252,7 @@ public final class IsolatedSchedulingTest {
     }
 
     private static void submit(MemoryRenderer.Root root, Object value) {
-        root.render(host("span", null, null).input("prop", value), null);
+        root.render(withInput(host("span", null, null), "prop", value), null);
     }
 
     private static void roots(
@@ -391,7 +392,7 @@ public final class IsolatedSchedulingTest {
         @Override
         public ReactNode render() {
             record("render");
-            return host("span", null, null).input("prop", step());
+            return withInput(host("span", null, null), "prop", step());
         }
 
         @Override
@@ -450,7 +451,7 @@ public final class IsolatedSchedulingTest {
         @Override
         public ReactNode render() {
             log("render");
-            return host("span", null, null).input("prop", text());
+            return withInput(host("span", null, null), "prop", text());
         }
 
         @Override

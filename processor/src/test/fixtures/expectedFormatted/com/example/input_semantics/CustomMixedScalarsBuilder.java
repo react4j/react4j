@@ -4,15 +4,14 @@ import arez.component.Identifiable;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import react4j.InputKeyGenerator;
 import react4j.Keyed;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.InputKeys;
 
 @NullMarked
@@ -43,7 +42,7 @@ final class CustomMixedScalarsBuilder {
   }
 
   private static class Builder implements Step1, Step2 {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_CustomMixedScalarsView.Factory.TYPE);
 
     @Override
@@ -62,17 +61,17 @@ final class CustomMixedScalarsBuilder {
 
     @Contract(pure = true)
     private final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
       _element.setKey(InputKeys.frame(
               $keyGenerator_values.getKey(Objects.requireNonNull(Js.<String[]>uncheckedCast(
-                  inputs.get(React4j_CustomMixedScalarsView.Inputs.values)))))
+                  _element.input(React4j_CustomMixedScalarsView.Inputs.values)))))
           + InputKeys.frame(String.valueOf(
-              inputs.get(React4j_CustomMixedScalarsView.Inputs.other) instanceof Keyed
-                  ? Keyed.getKey(inputs.get(React4j_CustomMixedScalarsView.Inputs.other))
-                  : inputs.get(React4j_CustomMixedScalarsView.Inputs.other) instanceof Identifiable
+              _element.input(React4j_CustomMixedScalarsView.Inputs.other) instanceof Keyed
+                  ? Keyed.getKey(_element.input(React4j_CustomMixedScalarsView.Inputs.other))
+                  : _element.input(React4j_CustomMixedScalarsView.Inputs.other)
+                          instanceof Identifiable
                       ? Identifiable.<Object>getArezId(
-                          inputs.get(React4j_CustomMixedScalarsView.Inputs.other))
-                      : inputs.get(React4j_CustomMixedScalarsView.Inputs.other)))
+                          _element.input(React4j_CustomMixedScalarsView.Inputs.other))
+                      : _element.input(React4j_CustomMixedScalarsView.Inputs.other)))
           + (React.enableViewNames()
               ? "_CustomMixedScalarsView_25847e77"
               : CustomMixedScalarsView.class.getName()));

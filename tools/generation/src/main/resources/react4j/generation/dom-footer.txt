@@ -43,7 +43,7 @@
     {
       actual.set( "children", Renderable.toReactNode( Js.uncheckedCast( actual.get( "children" ) ) ) );
     }
-    return ReactElement.createHostElement( type, key, ref, actual );
+    return HostElements.create( type, key, ref, actual );
   }
 
   private static @Nullable Renderable[] toArray( final Stream<? extends @Nullable Renderable> children )

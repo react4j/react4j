@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
+
 import jsinterop.annotations.JsType;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -161,7 +163,7 @@ public final class HostFixture {
             final var type = element.type();
             final var context = parentContext(fiber);
             final var childContext = _callbacks.getChildHostContext(context, type, _container);
-            final var directText = _callbacks.shouldSetTextContent(type, element.inputs());
+            final var directText = _callbacks.shouldSetTextContent(type, inputs(element));
             return new FixturePlan(!directText, childContext, context);
         }
 
@@ -169,14 +171,14 @@ public final class HostFixture {
         public Instance createElement(
                 HostFiber<Target, Instance, Object> fiber, Target container, ReactElement element, FixturePlan plan) {
             final var context = plan.parentContext();
-            final var value = _callbacks.createInstance(element.type(), element.inputs(), _container, context, fiber);
+            final var value = _callbacks.createInstance(element.type(), inputs(element), _container, context, fiber);
             return new Instance(value);
         }
 
         @Override
         public @Nullable Void initializeElement(Instance instance, ReactElement element, FixturePlan plan) {
             final var mount = _callbacks.finalizeInitialChildren(
-                    instance.value, element.type(), element.inputs(), _container, plan.parentContext());
+                    instance.value, element.type(), inputs(element), _container, plan.parentContext());
             if (Boolean.TRUE.equals(mount)) {
                 throw unsupported();
             }

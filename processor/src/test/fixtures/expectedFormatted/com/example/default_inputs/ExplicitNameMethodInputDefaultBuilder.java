@@ -1,13 +1,13 @@
 package com.example.default_inputs;
 
 import javax.annotation.processing.Generated;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Buildable;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -37,13 +37,12 @@ final class ExplicitNameMethodInputDefaultBuilder {
   }
 
   private static class Builder implements Step1 {
-    private final ReactElement _element;
+    private final ViewElement _element;
 
     Builder() {
       _element =
           ReactElement.createViewElement(React4j_ExplicitNameMethodInputDefaultView.Factory.TYPE);
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      inputs.set(
+      _element.input(
           React4j_ExplicitNameMethodInputDefaultView.Inputs.myProp,
           ExplicitNameMethodInputDefaultView.zoooooooooooooom());
     }

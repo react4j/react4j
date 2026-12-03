@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -126,7 +128,7 @@ public final class IsolatedContextTest {
             case 49 -> {
                 final var context = context(0d);
                 final var consumer = Js.<ReactElement>uncheckedCast(f.read(context, null, value -> null));
-                consumer.inputs().delete("children");
+                inputs(consumer).delete("children");
                 final var warning =
                         captureWarnings(() -> throwsMessage(() -> f.render(consumer), "render is not a function"));
                 if (development) {
@@ -498,7 +500,7 @@ public final class IsolatedContextTest {
                 "App",
                 context.provide(
                         (double) value,
-                        gate(gate, f.trace, array(inline, cached)).input("label", "PureIndirection"))));
+                        withInput(gate(gate, f.trace, array(inline, cached)), "label", "PureIndirection"))));
         f.render(app.apply(1));
         f.trace(
                 "App",
@@ -598,7 +600,7 @@ public final class IsolatedContextTest {
     }
 
     private static ReactElement span(@Nullable Object value) {
-        return host("span", null, null).input("prop", value);
+        return withInput(host("span", null, null), "prop", value);
     }
 
     @JsFunction
@@ -729,7 +731,7 @@ public final class IsolatedContextTest {
                 Function<@Nullable Object, ? extends @Nullable ReactNode> render) {
             final ReactNode result = context.consumer().render(render::apply);
             if (null != bits) {
-                Js.<ReactElement>uncheckedCast(result).input("unstable_observedBits", bits.doubleValue());
+                withInput(Js.<ReactElement>uncheckedCast(result), "unstable_observedBits", bits.doubleValue());
             }
             return result;
         }

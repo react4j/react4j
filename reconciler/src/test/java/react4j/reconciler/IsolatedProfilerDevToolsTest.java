@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -21,6 +22,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
 import react4j.FixtureElement;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -45,12 +47,12 @@ public final class IsolatedProfilerDevToolsTest {
         withProfiler(clock -> {
             final var root = clock.memory.createTestRoot(false);
             final var app = ReactElement.createViewElement(APP).input("clock", clock);
-            root.render(app.dup().input("multiplier", 1), null);
+            root.render(withInput(app.dup(), "multiplier", 1), null);
             equal(1, clock.commits.size());
             equal(List.of(new Sample("Profiler", "mount", 10, 10, 2, 12, 0)), clock.samples);
             equal(12, metric(child(root), "treeBaseDuration"));
             clock.samples.clear();
-            root.render(app.dup().input("multiplier", 2), null);
+            root.render(withInput(app.dup(), "multiplier", 2), null);
             equal(List.of(new Sample("Profiler", "update", 6, 13, 14, 20, 0)), clock.samples);
             equal(15, metric(child(root), "treeBaseDuration"));
         });
@@ -65,7 +67,7 @@ public final class IsolatedProfilerDevToolsTest {
             captureWarnings(() -> {
                 try {
                     root.render(
-                            ReactElement.createHostElement(
+                            HostElements.create(
                                     "div",
                                     null,
                                     "invalid-string-ref",
@@ -206,15 +208,16 @@ public final class IsolatedProfilerDevToolsTest {
         };
         final var root = testRoot(memory, mock);
         final var owner = ReactElement.createViewElement(REF_OWNER);
-        root.render(owner.dup().input("tag", "div"), null);
-        root.render(owner.dup().input("tag", "span"), null);
+        root.render(withInput(owner.dup(), "tag", "div"), null);
+        root.render(withInput(owner.dup(), "tag", "span"), null);
         equal(List.of("div", "span"), types);
         root.unmount(null);
 
         final var unmounts = new int[1];
         final var nested = testRoot(memory, mock);
         nested.render(
-                host("div", null, owner.dup().input("tag", "div").input("unmount", (Runnable) () -> unmounts[0]++)),
+                host("div", null, withInput(withInput(owner.dup(), "tag", "div"), "unmount", (Runnable)
+                        () -> unmounts[0]++)),
                 null);
         nested.unmount(null);
         equal(1, unmounts[0]);
@@ -266,7 +269,7 @@ public final class IsolatedProfilerDevToolsTest {
     }
 
     private static ReactElement refHost(String tag, Object ref) {
-        return ReactElement.createHostElement(tag, null, ref, FixtureValues.of());
+        return HostElements.create(tag, null, ref, FixtureValues.of());
     }
 
     private static void withProfiler(Consumer<Clock> action) {
@@ -444,7 +447,7 @@ public final class IsolatedProfilerDevToolsTest {
             final var multiplier = metric(requireInputs(), "multiplier");
             clock.time += 2;
             final var profiler = FixtureElement.withType(
-                    ReactElement.createHostElement(
+                    HostElements.create(
                             "div",
                             null,
                             null,

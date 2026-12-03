@@ -3,13 +3,12 @@ package com.example.input_semantics;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.ArrayKeyStrategy;
 import react4j.internal.InputKeys;
 
@@ -74,7 +73,7 @@ final class NestedArraysBuilder {
 
   private static class Builder
       implements Step1, Step2, Step3, Step4, Step5, Step6, Step7, Step8, Step9 {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_NestedArraysView.Factory.TYPE);
 
     @Override
@@ -142,50 +141,49 @@ final class NestedArraysBuilder {
 
     @Contract(pure = true)
     private final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
       _element.setKey(InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<String[][][]>uncheckedCast(
-                  inputs.get(React4j_NestedArraysView.Inputs.strings))),
+                  _element.input(React4j_NestedArraysView.Inputs.strings))),
               3,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<boolean[][]>uncheckedCast(
-                  inputs.get(React4j_NestedArraysView.Inputs.booleans))),
+                  _element.input(React4j_NestedArraysView.Inputs.booleans))),
               2,
               ArrayKeyStrategy.BOOLEAN))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<byte[][]>uncheckedCast(inputs.get(React4j_NestedArraysView.Inputs.bytes))),
+              Objects.requireNonNull(Js.<byte[][]>uncheckedCast(
+                  _element.input(React4j_NestedArraysView.Inputs.bytes))),
               2,
               ArrayKeyStrategy.BYTE))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<short[][]>uncheckedCast(inputs.get(React4j_NestedArraysView.Inputs.shorts))),
+              Objects.requireNonNull(Js.<short[][]>uncheckedCast(
+                  _element.input(React4j_NestedArraysView.Inputs.shorts))),
               2,
               ArrayKeyStrategy.SHORT))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(
-                  Js.<int[][]>uncheckedCast(inputs.get(React4j_NestedArraysView.Inputs.ints))),
+                  Js.<int[][]>uncheckedCast(_element.input(React4j_NestedArraysView.Inputs.ints))),
               2,
               ArrayKeyStrategy.INT))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<long[][]>uncheckedCast(inputs.get(React4j_NestedArraysView.Inputs.longs))),
+              Objects.requireNonNull(Js.<long[][]>uncheckedCast(
+                  _element.input(React4j_NestedArraysView.Inputs.longs))),
               2,
               ArrayKeyStrategy.LONG))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<char[][]>uncheckedCast(inputs.get(React4j_NestedArraysView.Inputs.chars))),
+              Objects.requireNonNull(Js.<char[][]>uncheckedCast(
+                  _element.input(React4j_NestedArraysView.Inputs.chars))),
               2,
               ArrayKeyStrategy.CHAR))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<float[][]>uncheckedCast(inputs.get(React4j_NestedArraysView.Inputs.floats))),
+              Objects.requireNonNull(Js.<float[][]>uncheckedCast(
+                  _element.input(React4j_NestedArraysView.Inputs.floats))),
               2,
               ArrayKeyStrategy.FLOAT))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<double[][]>uncheckedCast(
-                  inputs.get(React4j_NestedArraysView.Inputs.doubles))),
+                  _element.input(React4j_NestedArraysView.Inputs.doubles))),
               2,
               ArrayKeyStrategy.DOUBLE))
           + (React.enableViewNames()

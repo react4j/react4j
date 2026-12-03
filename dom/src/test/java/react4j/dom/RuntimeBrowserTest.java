@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -10,6 +11,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.dom.proptypes.html.RefConsumer;
@@ -127,14 +129,14 @@ public final class RuntimeBrowserTest {
                         .append(',');
             }
         };
-        final var removed = ReactElement.createHostElement(
-                "div", null, removedRef, JsPropertyMap.of("children", DOM.strong("removed")));
-        final var original = ReactElement.createHostElement("span", null, oldRef, JsPropertyMap.of("children", "old"));
+        final var removed =
+                HostElements.create("div", null, removedRef, JsPropertyMap.of("children", DOM.strong("removed")));
+        final var original = HostElements.create("span", null, oldRef, JsPropertyMap.of("children", "old"));
         ReactDOM.render(DOM.section(DOM.article(original), DOM.footer(removed)), container);
         final var oldHost = Browser.query(container, "article span");
         final var detachedHost = Browser.query(container, "footer div");
         final var detachedChild = Browser.query(detachedHost, "strong");
-        final var changed = ReactElement.createHostElement("span", null, newRef, JsPropertyMap.of("children", "new"));
+        final var changed = HostElements.create("span", null, newRef, JsPropertyMap.of("children", "new"));
         ReactDOM.render(DOM.section(DOM.article(changed), DOM.footer()), container);
         check(oldHost == Browser.query(container, "article span"), "The earlier sibling host is reused");
         check(!container.contains(detachedHost), "The later subtree is detached from its container");
@@ -145,7 +147,7 @@ public final class RuntimeBrowserTest {
     }
 
     private static ReactElement item(@Nullable String key) {
-        return ReactElement.createHostElement(
+        return HostElements.create(
                 "span", key, null, JsPropertyMap.of("children", ReactNode.of(null == key ? "-" : key)));
     }
 
@@ -158,11 +160,10 @@ public final class RuntimeBrowserTest {
             childRef.set("current", child);
             trace.append(null == child ? "child detached," : "child attached,");
         };
-        final var child = lifecycleView(type, "child", trace, container).input("label", "first");
+        final var child = withInput(lifecycleView(type, "child", trace, container), "label", "first");
         Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(child).set("ref", callback);
-        final var parent = lifecycleView(type, "parent", trace, container)
-                .input("child", child)
-                .input("childRef", childRef);
+        final var parent = withInput(
+                withInput(lifecycleView(type, "parent", trace, container), "child", child), "childRef", childRef);
         Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(parent).set("ref", parentRef);
         ReactDOM.render(
                 parent,
@@ -183,7 +184,7 @@ public final class RuntimeBrowserTest {
 
         trace.setLength(0);
         final var nextChild = child.dup();
-        final var nextParent = parent.dup().input("child", nextChild);
+        final var nextParent = withInput(parent.dup(), "child", nextChild);
         final var instance = Js.<LifecycleView>uncheckedCast(mountedChild);
         instance._label = "second";
         instance.forceUpdate();
@@ -198,9 +199,9 @@ public final class RuntimeBrowserTest {
 
         trace.setLength(0);
         final var replacementRef = JsPropertyMap.<@Nullable Object>of("current", null);
-        final var skippedChild = nextChild.dup().input("skip", "yes");
+        final var skippedChild = withInput(nextChild.dup(), "skip", "yes");
         Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(skippedChild).set("ref", replacementRef);
-        ReactDOM.render(nextParent.dup().input("child", skippedChild), container);
+        ReactDOM.render(withInput(nextParent.dup(), "child", skippedChild), container);
         equal("parent snapshot:second,child detached,parent update:second,", trace.toString());
         check(Browser.same(mountedChild, replacementRef.get("current")), "A skipped update still replaces the ref");
         check(host == container.getFirstElementChild(), "Replacing a class ref preserves its host");

@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -16,6 +18,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.FixtureElement;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.ReactElement;
 import react4j.ReactErrorInfo;
@@ -221,7 +224,8 @@ public final class IsolatedReconcilerTest {
             };
             for (int i = 0; i < values.length; i++) {
                 final var value = values[i];
-                harness.render(root, element.dup().input("output", (Supplier<ReactNode>) () -> ReactNode.of(value)));
+                harness.render(
+                        root, withInput(element.dup(), "output", (Supplier<ReactNode>) () -> ReactNode.of(value)));
                 rootShape(root, "text(" + expected[i] + ")");
             }
         }
@@ -234,7 +238,7 @@ public final class IsolatedReconcilerTest {
         final ViewConstructorFunction broken = Output::new;
         final boolean[] fail = {false};
         final Supplier<ReactNode> output = () -> {
-            final var next = host("span", null, null).input("prop", "BrokenRender");
+            final var next = withInput(host("span", null, null), "prop", "BrokenRender");
             return fail[0] ? FixtureElement.withType(next, RuntimeValues.undefined()) : next;
         };
         final var child = ReactElement.createViewElement(broken).input("output", output);
@@ -246,7 +250,7 @@ public final class IsolatedReconcilerTest {
         rootShape(root, "span[BrokenRender]()");
         final var previous = Js.<Object[]>uncheckedCast(root.getChildren())[0];
         fail[0] = true;
-        captureWarnings(() -> harness.render(root, tree.dup().input("children", child.dup())));
+        captureWarnings(() -> harness.render(root, withInput(tree.dup(), "children", child.dup())));
         rootShape(root, fallback + "[ErrorBoundary]()");
         check(
                 previous != Js.<Object[]>uncheckedCast(root.getChildren())[0],
@@ -298,8 +302,8 @@ public final class IsolatedReconcilerTest {
     }
 
     private static ReactElement persistentBar(ViewConstructorFunction type, String text, boolean bailout) {
-        final Supplier<ReactNode> output =
-                () -> bailout ? host("span", null, null).input("prop", text) : host("span", null, ReactNode.of(text));
+        final Supplier<ReactNode> output = () ->
+                bailout ? withInput(host("span", null, null), "prop", text) : host("span", null, ReactNode.of(text));
         return ReactElement.createViewElement(type).input("output", output);
     }
 
@@ -328,7 +332,10 @@ public final class IsolatedReconcilerTest {
 
         harness.render(
                 root,
-                host("div", null, harness.memory.createPortal(child.dup().input("output", finalChild), target, null)));
+                host(
+                        "div",
+                        null,
+                        harness.memory.createPortal(withInput(child.dup(), "output", finalChild), target, null)));
         rootShape(root, "div()");
         final var updatedPortal = target.getChildren();
         equal("div(span(),text(Hello ),text(World))", shape(updatedPortal));
@@ -446,7 +453,7 @@ public final class IsolatedReconcilerTest {
     }
 
     static ReactElement fragment(@Nullable String key, @Nullable Object... children) {
-        return ReactElement.createFragment(key).input("children", 1 == children.length ? children[0] : children);
+        return withInput(ReactElement.createFragment(key), "children", 1 == children.length ? children[0] : children);
     }
 
     static ReactNode array(@Nullable Object... values) {
@@ -454,7 +461,7 @@ public final class IsolatedReconcilerTest {
     }
 
     static ReactElement host(String type, @Nullable String key, @Nullable ReactNode children) {
-        return ReactElement.createHostElement(type, key, null, FixtureValues.of("children", children));
+        return HostElements.create(type, key, null, FixtureValues.of("children", children));
     }
 
     static JsPropertyMap<@Nullable Object> props(Object value) {
@@ -708,8 +715,10 @@ public final class IsolatedReconcilerTest {
         public ReactNode render() {
             final var inputs = requireInputs();
             return caught
-                    ? host(FixtureValues.stringValue(inputs.get("fallback")), null, null)
-                            .input("prop", "ErrorBoundary")
+                    ? withInput(
+                            host(FixtureValues.stringValue(inputs.get("fallback")), null, null),
+                            "prop",
+                            "ErrorBoundary")
                     : Js.uncheckedCast(inputs.get("children"));
         }
 

@@ -4,7 +4,6 @@ import arez.Disposable;
 import arez.component.Identifiable;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -13,6 +12,7 @@ import react4j.Keyed;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -54,7 +54,7 @@ final class ImmutablePropTypesBuilder {
   }
 
   private static class Builder implements Step1, Step2 {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_ImmutablePropTypes.Factory.TYPE);
 
     @Override
@@ -103,17 +103,17 @@ final class ImmutablePropTypesBuilder {
     @Override
     @Contract(pure = true)
     public final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
-      final Object $object$ = inputs.get(React4j_ImmutablePropTypes.Inputs.object);
+      final Object $object$ = _element.input(React4j_ImmutablePropTypes.Inputs.object);
       _element.setKey(String.valueOf((int) (double) Objects.requireNonNull(
-              inputs.get(React4j_ImmutablePropTypes.Inputs.stillAnotherProp)))
+              _element.input(React4j_ImmutablePropTypes.Inputs.stillAnotherProp)))
           + "-"
           + String.valueOf(Identifiable.<Object>getArezId((ImmutablePropTypes.MyComponent)
-              inputs.get(React4j_ImmutablePropTypes.Inputs.myProp)))
-          + "-" + ((String) inputs.get(React4j_ImmutablePropTypes.Inputs.myOtherProp)) + "-"
+              _element.input(React4j_ImmutablePropTypes.Inputs.myProp)))
+          + "-" + ((String) _element.input(React4j_ImmutablePropTypes.Inputs.myOtherProp)) + "-"
           + Keyed.getKey((ImmutablePropTypes.KeyedComponent)
-              inputs.get(React4j_ImmutablePropTypes.Inputs.bobsProp))
-          + "-" + ((ImmutablePropTypes.Foo) inputs.get(React4j_ImmutablePropTypes.Inputs.someProp))
+              _element.input(React4j_ImmutablePropTypes.Inputs.bobsProp))
+          + "-"
+          + ((ImmutablePropTypes.Foo) _element.input(React4j_ImmutablePropTypes.Inputs.someProp))
           + "-"
           + ($object$ instanceof Keyed
               ? Keyed.getKey($object$)

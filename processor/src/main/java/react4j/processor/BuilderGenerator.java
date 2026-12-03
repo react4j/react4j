@@ -38,6 +38,8 @@ final class BuilderGenerator {
 
     private static final ClassName REACT_ELEMENT_CLASSNAME = ClassName.get("react4j", "ReactElement");
 
+    private static final ClassName VIEW_ELEMENT_CLASSNAME = ClassName.get("react4j", "ViewElement");
+
     private static final ClassName CONTEXT_CLASSNAME = ClassName.get("react4j", "Context");
 
     private static final ClassName CONTEXT_RENDER_FUNCTION_CLASSNAME =
@@ -58,11 +60,6 @@ final class BuilderGenerator {
     private static final ClassName RENDERABLE_CLASSNAME = ClassName.get("react4j", "Renderable");
 
     private static final ClassName BUILDABLE_CLASSNAME = ClassName.get("react4j", "Buildable");
-
-    private static final ClassName JS_PROPERTY_MAP_CLASSNAME = ClassName.get("jsinterop.base", "JsPropertyMap");
-
-    private static final ParameterizedTypeName JS_PROPERTY_MAP_T_OBJECT_CLASSNAME = ParameterizedTypeName.get(
-            JS_PROPERTY_MAP_CLASSNAME, Nullability.nullable(ClassName.get("java.lang", "Object")));
 
     private static final ClassName CONTRACT_CLASSNAME = ClassName.get("org.jetbrains.annotations", "Contract");
 
@@ -192,6 +189,7 @@ final class BuilderGenerator {
                 DISPOSABLE_CLASSNAME,
                 IDENTIFIABLE_CLASSNAME,
                 REACT_ELEMENT_CLASSNAME,
+                VIEW_ELEMENT_CLASSNAME,
                 CONTEXT_CLASSNAME,
                 CONTEXT_RENDER_FUNCTION_CLASSNAME,
                 CONTEXTS_CLASSNAME,
@@ -202,7 +200,6 @@ final class BuilderGenerator {
                 REACT_NODE_CLASSNAME,
                 RENDERABLE_CLASSNAME,
                 BUILDABLE_CLASSNAME,
-                JS_PROPERTY_MAP_CLASSNAME,
                 CONTRACT_CLASSNAME,
                 descriptor.getBuilderClassName(),
                 descriptor.getClassName(),
@@ -576,7 +573,7 @@ final class BuilderGenerator {
                         current.getConstantName(),
                         materializeInput(current, CodeBlock.of("$N", current.getName())));
         if (null == next) {
-            method.addStatement("return build( _element.dup() )");
+            method.addStatement("return build( _element.dupView() )");
         } else {
             method.addStatement(
                     "return $T.$N.consumer().render( $N )",
@@ -605,7 +602,7 @@ final class BuilderGenerator {
     private static MethodSpec buildInternalBuildStepImpl(final ViewDescriptor descriptor) {
         final var method = MethodSpec.methodBuilder("build")
                 .addModifiers(Modifier.PRIVATE)
-                .addParameter(ParameterSpec.builder(REACT_ELEMENT_CLASSNAME, "element", Modifier.FINAL)
+                .addParameter(ParameterSpec.builder(VIEW_ELEMENT_CLASSNAME, "element", Modifier.FINAL)
                         .build());
         return buildBuildMethodContent(descriptor, method, "element");
     }
@@ -616,10 +613,9 @@ final class BuilderGenerator {
                 .filter(InputDescriptor::isImmutable)
                 .toList();
         if (usesFramedKeys(descriptor)) {
-            method.addStatement("final $T inputs = $N.inputs()", JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, elementName);
             final var key = CodeBlock.builder();
             for (final var input : syntheticInputs) {
-                key.add("$T.frame($L) + ", INPUT_KEYS_CLASSNAME, inputKey(input));
+                key.add("$T.frame($L) + ", INPUT_KEYS_CLASSNAME, inputKey(input, elementName));
             }
             key.add(
                     "($T.enableViewNames() ? $S : $T.class.getName())",
@@ -628,22 +624,19 @@ final class BuilderGenerator {
                     descriptor.getClassName());
             method.addStatement("$N.setKey($L)", elementName, key.build());
         } else if (syntheticInputs.size() > 1) {
-            method.addStatement("final $T inputs = $N.inputs()", JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, elementName);
-
             for (final var input : syntheticInputs) {
                 if (ImmutableInputKeyStrategy.DYNAMIC == input.getImmutableInputKeyStrategy()) {
                     method.addStatement(
-                            "final $T $N = inputs.get( $T.Inputs.$N )",
+                            "final $T $N = $L",
                             Object.class,
                             "$" + input.getName() + "$",
-                            descriptor.getEnhancedClassName(),
-                            input.getConstantName());
+                            viewInput(input, elementName));
                 }
             }
 
             final var key = CodeBlock.join(
                     syntheticInputs.stream()
-                            .map(BuilderGenerator::unframedInputKey)
+                            .map(input -> unframedInputKey(input, elementName))
                             .toList(),
                     " + \"-\" + ");
             method.addStatement(
@@ -664,9 +657,9 @@ final class BuilderGenerator {
                 .anyMatch(input -> null != input.getKeyGenerator() || input.getType() instanceof ArrayType);
     }
 
-    private static CodeBlock inputKey(final InputDescriptor input) {
+    private static CodeBlock inputKey(final InputDescriptor input, final String elementName) {
         if (null != input.getKeyGenerator()) {
-            return CodeBlock.of("$N.getKey($L)", keyGeneratorField(input), InputValues.read(input, "inputs"));
+            return CodeBlock.of("$N.getKey($L)", keyGeneratorField(input), typedViewInput(input, elementName));
         }
         if (input.getType() instanceof ArrayType) {
             var component = input.getType();
@@ -694,17 +687,14 @@ final class BuilderGenerator {
             return CodeBlock.of(
                     "$T.arrayKey($L, $L, $T.$L)",
                     INPUT_KEYS_CLASSNAME,
-                    InputValues.read(input, "inputs"),
+                    typedViewInput(input, elementName),
                     dimensions,
                     ARRAY_KEY_STRATEGY_CLASSNAME,
                     strategy);
         }
         final var value = ImmutableInputKeyStrategy.TO_STRING == input.getImmutableInputKeyStrategy()
-                ? InputValues.read(input, "inputs")
-                : CodeBlock.of(
-                        "inputs.get($T.Inputs.$N)",
-                        input.getDescriptor().getEnhancedClassName(),
-                        input.getConstantName());
+                ? typedViewInput(input, elementName)
+                : viewInput(input, elementName);
         return scalarKey(input.getImmutableInputKeyStrategy(), value);
     }
 
@@ -731,9 +721,8 @@ final class BuilderGenerator {
         };
     }
 
-    private static CodeBlock unframedInputKey(final InputDescriptor input) {
-        final var value = CodeBlock.of(
-                "inputs.get( $T.Inputs.$N )", input.getDescriptor().getEnhancedClassName(), input.getConstantName());
+    private static CodeBlock unframedInputKey(final InputDescriptor input, final String elementName) {
+        final var value = viewInput(input, elementName);
         return switch (input.getImmutableInputKeyStrategy()) {
             case KEYED -> CodeBlock.of("$T.getKey( ($T) $L )", KEYED_CLASSNAME, input.getType(), value);
             case IS_STRING, ENUM -> CodeBlock.of("( ($T) $L )", input.getType(), value);
@@ -774,6 +763,18 @@ final class BuilderGenerator {
                         input.getType(),
                         value);
         };
+    }
+
+    private static CodeBlock viewInput(final InputDescriptor input, final String elementName) {
+        return CodeBlock.of(
+                "$N.input( $T.Inputs.$N )",
+                elementName,
+                input.getDescriptor().getEnhancedClassName(),
+                input.getConstantName());
+    }
+
+    private static CodeBlock typedViewInput(final InputDescriptor input, final String elementName) {
+        return InputValues.readValue(input, viewInput(input, elementName));
     }
 
     private static String keyGeneratorField(final InputDescriptor input) {
@@ -834,10 +835,9 @@ final class BuilderGenerator {
                     "_element = $T.createViewElement( $T.Factory.TYPE )",
                     REACT_ELEMENT_CLASSNAME,
                     descriptor.getEnhancedClassName());
-            method.addStatement("final $T inputs = _element.inputs()", JS_PROPERTY_MAP_T_OBJECT_CLASSNAME);
             for (final var input : inputsWithDefaults) {
                 method.addStatement(
-                        "inputs.set( $T.Inputs.$N, $L )",
+                        "_element.input( $T.Inputs.$N, $L )",
                         descriptor.getEnhancedClassName(),
                         input.getConstantName(),
                         materializeInput(
@@ -864,7 +864,7 @@ final class BuilderGenerator {
             }
         }
 
-        final var field = FieldSpec.builder(REACT_ELEMENT_CLASSNAME, "_element", Modifier.PRIVATE, Modifier.FINAL);
+        final var field = FieldSpec.builder(VIEW_ELEMENT_CLASSNAME, "_element", Modifier.PRIVATE, Modifier.FINAL);
         if (inputsWithDefaults.isEmpty()) {
             field.initializer(
                     "$T.createViewElement( $T.Factory.TYPE )",

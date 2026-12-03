@@ -3,13 +3,12 @@ package com.example.input_semantics;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 
 @NullMarked
 @Generated("react4j.processor.React4jProcessor")
@@ -43,7 +42,7 @@ final class InputKeysNamesBuilder {
 
   private static class Builder<InputKeys, ArrayKeyStrategy>
       implements Step1<InputKeys, ArrayKeyStrategy>, Step2<InputKeys, ArrayKeyStrategy> {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_InputKeysNamesView.Factory.TYPE);
 
     @Override
@@ -64,15 +63,14 @@ final class InputKeysNamesBuilder {
 
     @Contract(pure = true)
     private final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
       _element.setKey(react4j.internal.InputKeys.frame(react4j.internal.InputKeys.arrayKey(
               Objects.requireNonNull(Js.<InputKeys[][]>uncheckedCast(
-                  inputs.get(React4j_InputKeysNamesView.Inputs.values))),
+                  _element.input(React4j_InputKeysNamesView.Inputs.values))),
               2,
               react4j.internal.ArrayKeyStrategy.DYNAMIC))
           + react4j.internal.InputKeys.frame(react4j.internal.InputKeys.arrayKey(
               Objects.requireNonNull(Js.<ArrayKeyStrategy[]>uncheckedCast(
-                  inputs.get(React4j_InputKeysNamesView.Inputs.other))),
+                  _element.input(React4j_InputKeysNamesView.Inputs.other))),
               1,
               react4j.internal.ArrayKeyStrategy.DYNAMIC))
           + (React.enableViewNames()

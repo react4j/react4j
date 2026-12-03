@@ -3,14 +3,13 @@ package com.example.input_semantics;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
-import org.jspecify.annotations.Nullable;
 import react4j.Keyed;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.ArrayKeyStrategy;
 import react4j.internal.InputKeys;
 
@@ -37,7 +36,7 @@ final class BoundedArrayBuilder {
   }
 
   private static class Builder<T extends Keyed> implements Step1<T> {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_BoundedArrayView.Factory.TYPE);
 
     @Override
@@ -50,10 +49,9 @@ final class BoundedArrayBuilder {
 
     @Contract(pure = true)
     private final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
       _element.setKey(InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(
-                  Js.<T[]>uncheckedCast(inputs.get(React4j_BoundedArrayView.Inputs.values))),
+                  Js.<T[]>uncheckedCast(_element.input(React4j_BoundedArrayView.Inputs.values))),
               1,
               ArrayKeyStrategy.DYNAMIC))
           + (React.enableViewNames()

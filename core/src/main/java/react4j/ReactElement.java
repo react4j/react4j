@@ -1,6 +1,5 @@
 package react4j;
 
-import javaemul.internal.annotations.DoNotAutobox;
 import jsinterop.annotations.JsOverlay;
 import jsinterop.annotations.JsPackage;
 import jsinterop.annotations.JsProperty;
@@ -31,7 +30,7 @@ public class ReactElement implements ReactNode {
 
     @JsProperty(name = "props")
     @SuppressWarnings("NullAway.Init")
-    private JsPropertyMap<@Nullable Object> inputs;
+    JsPropertyMap<@Nullable Object> inputs;
     // The view responsible for creating this element.
     // can be null if create happens outside of a render method (i.e. at the top level).
     @Nullable
@@ -40,23 +39,30 @@ public class ReactElement implements ReactNode {
     @JsOverlay
     @Contract(pure = true)
     public final ReactElement dup() {
-        final var element = createRawNode(typeof, type);
-        element.key = key;
-        element.ref = ref;
-        element.inputs = RuntimeValues.properties();
-        inputs.forEach(key -> element.inputs.set(key, inputs.get(key)));
-        return element;
+        final var copy = new ReactElement();
+        copyTo(copy);
+        return copy;
+    }
+
+    @JsOverlay
+    final void copyTo(final ReactElement copy) {
+        initialize(copy, typeof, type);
+        copy.key = key;
+        copy.ref = ref;
+        copy.inputs = RuntimeValues.properties();
+        inputs.forEach(key -> copy.inputs.set(key, inputs.get(key)));
     }
 
     @JsOverlay
     @Contract(pure = true)
-    public static ReactElement createViewElement(final ViewConstructorFunction type) {
-        @SuppressWarnings({"JavaExistingMethodCanBeUsed", "RedundantSuppression"})
-        final var element = create(type);
+    public static ViewElement createViewElement(final ViewConstructorFunction type) {
+        final var view = new ViewElement();
+        final ReactElement element = view;
+        initialize(element, React.Element, type);
         element.inputs = RuntimeValues.properties();
         element.key = null;
         element.ref = null;
-        return element;
+        return view;
     }
 
     @JsOverlay
@@ -79,10 +85,15 @@ public class ReactElement implements ReactNode {
     @Contract(pure = true)
     private static ReactElement createRawNode(final Object typeof, final Object type) {
         final var element = new ReactElement();
+        initialize(element, typeof, type);
+        return element;
+    }
+
+    @JsOverlay
+    private static void initialize(final ReactElement element, final Object typeof, final Object type) {
         element.typeof = typeof;
         element.type = type;
         element._owner = CurrentOwner.get();
-        return element;
     }
 
     @JsOverlay
@@ -139,16 +150,6 @@ public class ReactElement implements ReactNode {
     }
 
     @JsOverlay
-    @Contract(pure = true)
-    public static ReactElement createHostElement(
-            final String type,
-            @Nullable final String key,
-            @Nullable final Object ref,
-            final JsPropertyMap<@Nullable Object> inputs) {
-        return createRawElement(type, key, ref, inputs);
-    }
-
-    @JsOverlay
     public static boolean isElement(@Nullable final Object node) {
         if (!RuntimeValues.IS_JAVASCRIPT) {
             return node instanceof ReactElement;
@@ -160,7 +161,7 @@ public class ReactElement implements ReactNode {
 
     /** Create the inner element for a resolved wrapper, preserving its creating owner and ref. */
     @JsOverlay
-    public final ReactElement retarget(Object target, JsPropertyMap<@Nullable Object> props) {
+    final ReactElement retarget(Object target, JsPropertyMap<@Nullable Object> props) {
         final var result = createRawElement(target, null, ref, props);
         result._owner = _owner;
         return result;
@@ -191,22 +192,5 @@ public class ReactElement implements ReactNode {
     @JsOverlay
     public final void setKey(@Nullable final String key) {
         this.key = key;
-    }
-
-    @JsOverlay
-    @Contract(pure = true)
-    public final JsPropertyMap<@Nullable Object> inputs() {
-        return inputs;
-    }
-
-    @JsOverlay
-    public final ReactElement input(final String key, @DoNotAutobox final @Nullable Object value) {
-        inputs.set(key, value);
-        return this;
-    }
-
-    @JsOverlay
-    protected final void setInputs(final JsPropertyMap<@Nullable Object> inputs) {
-        this.inputs = inputs;
     }
 }

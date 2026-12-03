@@ -1,5 +1,6 @@
 package react4j.reconciler;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
 import static react4j.reconciler.IsolatedReconcilerTest.check;
@@ -74,13 +75,12 @@ public final class IsolatedLegacyContextTest {
                             keyed("a", child(locale, null)),
                             keyed("b", child(route, null)),
                             keyed("c", child(neither, null)),
-                            keyed("d", child(intl, child(both, null)).input("locale", "ru")),
+                            keyed("d", withInput(child(intl, child(both, null)), "locale", "ru")),
                             keyed("e", child(both, null)));
                 },
                 null);
-        final Function<String, ReactElement> simple =
-                value -> child(intl, array(child(locale, null), host("div", null, child(both, null))))
-                        .input("locale", value);
+        final Function<String, ReactElement> simple = value -> withInput(
+                child(intl, array(child(locale, null), host("div", null, child(both, null)))), "locale", value);
         f.initial(simple.apply("fr"), "Intl", "ShowBoth", "ShowLocale");
         f.trace("Intl", "ShowLocale locale=fr", "ShowBoth locale=fr");
         f.render(simple.apply("de"));
@@ -89,13 +89,15 @@ public final class IsolatedLegacyContextTest {
         untilYield(f.harness, f.trace, 1);
         f.trace("Intl");
         f.initial(
-                child(
+                withInput(
+                        child(
                                 intl,
                                 array(
                                         child(locale, null),
-                                        child(router, child(indirect, null)).input("route", "/about"),
-                                        child(both, null)))
-                        .input("locale", "en"),
+                                        withInput(child(router, child(indirect, null)), "route", "/about"),
+                                        child(both, null))),
+                        "locale",
+                        "en"),
                 "Router",
                 "ShowRoute");
         f.trace(
@@ -143,20 +145,26 @@ public final class IsolatedLegacyContextTest {
         final var intl = provider(f, "Intl", "locale");
         final var locale = reader(f, "ShowLocale", false, "locale");
         f.root.render(
-                child(
+                withInput(
+                        child(
                                 intl,
                                 array(
                                         child(locale, null),
-                                        host(
+                                        withInput(
+                                                host(
                                                         "div",
                                                         null,
                                                         array(
                                                                 child(locale, null),
-                                                                child(intl, child(locale, null))
-                                                                        .input("locale", "ru")))
-                                                .input("hidden", true),
-                                        child(locale, null)))
-                        .input("locale", "fr"),
+                                                                withInput(
+                                                                        child(intl, child(locale, null)),
+                                                                        "locale",
+                                                                        "ru"))),
+                                                "hidden",
+                                                true),
+                                        child(locale, null))),
+                        "locale",
+                        "fr"),
                 null);
         untilYield(f.harness, f.trace, 3);
         f.trace("Intl", "ShowLocale locale=fr", "ShowLocale locale=fr");
@@ -190,14 +198,14 @@ public final class IsolatedLegacyContextTest {
                 null,
                 null,
                 false,
-                view -> above ? child(intl, view.children()).input("locale", view.locale) : view.children(),
+                view -> above ? withInput(child(intl, view.children()), "locale", view.locale) : view.children(),
                 null);
         final var leaves = array(child(localeClass, null), child(localeFunction, null));
         final var inner = above ? leaves : f.attach(child(stateful, leaves), f.first);
         final var indirect = child(indirectFunction, child(indirectClass, inner));
         final var tree = above
-                ? f.attach(child(stateful, indirect).input("locale", "fr"), f.first)
-                : child(intl, indirect).input("locale", "fr");
+                ? f.attach(withInput(child(stateful, indirect), "locale", "fr"), f.first)
+                : withInput(child(intl, indirect), "locale", "fr");
         f.initial(tree, "Intl", "ShowLocaleClass", "ShowLocaleFn");
         f.trace(
                 "Intl:read",
@@ -237,8 +245,8 @@ public final class IsolatedLegacyContextTest {
                 child(
                         root,
                         f.attach(
-                                child(middle, child(child, null))
-                                        .input("predicate", (Predicate<LegacyView>) view -> false),
+                                withInput(child(middle, child(child, null)), "predicate", (Predicate<LegacyView>)
+                                        view -> false),
                                 f.first)),
                 "Child");
         f.instance(f.first).invalidate();
@@ -259,14 +267,18 @@ public final class IsolatedLegacyContextTest {
                     }
                     final int depth =
                             FixtureValues.intValue(view.requireInputs().get("depth"));
-                    return depth < 4 ? child(provider[0], null).input("depth", depth + 1) : host("div", null, null);
+                    return depth < 4
+                            ? withInput(child(provider[0], null), "depth", depth + 1)
+                            : host("div", null, null);
                 },
                 view -> FixtureValues.<@Nullable Object>of());
         final ViewConstructorFunction root = Catcher::new;
         props(root).set("displayName", "Root");
         f.initial(
-                child(root, f.attach(child(provider[0], null).input("depth", 1), f.first))
-                        .input("trace", f.trace),
+                withInput(
+                        child(root, f.attach(withInput(child(provider[0], null), "depth", 1), f.first)),
+                        "trace",
+                        f.trace),
                 "ContextProvider");
         rootShape(f.root, "div()");
         final var instance = f.instance(f.first);
@@ -305,9 +317,9 @@ public final class IsolatedLegacyContextTest {
         final var plain = f.type("MiddleScu", null, null, false, LegacyView::children, null);
         final var topChild = 43 == number
                 ? child(plain, child(child, null))
-                : f.attach(child(middle, child(child, null)).input("name", "brian"), f.second);
+                : f.attach(withInput(child(middle, child(child, null)), "name", "brian"), f.second);
         final var middleChild = 45 <= number
-                ? child(plain, topChild).input("predicate", (Predicate<LegacyView>) view -> false)
+                ? withInput(child(plain, topChild), "predicate", (Predicate<LegacyView>) view -> false)
                 : topChild;
         final var element = f.attach(child(top, middleChild), f.first);
         if (43 == number) {

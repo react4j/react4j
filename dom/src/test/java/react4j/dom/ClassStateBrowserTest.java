@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -12,6 +13,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
@@ -37,11 +39,11 @@ public final class ClassStateBrowserTest {
         final ViewConstructorFunction inner = InputView::new;
         describe(inner, "Inner");
         final var child = ReactElement.createViewElement(inner);
-        final var outer = ReactElement.createViewElement(DrawingView::new).input("draw", (Draw)
-                view -> child.dup().input("initialValue", view.requireInputs().get("value")));
-        render(outer.dup().input("value", "foo"), host);
+        final var outer = ReactElement.createViewElement(DrawingView::new).input("draw", (Draw) view ->
+                withInput(child.dup(), "initialValue", view.requireInputs().get("value")));
+        render(withInput(outer.dup(), "value", "foo"), host);
         assertHost(host, "DIV", "foo");
-        render(outer.dup().input("value", "bar"), host);
+        render(withInput(outer.dup(), "value", "bar"), host);
         assertHost(host, "DIV", "bar");
         ReactDOM.unmountComponentAtNode(host);
     }
@@ -54,10 +56,10 @@ public final class ClassStateBrowserTest {
         final ViewConstructorFunction provider = ClassContextProvider::new;
         describe(provider, "Outer").set("childContextTypes", JsPropertyMap.of("tag", accept, "className", accept));
         final var app = ReactElement.createViewElement(provider).input("child", ReactElement.createViewElement(reader));
-        render(app.dup().input("tag", "span").input("className", "foo"), host);
+        render(withInput(withInput(app.dup(), "tag", "span"), "className", "foo"), host);
         assertHost(host, "SPAN", "foo");
         ReactDOM.unmountComponentAtNode(host);
-        render(app.dup().input("tag", "div").input("className", "bar-through-context"), host);
+        render(withInput(withInput(app.dup(), "tag", "div"), "className", "bar-through-context"), host);
         assertHost(host, "DIV", "bar-through-context");
         ReactDOM.unmountComponentAtNode(host);
     }
@@ -67,11 +69,11 @@ public final class ClassStateBrowserTest {
         final ViewConstructorFunction type = OrdinaryHooks::new;
         describe(type, "Foo");
         final var element = ReactElement.createViewElement(type).input("actions", actions);
-        render(element.dup().input("value", "foo"), host);
+        render(withInput(element.dup(), "value", "foo"), host);
         assertHost(host, "SPAN", "foo");
         check(actions.equals(List.of("will-mount", "did-mount")), "Ordinary mount phases: " + actions);
         actions.clear();
-        render(element.dup().input("value", "bar"), host);
+        render(withInput(element.dup(), "value", "bar"), host);
         assertHost(host, "SPAN", "bar");
         check(
                 actions.equals(List.of("receive-props:bar", "should-update:bar", "will-update:bar", "did-update:foo")),
@@ -99,8 +101,7 @@ public final class ClassStateBrowserTest {
     }
 
     private static ReactElement styled(String tag, String className, @Nullable Hook click) {
-        return ReactElement.createHostElement(
-                tag, null, null, JsPropertyMap.of("className", className, "onClick", click));
+        return HostElements.create(tag, null, null, JsPropertyMap.of("className", className, "onClick", click));
     }
 
     private static void assertHost(Browser.Element host, String tag, String className) {
@@ -327,7 +328,7 @@ public final class ClassStateBrowserTest {
 
         @Override
         public ReactNode render() {
-            return ReactElement.createHostElement("span", null, null, JsPropertyMap.of("className", "foo"));
+            return HostElements.create("span", null, null, JsPropertyMap.of("className", "foo"));
         }
     }
 }

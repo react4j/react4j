@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -15,6 +16,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.JsError;
 import react4j.ReactElement;
 import react4j.ReactErrorInfo;
@@ -79,7 +81,7 @@ public final class ErrorBoundariesBrowserTest {
 
             first.render(host("span", ReactNode.of("After 1")));
             second.render(host("span", ReactNode.of("After 2")));
-            third.render(boundary.dup().input("forceRetry", true).input("children", ReactNode.of("After 3")));
+            third.render(withInput(withInput(boundary.dup(), "forceRetry", true), "children", ReactNode.of("After 3")));
             first.firstChildText("After 1");
             second.firstChildText("After 2");
             third.firstChildText("After 3");
@@ -143,7 +145,8 @@ public final class ErrorBoundariesBrowserTest {
     public static void mountErrorMessage(boolean production) {
         try (final var scenario = new Scenario()) {
             final var boundary = scenario.boundary(scenario.broken("render"));
-            scenario.render(boundary.input("fallback", scenario.component("ErrorMessage", "", ReactNode.of("Hello"))));
+            scenario.render(
+                    withInput(boundary, "fallback", scenario.component("ErrorMessage", "", ReactNode.of("Hello"))));
             final var entries = new ArrayList<>(List.of(
                     "ErrorBoundary constructor",
                     "ErrorBoundary componentWillMount",
@@ -193,14 +196,17 @@ public final class ErrorBoundariesBrowserTest {
             final var inner =
                     switch (number) {
                         case 10 ->
-                            scenario.specialBoundary("RetryErrorBoundary", broken)
-                                    .input("ignoreError", true);
+                            withInput(scenario.specialBoundary("RetryErrorBoundary", broken), "ignoreError", true);
                         case 11 ->
-                            scenario.specialBoundary("BrokenComponentWillMountErrorBoundary", null)
-                                    .input("fail", "componentWillMount");
+                            withInput(
+                                    scenario.specialBoundary("BrokenComponentWillMountErrorBoundary", null),
+                                    "fail",
+                                    "componentWillMount");
                         case 12 ->
-                            scenario.specialBoundary("BrokenRenderErrorBoundary", broken)
-                                    .input("fail", "render error");
+                            withInput(
+                                    scenario.specialBoundary("BrokenRenderErrorBoundary", broken),
+                                    "fail",
+                                    "render error");
                         case 13 -> ReactNode.of(scenario.normal(), broken, scenario.normal());
                         default -> throw new AssertionError(number);
                     };
@@ -217,9 +223,9 @@ public final class ErrorBoundariesBrowserTest {
         try (final var scenario = new Scenario()) {
             final Object childRef = objectRefs ? JsPropertyMap.of("current", null) : scenario.ref("Child");
             final Object fallbackRef = objectRefs ? JsPropertyMap.of("current", null) : scenario.ref("Error message");
-            final var child = ReactElement.createHostElement("div", null, childRef, JsPropertyMap.of());
-            scenario.render(scenario.boundary(ReactNode.of(child, scenario.broken("render")))
-                    .input("fallbackRef", fallbackRef));
+            final var child = HostElements.create("div", null, childRef, JsPropertyMap.of());
+            scenario.render(withInput(
+                    scenario.boundary(ReactNode.of(child, scenario.broken("render"))), "fallbackRef", fallbackRef));
             scenario.text("Caught an error: Hello.");
             final int number = objectRefs ? 15 : 14;
             scenario.verifyTrace(production, number, 0);
@@ -266,13 +272,15 @@ public final class ErrorBoundariesBrowserTest {
     @JsMethod
     public static void updateRefs(boolean production) {
         try (final var scenario = new Scenario()) {
-            final var first = ReactElement.createHostElement("div", null, scenario.ref("Child1"), JsPropertyMap.of());
-            final var second = ReactElement.createHostElement("div", null, scenario.ref("Child2"), JsPropertyMap.of());
+            final var first = HostElements.create("div", null, scenario.ref("Child1"), JsPropertyMap.of());
+            final var second = HostElements.create("div", null, scenario.ref("Child2"), JsPropertyMap.of());
             final var fallbackRef = scenario.ref("Error message");
-            scenario.render(scenario.boundary(first).input("fallbackRef", fallbackRef));
+            scenario.render(withInput(scenario.boundary(first), "fallbackRef", fallbackRef));
             scenario.verifyTrace(production, 22, 0);
-            scenario.render(scenario.boundary(ReactNode.of(first.dup(), second, scenario.broken("render")))
-                    .input("fallbackRef", fallbackRef));
+            scenario.render(withInput(
+                    scenario.boundary(ReactNode.of(first.dup(), second, scenario.broken("render"))),
+                    "fallbackRef",
+                    fallbackRef));
             scenario.text("Caught an error: Hello.");
             scenario.verifyTrace(production, 22, 1);
             scenario.unmount();
@@ -288,10 +296,10 @@ public final class ErrorBoundariesBrowserTest {
             final var normal = scenario.normal();
             scenario.render(scenario.boundary(
                     nested
-                            ? ReactNode.of(normal.dup().input("children", first), second)
+                            ? ReactNode.of(withInput(normal.dup(), "children", first), second)
                             : ReactNode.of(first, second, normal)));
             scenario.clearTrace();
-            scenario.render(scenario.boundary(nested ? normal.dup().input("children", first.dup()) : first.dup()));
+            scenario.render(scenario.boundary(nested ? withInput(normal.dup(), "children", first.dup()) : first.dup()));
             scenario.text("Caught an error: Hello.");
             final int number = nested ? 24 : 23;
             scenario.verifyTrace(production, number, 0);
@@ -303,15 +311,17 @@ public final class ErrorBoundariesBrowserTest {
     @JsMethod
     public static void nestedUnmountBoundary(boolean production) {
         try (final var scenario = new Scenario()) {
-            final var inner = scenario.boundary(scenario.broken("componentWillUnmount"))
-                    .input("name", "InnerErrorBoundary")
-                    .input("errorPrefix", "Caught an inner error: ");
-            final var outer = scenario.boundary(inner)
-                    .input("name", "OuterErrorBoundary")
-                    .input("errorPrefix", "Caught an outer error: ");
+            final var inner = withInput(
+                    withInput(scenario.boundary(scenario.broken("componentWillUnmount")), "name", "InnerErrorBoundary"),
+                    "errorPrefix",
+                    "Caught an inner error: ");
+            final var outer = withInput(
+                    withInput(scenario.boundary(inner), "name", "OuterErrorBoundary"),
+                    "errorPrefix",
+                    "Caught an outer error: ");
             scenario.render(outer);
             scenario.clearTrace();
-            scenario.render(outer.dup().input("children", inner.dup().input("children", null)));
+            scenario.render(withInput(outer.dup(), "children", withInput(inner.dup(), "children", null)));
             scenario.text("Caught an inner error: Hello.");
             scenario.verifyTrace(production, 25, 0);
             scenario.unmount();
@@ -327,7 +337,7 @@ public final class ErrorBoundariesBrowserTest {
                 scenario.render(scenario.boundary(scenario.normal()));
                 scenario.text("Caught an error: Hello.");
                 scenario.clearTrace();
-                scenario.render(scenario.boundary(scenario.normal()).input("forceRetry", true));
+                scenario.render(withInput(scenario.boundary(scenario.normal()), "forceRetry", true));
                 check(!scenario._host.getTextContent().contains("Caught an error"), "Retry clears the fallback");
                 scenario.verifyTrace(production, 26, 0);
                 scenario.unmount();
@@ -368,7 +378,7 @@ public final class ErrorBoundariesBrowserTest {
                     scenario.render(scenario.boundary(ReactNode.of(elements)));
                     check(!scenario._host.getTextContent().contains("Caught an error"), "Initial render succeeds");
                     final var reversed = new ReactElement[101];
-                    reversed[0] = maybeBroken.dup().input("fail", "render");
+                    reversed[0] = withInput(maybeBroken.dup(), "fail", "render");
                     for (int i = 1; i < 101; i++) {
                         reversed[i] = elements[100 - i].dup();
                     }
@@ -409,7 +419,7 @@ public final class ErrorBoundariesBrowserTest {
                 }
                 case 32 ->
                     scenario.render(scenario.boundary(ReactNode.of(
-                            scenario.broken("componentWillUnmount").input("children", scenario.normal()),
+                            withInput(scenario.broken("componentWillUnmount"), "children", scenario.normal()),
                             scenario.broken("componentDidMount"),
                             scenario.component("LastChild", "", null))));
                 case 33 -> {
@@ -419,33 +429,42 @@ public final class ErrorBoundariesBrowserTest {
                     scenario.render(scenario.boundary(child.dup()));
                 }
                 case 34 -> {
-                    final var child = scenario.specialBoundary("BrokenComponentDidMountErrorBoundary", null)
-                            .input("fail", "componentDidMount")
-                            .input("errorPrefix", "We should never catch our own error: ");
+                    final var child = withInput(
+                            withInput(
+                                    scenario.specialBoundary("BrokenComponentDidMountErrorBoundary", null),
+                                    "fail",
+                                    "componentDidMount"),
+                            "errorPrefix",
+                            "We should never catch our own error: ");
                     scenario.render(scenario.boundary(child));
                     scenario.firstChildText("Caught an error: Hello.");
                 }
                 case 35 -> {
-                    final var unmount = scenario.boundary(ReactNode.of(
-                                    scenario.broken("componentWillUnmount").input("errorText", "E1"),
-                                    scenario.broken("componentWillUnmount").input("errorText", "E2")))
-                            .input("name", "InnerUnmountBoundary")
-                            .input("errorPrefix", "Caught an unmounting error: ");
-                    final var third = scenario.broken("componentDidUpdate").input("errorText", "E3");
-                    final var fourth = scenario.broken("componentDidUpdate").input("errorText", "E4");
-                    final var update = scenario.boundary(ReactNode.of(third, fourth))
-                            .input("name", "InnerUpdateBoundary")
-                            .input("errorPrefix", "Caught an updating error: ");
+                    final var unmount = withInput(
+                            withInput(
+                                    scenario.boundary(ReactNode.of(
+                                            withInput(scenario.broken("componentWillUnmount"), "errorText", "E1"),
+                                            withInput(scenario.broken("componentWillUnmount"), "errorText", "E2"))),
+                                    "name",
+                                    "InnerUnmountBoundary"),
+                            "errorPrefix",
+                            "Caught an unmounting error: ");
+                    final var third = withInput(scenario.broken("componentDidUpdate"), "errorText", "E3");
+                    final var fourth = withInput(scenario.broken("componentDidUpdate"), "errorText", "E4");
+                    final var update = withInput(
+                            withInput(scenario.boundary(ReactNode.of(third, fourth)), "name", "InnerUpdateBoundary"),
+                            "errorPrefix",
+                            "Caught an updating error: ");
                     final var outer =
-                            scenario.boundary(ReactNode.of(unmount, update)).input("name", "OuterErrorBoundary");
+                            withInput(scenario.boundary(ReactNode.of(unmount, update)), "name", "OuterErrorBoundary");
                     scenario.render(outer);
                     scenario.clearTrace();
-                    scenario.render(outer.dup()
-                            .input(
-                                    "children",
-                                    ReactNode.of(
-                                            unmount.dup().input("children", null),
-                                            update.dup().input("children", ReactNode.of(third.dup(), fourth.dup())))));
+                    scenario.render(withInput(
+                            outer.dup(),
+                            "children",
+                            ReactNode.of(
+                                    withInput(unmount.dup(), "children", null),
+                                    withInput(update.dup(), "children", ReactNode.of(third.dup(), fourth.dup())))));
                     scenario.firstChildText("Caught an unmounting error: E2.Caught an updating error: E4.");
                 }
                 default -> throw new AssertionError(number);
@@ -507,8 +526,8 @@ public final class ErrorBoundariesBrowserTest {
     @JsMethod
     public static void unhandledBoundary(boolean production) {
         try (final var scenario = new Scenario()) {
-            final var noop = scenario.specialBoundary("NoopErrorBoundary", scenario.broken("render"))
-                    .input("ignoreError", true);
+            final var noop = withInput(
+                    scenario.specialBoundary("NoopErrorBoundary", scenario.broken("render")), "ignoreError", true);
             final var root = host("div", ReactNode.of(ReactNode.of("Sibling"), noop));
             final var warnings = captureWarnings(() -> scenario.render(root));
             check(
@@ -533,12 +552,11 @@ public final class ErrorBoundariesBrowserTest {
                         .input("trace", scenario._trace)
                         .input("name", "parent")
                         .input("children", child);
-                scenario.render(parent.input("value", 1));
+                scenario.render(withInput(parent, "value", 1));
                 equal(
                         "child sad",
-                        caughtMessage(() -> scenario.render(parent.dup()
-                                .input("value", 2)
-                                .input("children", child.dup().input("value", 2)))));
+                        caughtMessage(() -> scenario.render(withInput(
+                                withInput(parent.dup(), "value", 2), "children", withInput(child.dup(), "value", 2)))));
                 scenario.trace(List.of("child sad", "parent sad"));
             } else {
                 final ViewConstructorFunction type = inputs -> new MountFailure(inputs);
@@ -569,9 +587,13 @@ public final class ErrorBoundariesBrowserTest {
     @JsMethod
     public static void warnsWithoutFallbackRender(boolean production) {
         try (final var scenario = new Scenario()) {
-            final var boundary = scenario.specialBoundary("InvalidErrorBoundary", scenario.broken("render"))
-                    .input("ignoreError", true)
-                    .input("silentCatch", true);
+            final var boundary = withInput(
+                    withInput(
+                            scenario.specialBoundary("InvalidErrorBoundary", scenario.broken("render")),
+                            "ignoreError",
+                            true),
+                    "silentCatch",
+                    true);
             final var warnings = captureWarnings(() -> scenario.render(boundary));
             check(
                     production
@@ -670,7 +692,7 @@ public final class ErrorBoundariesBrowserTest {
     }
 
     private static ReactElement host(String type, @Nullable ReactNode children) {
-        return ReactElement.createHostElement(type, null, null, JsPropertyMap.of("children", children));
+        return HostElements.create(type, null, null, JsPropertyMap.of("children", children));
     }
 
     private static void failure(Runnable action) {
@@ -852,7 +874,7 @@ public final class ErrorBoundariesBrowserTest {
                     event("render error");
                     final var fallback = inputs.get("fallback");
                     return null == fallback
-                            ? ReactElement.createHostElement(
+                            ? HostElements.create(
                                     "div",
                                     null,
                                     inputs.get("fallbackRef"),

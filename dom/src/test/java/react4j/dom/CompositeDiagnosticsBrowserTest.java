@@ -1,5 +1,7 @@
 package react4j.dom;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -13,6 +15,7 @@ import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -64,7 +67,7 @@ final class CompositeDiagnosticsBrowserTest {
         render(element, host);
         diagnostics(
                 production,
-                () -> render(element.dup().input("label", "after"), host),
+                () -> render(withInput(element.dup(), "label", "after"), host),
                 "UndefinedPredicate.shouldComponentUpdate(): Returned undefined instead of a boolean value.");
         equal("before", host.getTextContent());
         ReactDOM.unmountComponentAtNode(host);
@@ -390,7 +393,7 @@ final class CompositeDiagnosticsBrowserTest {
     }
 
     private static ReactElement text(String tag, @Nullable Object content) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of("children", content));
+        return HostElements.create(tag, null, null, JsPropertyMap.of("children", content));
     }
 
     private static void morphingChildren(Browser.Element host) {
@@ -439,15 +442,15 @@ final class CompositeDiagnosticsBrowserTest {
         final var type = type("ClassDefaults", ClassView::new);
         properties(type).set("defaultProps", JsPropertyMap.of("label", "default"));
         for (final var variation : List.of("absent", "undefined", "null", "provided")) {
-            final var element = text("div", null).input("children", null);
-            final var inputs = properties(element.inputs());
+            final var element = withInput(text("div", null), "children", null);
+            final var inputs = properties(inputs(element));
             properties(element).set("type", JsPropertyMap.of("$$typeof", React.Memo, "type", type));
             if ("undefined".equals(variation)) {
-                element.input("label", Js.undefined());
+                withInput(element, "label", Js.undefined());
             } else if ("null".equals(variation)) {
-                element.input("label", null);
+                withInput(element, "label", null);
             } else if ("provided".equals(variation)) {
-                element.input("label", "provided");
+                withInput(element, "label", "provided");
             }
             render(element, host);
             switch (variation) {
@@ -478,7 +481,7 @@ final class CompositeDiagnosticsBrowserTest {
                     final var a = ReactElement.createViewElement(child)
                             .input("label", "A")
                             .input("predicate", (Predicate) () -> false);
-                    final var b = a.dup().input("label", "B");
+                    final var b = withInput(a.dup(), "label", "B");
                     properties(a).set("ref", flipped ? "second" : "first");
                     properties(b).set("ref", flipped ? "first" : "second");
                     return text("div", new ReactElement[] {a, b});
@@ -496,7 +499,7 @@ final class CompositeDiagnosticsBrowserTest {
                 Js.asString(((ClassView) Objects.requireNonNull(refs.get("second")))
                         .requireInputs()
                         .get("label")));
-        render(element.dup().input("flipped", true), host);
+        render(withInput(element.dup(), "flipped", true), host);
         equal(
                 "B",
                 Js.asString(((ClassView) Objects.requireNonNull(refs.get("first")))
@@ -647,7 +650,7 @@ final class CompositeDiagnosticsBrowserTest {
         final var caught = new boolean[1];
         ComponentLifecycleBrowserTest.captureWarnings(() -> {
             try {
-                render(root.dup().input("show", false), host);
+                render(withInput(root.dup(), "show", false), host);
             } catch (RuntimeException error) {
                 check(
                         Objects.requireNonNull(error.getMessage()).contains("expected unmount failure"),
@@ -692,11 +695,11 @@ final class CompositeDiagnosticsBrowserTest {
                 "The pure descriptor retains the class instance");
         equal("porcini", host.getTextContent());
         check(1 == renders[0], "Pure class renders once on mount");
-        render(tree.dup().input("pureText", second), host);
+        render(withInput(tree.dup(), "pureText", second), host);
         equal("morel", host.getTextContent());
         check(2 == renders[0], "A changed array identity renders");
         second[0] = "portobello";
-        render(tree.dup().input("pureText", second), host);
+        render(withInput(tree.dup(), "pureText", second), host);
         equal("morel", host.getTextContent());
         check(2 == renders[0], "An in-place item update retains its props identity");
         view.invalidate();
@@ -727,7 +730,7 @@ final class CompositeDiagnosticsBrowserTest {
         final var type = type("StrictAriaOwner", ClassView::new);
         properties(type).set("functionComponent", true);
         final var tree = ReactElement.createStrictMode(ReactElement.createViewElement(type)
-                .input("draw", (Draw) ignored -> text("div", null).input("ariaTypo", "")));
+                .input("draw", (Draw) ignored -> withInput(text("div", null), "ariaTypo", "")));
         diagnostics(
                 production,
                 () -> render(tree, host),
@@ -777,8 +780,7 @@ final class CompositeDiagnosticsBrowserTest {
         @Override
         public ReactNode render() {
             final var tag = _alternate ? "b" : "a";
-            return ReactElement.createHostElement(
-                    tag, null, "x", JsPropertyMap.of("onClick", (Click) ignored -> toggle()));
+            return HostElements.create(tag, null, "x", JsPropertyMap.of("onClick", (Click) ignored -> toggle()));
         }
     }
 

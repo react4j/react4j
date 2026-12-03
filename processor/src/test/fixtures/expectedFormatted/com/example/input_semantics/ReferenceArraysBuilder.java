@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Objects;
 import javax.annotation.processing.Generated;
 import jsinterop.base.Js;
-import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -14,6 +13,7 @@ import react4j.Keyed;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
+import react4j.ViewElement;
 import react4j.internal.ArrayKeyStrategy;
 import react4j.internal.InputKeys;
 
@@ -165,7 +165,7 @@ final class ReferenceArraysBuilder {
           Step16<T>,
           Step17<T>,
           Step18<T> {
-    private final ReactElement _element =
+    private final ViewElement _element =
         ReactElement.createViewElement(React4j_ReferenceArraysView.Factory.TYPE);
 
     @Override
@@ -300,95 +300,94 @@ final class ReferenceArraysBuilder {
     @Override
     @Contract(pure = true)
     public final ReactNode build() {
-      final JsPropertyMap<@Nullable Object> inputs = _element.inputs();
       _element.setKey(InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<ReferenceArraysView.Choice[]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.choices))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.choices))),
               1,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<Keyed[]>uncheckedCast(inputs.get(React4j_ReferenceArraysView.Inputs.keys))),
+              Objects.requireNonNull(Js.<Keyed[]>uncheckedCast(
+                  _element.input(React4j_ReferenceArraysView.Inputs.keys))),
               1,
               ArrayKeyStrategy.KEYED))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<ReferenceArraysView.Ref[][]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.refs))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.refs))),
               2,
               ArrayKeyStrategy.AREZ_IDENTIFIABLE))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<ReferenceArraysView.Like[]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.likes))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.likes))),
               1,
               ArrayKeyStrategy.AREZ_IDENTIFIABLE))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<ReferenceArraysView.Value[]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.values))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.values))),
               1,
               ArrayKeyStrategy.DYNAMIC))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<List<String>[]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.lists))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.lists))),
               1,
               ArrayKeyStrategy.DYNAMIC))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<ArrayList<String>[]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.concrete))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.concrete))),
               1,
               ArrayKeyStrategy.DYNAMIC))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<Object[][]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.objects))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.objects))),
               2,
               ArrayKeyStrategy.DYNAMIC))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<T[][]>uncheckedCast(inputs.get(React4j_ReferenceArraysView.Inputs.generic))),
+              Objects.requireNonNull(Js.<T[][]>uncheckedCast(
+                  _element.input(React4j_ReferenceArraysView.Inputs.generic))),
               2,
               ArrayKeyStrategy.DYNAMIC))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<Boolean[]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.booleans))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.booleans))),
               1,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<Byte[]>uncheckedCast(inputs.get(React4j_ReferenceArraysView.Inputs.bytes))),
+              Objects.requireNonNull(Js.<Byte[]>uncheckedCast(
+                  _element.input(React4j_ReferenceArraysView.Inputs.bytes))),
               1,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<Short[]>uncheckedCast(inputs.get(React4j_ReferenceArraysView.Inputs.shorts))),
+              Objects.requireNonNull(Js.<Short[]>uncheckedCast(
+                  _element.input(React4j_ReferenceArraysView.Inputs.shorts))),
               1,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<Integer[]>uncheckedCast(inputs.get(React4j_ReferenceArraysView.Inputs.ints))),
+              Objects.requireNonNull(Js.<Integer[]>uncheckedCast(
+                  _element.input(React4j_ReferenceArraysView.Inputs.ints))),
               1,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<Long[]>uncheckedCast(inputs.get(React4j_ReferenceArraysView.Inputs.longs))),
+              Objects.requireNonNull(Js.<Long[]>uncheckedCast(
+                  _element.input(React4j_ReferenceArraysView.Inputs.longs))),
               1,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<Character[]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.chars))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.chars))),
               1,
               ArrayKeyStrategy.STRING))
           + InputKeys.frame(InputKeys.arrayKey(
-              Objects.requireNonNull(
-                  Js.<Float[]>uncheckedCast(inputs.get(React4j_ReferenceArraysView.Inputs.floats))),
+              Objects.requireNonNull(Js.<Float[]>uncheckedCast(
+                  _element.input(React4j_ReferenceArraysView.Inputs.floats))),
               1,
               ArrayKeyStrategy.FLOATING_POINT))
           + InputKeys.frame(InputKeys.arrayKey(
               Objects.requireNonNull(Js.<Double[]>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.doubles))),
+                  _element.input(React4j_ReferenceArraysView.Inputs.doubles))),
               1,
               ArrayKeyStrategy.FLOATING_POINT))
           + InputKeys.frame(InputKeys.arrayKey(
               Js.<@Nullable String @Nullable [] @Nullable []>uncheckedCast(
-                  inputs.get(React4j_ReferenceArraysView.Inputs.nested)),
+                  _element.input(React4j_ReferenceArraysView.Inputs.nested)),
               2,
               ArrayKeyStrategy.STRING))
           + (React.enableViewNames()

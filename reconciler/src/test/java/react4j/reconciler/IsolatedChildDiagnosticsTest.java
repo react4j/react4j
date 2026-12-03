@@ -1,5 +1,7 @@
 package react4j.reconciler;
 
+import static react4j.ElementInputs.inputs;
+import static react4j.FixtureElement.withInput;
 import static react4j.reconciler.IsolatedErrorHandlingTest.thrownBy;
 import static react4j.reconciler.IsolatedReconcilerTest.array;
 import static react4j.reconciler.IsolatedReconcilerTest.captureWarnings;
@@ -22,6 +24,7 @@ import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.Context;
 import react4j.FixtureElement;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -40,7 +43,7 @@ public final class IsolatedChildDiagnosticsTest {
         if (0 == number) {
             final Reconciler.Task iterableFunction = () -> {};
             props(iterableFunction).set("@@iterator", props(iterable("foo")).get("@@iterator"));
-            final var title = host("h1", null, null).input("children", iterableFunction);
+            final var title = withInput(host("h1", null, null), "children", iterableFunction);
             final var warnings = captureWarnings(() -> root.render(host("div", null, title), null));
             equal(development, warnings.contains("Functions are not valid as a React child"));
             rootShape(root, "div(h1())");
@@ -55,7 +58,7 @@ public final class IsolatedChildDiagnosticsTest {
             for (final var child : children) {
                 Js.<ReactElement>uncheckedCast(child).setKey("1");
             }
-            return host("div", null, null).input("children", number >= 3 ? iterable(children) : children);
+            return withInput(host("div", null, null), "children", number >= 3 ? iterable(children) : children);
         };
         final var tree = nested
                 ? view(grandParent, () -> {
@@ -145,33 +148,39 @@ public final class IsolatedChildDiagnosticsTest {
                             return host("div", null, array(pair, staticChild("footer")));
                         });
                     case 6 ->
-                        host("article", null, null)
-                                .input("children", iterable(stored("span", null), stored("span", null)));
+                        withInput(
+                                host("article", null, null),
+                                "children",
+                                iterable(stored("span", null), stored("span", null)));
                     case 7 -> host("div", null, array(stored("span", "one"), stored("span", "two")));
                     case 8 ->
-                        host("div", null, null)
-                                .input("children", iterable(stored("span", "one"), stored("span", "two")));
+                        withInput(
+                                host("div", null, null),
+                                "children",
+                                iterable(stored("span", "one"), stored("span", "two")));
                     case 9 -> host("div", null, array(staticChild("span"), staticChild("span")));
                     case 10 ->
-                        view(named("IgnoresNonElements"), () -> host("div", null, null))
-                                .input("children", array(FixtureValues.of(), FixtureValues.of()));
+                        withInput(
+                                view(named("IgnoresNonElements"), () -> host("div", null, null)),
+                                "children",
+                                array(FixtureValues.of(), FixtureValues.of()));
                     case 11 -> {
                         final var pairs = iterable(array(1d, stored("span", null)), array(2d, stored("span", null)));
                         props(pairs).set("entries", props(pairs).get("@@iterator"));
-                        yield view(named("IgnoresEntryIterable"), () -> host("div", null, null))
-                                .input("children", pairs);
+                        yield withInput(
+                                view(named("IgnoresEntryIterable"), () -> host("div", null, null)), "children", pairs);
                     }
                     case 12 ->
                         ReactElement.createFragment(
                                 null,
-                                staticChild("span").input("children", "1"),
-                                staticChild("span").input("children", "2"));
+                                withInput(staticChild("span"), "children", "1"),
+                                withInput(staticChild("span"), "children", "2"));
                     case 13 ->
                         ReactElement.createFragment(
                                 null,
-                                stored("span", "a").input("children", "1"),
-                                stored("span", "a").input("children", "2"),
-                                stored("span", "b").input("children", "3"));
+                                withInput(stored("span", "a"), "children", "1"),
+                                withInput(stored("span", "a"), "children", "2"),
+                                withInput(stored("span", "b"), "children", "3"));
                     case 14 -> host("div", null, array(host("span", null, null)));
                     default -> throw new IllegalArgumentException("Unexpected element fixture " + number);
                 };
@@ -220,7 +229,8 @@ public final class IsolatedChildDiagnosticsTest {
         final int[] calls = {0};
         for (final var key : new String[] {null, "keyed"}) {
             final var base = ReactElement.createFragment(key, ReactNode.of("hello"));
-            final var fragment = ref ? FixtureElement.withRef(base, (Ref) ignored -> calls[0]++) : base.input("a", 1);
+            final var fragment =
+                    ref ? FixtureElement.withRef(base, (Ref) ignored -> calls[0]++) : withInput(base, "a", 1);
             final var tree = view(named("FragmentOwner"), () -> fragment);
             final var warned = captureWarnings(() -> root.render(tree, null));
             final var expected = ref
@@ -254,11 +264,11 @@ public final class IsolatedChildDiagnosticsTest {
         final var owner = FixtureValues.of("type", grand);
         final var tree = view(grand, () -> {
             final var original = FixtureElement.withOwner(
-                    view(child, () -> host("div", null, null)).input("color", "red"), owner);
+                    withInput(view(child, () -> host("div", null, null)), "color", "red"), owner);
             final var middle = view(parent, () -> {
                 final var incoming = FixtureElement.withOwner(
                         ReactElement.createViewElement(child)
-                                .input("output", original.inputs().get("output"))
+                                .input("output", inputs(original).get("output"))
                                 .input("color", 123d),
                         original.owner());
                 return incoming;
@@ -394,7 +404,7 @@ public final class IsolatedChildDiagnosticsTest {
     }
 
     private static ReactElement stored(String tag, @Nullable String key) {
-        final var element = ReactElement.createHostElement(tag, key, null, FixtureValues.of());
+        final var element = HostElements.create(tag, key, null, FixtureValues.of());
         props(element).set("_store", FixtureValues.of("validated", false));
         return element;
     }

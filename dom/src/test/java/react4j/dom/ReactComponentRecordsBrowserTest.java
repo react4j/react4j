@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -14,6 +15,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.ReactElement;
 import react4j.ReactNode;
 import react4j.internal.NativeView;
@@ -49,7 +51,7 @@ final class ReactComponentRecordsBrowserTest {
     }
 
     private static void ownerlessStringRef(Browser.Element host) {
-        final var element = ReactElement.createHostElement("div", null, "badDiv", JsPropertyMap.of());
+        final var element = HostElements.create("div", null, "badDiv", JsPropertyMap.of());
         expectFailure("but no owner was set", () -> render(element, host));
         ReactDOM.unmountComponentAtNode(host);
     }
@@ -94,7 +96,7 @@ final class ReactComponentRecordsBrowserTest {
             final var element = ReactElement.createViewElement(outer)
                     .input("draw", (Draw) ignored -> {
                         final var child = 3 == style
-                                ? text("span", null).input("className", "inner")
+                                ? withInput(text("span", null), "className", "inner")
                                 : ReactElement.createViewElement(leaf).input("data", data);
                         final var parent = ReactElement.createViewElement(wrapper)
                                 .input("draw", (Draw) inner -> child)
@@ -148,7 +150,7 @@ final class ReactComponentRecordsBrowserTest {
         final var checked = new boolean[1];
         final var tree = ReactElement.createViewElement(parent)
                 .input("draw", (Draw) ignored -> {
-                    final var discarded = ReactElement.createHostElement("div", null, "test", JsPropertyMap.of());
+                    final var discarded = HostElements.create("div", null, "test", JsPropertyMap.of());
                     return ReactElement.createViewElement(wrapper).input("children", discarded);
                 })
                 .input("mounted", (Mount) view -> {
@@ -341,7 +343,7 @@ final class ReactComponentRecordsBrowserTest {
     }
 
     private static ReactElement text(String tag, @Nullable Object children) {
-        return ReactElement.createHostElement(tag, null, null, JsPropertyMap.of("children", children));
+        return HostElements.create(tag, null, null, JsPropertyMap.of("children", children));
     }
 
     private static void render(ReactElement element, Browser.Element host) {

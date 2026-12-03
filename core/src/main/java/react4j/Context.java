@@ -165,12 +165,12 @@ public final class Context<T extends @Nullable Object> {
         }
 
         public ProviderBuilder<ST> value(@Nullable final ST value) {
-            _element.input("value", value);
+            _element.inputs.set("value", value);
             return this;
         }
 
         public ReactNode children(final @Nullable Renderable @Nullable ... children) {
-            _element.input("children", Renderable.toReactNodes(children));
+            _element.inputs.set("children", Renderable.toReactNodes(children));
             return build();
         }
 
@@ -226,7 +226,7 @@ public final class Context<T extends @Nullable Object> {
          * @return the creates react node.
          */
         public ReactNode render(final ConsumerRenderFunction<ST> render) {
-            _element.input(
+            _element.inputs.set(
                     "children", (ConsumerRenderFunction<ST>) value -> Renderable.toReactNode(render.render(value)));
             return _element;
         }

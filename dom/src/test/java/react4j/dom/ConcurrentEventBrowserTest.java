@@ -1,5 +1,6 @@
 package react4j.dom;
 
+import static react4j.FixtureElement.withInput;
 import static react4j.webtesting.Checks.check;
 import static react4j.webtesting.Checks.equal;
 
@@ -11,6 +12,7 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.HostElements;
 import react4j.React;
 import react4j.ReactElement;
 import react4j.ReactNode;
@@ -219,7 +221,7 @@ public final class ConcurrentEventBrowserTest {
             super(props);
             final var child =
                     ReactElement.createViewElement(PriorityButton::new).input("finish", props.get("finish"));
-            _concurrent = ReactElement.createHostElement(
+            _concurrent = HostElements.create(
                     Js.uncheckedCast(React.ConcurrentMode), null, null, JsPropertyMap.of("children", child));
         }
 
@@ -230,7 +232,7 @@ public final class ConcurrentEventBrowserTest {
                 forceUpdate();
             };
             // The urgent render must leave the deferred child eligible to bail out until its own work is ready.
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "div",
                     null,
                     null,
@@ -266,7 +268,7 @@ public final class ConcurrentEventBrowserTest {
                 _low++;
                 forceUpdate();
             };
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "button", null, null, JsPropertyMap.of("onClick", click, "children", "Low-pri count: " + _low));
         }
     }
@@ -310,7 +312,7 @@ public final class ConcurrentEventBrowserTest {
             if (_oneShot) {
                 _trace.append(0 == count ? "render button: enabled;" : "render button: disabled;");
             }
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "button",
                     null,
                     null,
@@ -365,19 +367,20 @@ public final class ConcurrentEventBrowserTest {
             }
             final ReactEventHandler ignore = event -> {};
             final var tag = "textarea".equals(_mode) ? "textarea" : "input";
-            final var input = ReactElement.createHostElement(
+            final var input = withInput(
+                    HostElements.create(
                             tag,
                             null,
                             null,
                             JsPropertyMap.of(
-                                    property, controlled, "onChange", "parent".equals(_mode) ? ignore : change))
-                    .input("type", checkbox ? "checkbox" : "text");
+                                    property, controlled, "onChange", "parent".equals(_mode) ? ignore : change)),
+                    "type",
+                    checkbox ? "checkbox" : "text");
             if ("click".equals(_mode)) {
-                input.input("onClick", click);
+                withInput(input, "onClick", click);
             }
             return "parent".equals(_mode)
-                    ? ReactElement.createHostElement(
-                            "div", null, null, JsPropertyMap.of("onChange", change, "children", input))
+                    ? HostElements.create("div", null, null, JsPropertyMap.of("onChange", change, "children", input))
                     : input;
         }
     }
@@ -412,7 +415,7 @@ public final class ConcurrentEventBrowserTest {
                 ConcurrentEventBrowserTest.focus(Objects.requireNonNull(_button));
                 increment();
             };
-            return ReactElement.createHostElement(
+            return HostElements.create(
                     "button",
                     null,
                     (Ref) node -> _button = node,
