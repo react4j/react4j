@@ -318,7 +318,7 @@ public final class Reconciler {
         private native void addJavaScript(@Nullable Object interaction);
 
         @JsOverlay
-        void forEach( Continuation action ) {
+        void forEach(Continuation action) {
             if (RuntimeValues.IS_JAVASCRIPT) {
                 forEachJavaScript(action);
             } else {
@@ -330,7 +330,7 @@ public final class Reconciler {
         }
 
         @JsOverlay
-        public void add( @Nullable Object interaction ) {
+        public void add(@Nullable Object interaction) {
             if (RuntimeValues.IS_JAVASCRIPT) {
                 addJavaScript(interaction);
             } else {
