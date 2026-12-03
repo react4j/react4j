@@ -23,6 +23,8 @@ import react4j.ReactNode;
 import react4j.annotations.Render;
 import react4j.annotations.ScheduleRender;
 import react4j.annotations.View;
+import react4j.dom.events.FormEvent;
+import react4j.dom.events.FormEventHandler;
 import react4j.internal.NativeView;
 import react4j.internal.OnComponentDidCatch;
 import react4j.internal.OnComponentDidMount;
@@ -1160,11 +1162,6 @@ public final class UpdateSchedulingBrowserTest {
         }
     }
 
-    @JsFunction
-    private interface InputChange {
-        void change(Object event);
-    }
-
     private static final class DeferredInput extends NativeView {
         private final Driver _driver;
         private final Browser.Element _container;
@@ -1179,9 +1176,8 @@ public final class UpdateSchedulingBrowserTest {
                     (Browser.Element) Objects.requireNonNull(requireInputs().get("host"));
         }
 
-        private void changed(Object event) {
-            final var target = Objects.requireNonNull(Browser.property(event, "target"));
-            final var value = (String) Objects.requireNonNull(Browser.property(target, "value"));
+        private void changed(FormEvent event) {
+            final var value = (String) Objects.requireNonNull(Browser.property(event.getTarget(), "value"));
             _driver.schedule(
                     () -> {
                         _async = value;
@@ -1196,7 +1192,8 @@ public final class UpdateSchedulingBrowserTest {
         @Override
         public ReactNode render() {
             final var input = ReactElement.createHostElement(
-                    "input", null, null, JsPropertyMap.of("defaultValue", "", "onChange", (InputChange) this::changed));
+                    "input", null, null, JsPropertyMap.of("defaultValue", "", "onChange", (FormEventHandler)
+                            this::changed));
             return host("div", ReactNode.of(input, ReactNode.of("async:" + _async + ";sync:" + _sync)));
         }
     }

@@ -5,5 +5,6 @@ import jsinterop.annotations.JsFunction;
 @JsFunction
 @FunctionalInterface
 public interface FormEventHandler {
+    @SuppressWarnings("unusable-by-js")
     void onFormEvent(FormEvent event);
 }

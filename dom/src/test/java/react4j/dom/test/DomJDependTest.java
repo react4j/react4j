@@ -55,6 +55,7 @@ public class DomJDependTest {
         react4jDom.dependsUpon(react4jDomHtml);
 
         react4jDomEvents.dependsUpon(jsinteropAnnotations);
+        react4jDomEvents.dependsUpon(jsinteropBase);
 
         react4jDomHtml.dependsUpon(braincheck);
         react4jDomHtml.dependsUpon(react4j);

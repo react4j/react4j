@@ -1,15 +1,5 @@
 const abstractView = goog.require('react4j.dom.events.AbstractView.$Overlay');
-const clipboardEvent = goog.require('react4j.dom.events.ClipboardEvent.$Overlay');
-const compositionEvent = goog.require('react4j.dom.events.CompositionEvent.$Overlay');
-const dragEvent = goog.require('react4j.dom.events.DragEvent.$Overlay');
-const focusEvent = goog.require('react4j.dom.events.FocusEvent.$Overlay');
-const keyboardEvent = goog.require('react4j.dom.events.KeyboardEvent.$Overlay');
-const mouseEvent = goog.require('react4j.dom.events.MouseEvent.$Overlay');
 const styleMedia = goog.require('react4j.dom.events.StyleMedia.$Overlay');
-const syntheticEvent = goog.require('react4j.dom.events.SyntheticEvent.$Overlay');
-const touchEvent = goog.require('react4j.dom.events.TouchEvent.$Overlay');
-const uIEvent = goog.require('react4j.dom.events.UIEvent.$Overlay');
-const wheelEvent = goog.require('react4j.dom.events.WheelEvent.$Overlay');
 
 let mountProbe = [];
 let updateProbe = null;
@@ -81,9 +71,6 @@ EventsBrowserTest.registerCustomizedButton = function() {
 /** @param {!Object} prototype @return {!Object} */
 EventsBrowserTest.inheritedProps = function(prototype) { return Object.create(prototype); };
 
-/** @param {*} method @param {!Object} event */
-EventsBrowserTest.callSaved = function(method, event) { (/** @type {!Function} */ (method)).call(event); };
-
 /** @param {!Element} target @param {string} name @return {!Event} */
 EventsBrowserTest.dispatch = function(target, name) {
   const mouseOptions = {bubbles: true, cancelable: true, altKey: true, ctrlKey: false,
@@ -92,8 +79,8 @@ EventsBrowserTest.dispatch = function(target, name) {
   const transfer = new DataTransfer();
   const events = {
     'onClick': () => new window.MouseEvent('click', mouseOptions),
-    'onKeyDown': () => new window.KeyboardEvent('keydown', {bubbles: true, cancelable: true,
-      key: 'Enter', keyCode: 13, charCode: 17, location: 2, repeat: true, altKey: true}),
+    'onKeyDown': () => Object.assign(new window.KeyboardEvent('keydown', {bubbles: true, cancelable: true,
+      key: 'Enter', keyCode: 13, charCode: 17, location: 2, repeat: true, altKey: true}), {'locale': 'en-AU'}),
     'onLegacyKeyDown': () => new window.KeyboardEvent('keydown', {bubbles: true, key: 'Left', keyCode: 37, charCode: 17}),
     'onFocus': () => new window.FocusEvent('focus', {relatedTarget: document.body}),
     'onCopy': () => new window.ClipboardEvent('copy', {bubbles: true, cancelable: true, clipboardData: transfer}),
@@ -105,16 +92,17 @@ EventsBrowserTest.dispatch = function(target, name) {
     'onNativeBeforeInput': () => new InputEvent('beforeinput', {bubbles: true, data: 'native'}),
     'onTextInput': () => new InputEvent('textInput', {bubbles: true, data: 'typed'}),
     'onSpaceTextInput': () => new InputEvent('textInput', {bubbles: true, data: ' '}),
-    'onSpaceKeyPress': () => new KeyboardEvent('keypress', {bubbles: true, charCode: 32, which: 32}),
+    'onSpaceKeyPress': () => Object.assign(new Event('keypress', {bubbles: true}), {'charCode': 32, 'which': 32}),
     'onCompositionEnd': () => new window.CompositionEvent('compositionend', {bubbles: true, data: 'typed'}),
     'onDragStart': () => new window.DragEvent('dragstart', Object.assign({}, mouseOptions, {dataTransfer: transfer})),
     'onPointerDown': () => new PointerEvent('pointerdown', {...mouseOptions, pointerId: 7,
       pointerType: 'pen', pressure: 0.5, tangentialPressure: 0.25, width: 4, height: 6, tiltX: 17,
       tiltY: -20, twist: 70, isPrimary: true}),
     'onWheel': () => new window.WheelEvent('wheel', Object.assign({}, mouseOptions, {deltaX: 11, deltaY: 17, deltaZ: 23, deltaMode: 1})),
-    'mouseWheelButton': () => new MouseEvent('wheel', {bubbles: true, cancelable: true, button: 1}),
-    'normalizedWheel': () => new WheelEvent('wheel', {bubbles: true, cancelable: true, deltaX: 10, deltaY: -50}),
-    'normalizedLegacyWheel': () => Object.assign(new MouseEvent('wheel', {bubbles: true, cancelable: true}),
+    'mouseWheelButton': () => new window.MouseEvent('wheel', {bubbles: true, cancelable: true, button: 1}),
+    'normalizedWheel': () => new window.WheelEvent('wheel', {bubbles: true, cancelable: true, deltaX: 10, deltaY: -50}),
+    'fractionalWheel': () => new window.WheelEvent('wheel', {bubbles: true, deltaX: 11.5, deltaY: -17.5}),
+    'normalizedLegacyWheel': () => Object.assign(new window.MouseEvent('wheel', {bubbles: true, cancelable: true}),
         {'wheelDeltaX': -10, 'wheelDeltaY': 50}),
     'onTouchStart': () => new window.TouchEvent('touchstart', {bubbles: true, touches: [], targetTouches: [], changedTouches: [], altKey: true}),
     'onAnimationEnd': () => new AnimationEvent('animationend', {bubbles: true, animationName: 'fade', elapsedTime: 0.5, pseudoElement: '::before'}),
@@ -125,7 +113,7 @@ EventsBrowserTest.dispatch = function(target, name) {
     'onLoadStart': () => new ProgressEvent('loadstart'),
     'onPlay': () => new Event('play'),
     'onProgress': () => new Event('progress'),
-    'onBlur': () => new FocusEvent('blur'),
+    'onBlur': () => new window.FocusEvent('blur'),
     'onScroll': () => new window.UIEvent('scroll', {detail: 7, view: window}),
     'legacyWheel': () => Object.assign(new Event('wheel', {bubbles: true}), {'wheelDeltaX': 12, 'wheelDeltaY': -34}),
     'legacyVerticalWheel': () => Object.assign(new Event('wheel', {bubbles: true}), {'wheelDelta': 56}),
@@ -143,14 +131,14 @@ EventsBrowserTest.dispatch = function(target, name) {
       return event;
     },
     'legacyCanceled': () => {
-      const event = new MouseEvent('click', {bubbles: true, cancelable: true});
+      const event = new window.MouseEvent('click', {bubbles: true, cancelable: true});
       event.preventDefault();
       Object.defineProperty(event, 'defaultPrevented', {value: undefined});
       return event;
     },
     'legacyMissingKeyCode': () => new Event('keydown', {bubbles: true}),
     'legacyEventMethods': () => {
-      const event = new MouseEvent('click', {bubbles: true, cancelable: true});
+      const event = new window.MouseEvent('click', {bubbles: true, cancelable: true});
       Object.defineProperties(event, {'preventDefault': {value: undefined}, 'stopPropagation': {value: undefined}});
       return event;
     },
@@ -167,21 +155,6 @@ EventsBrowserTest.dispatch = function(target, name) {
     target.dispatchEvent(event);
   }
   return event;
-};
-/** @param {string} name @return {!Array<!Function>} */
-EventsBrowserTest.eventOverlays = function(name) {
-  const overlays = {
-    'onClick': [mouseEvent, uIEvent],
-    'onKeyDown': [keyboardEvent],
-    'onFocus': [focusEvent],
-    'onCopy': [clipboardEvent],
-    'onCompositionEnd': [compositionEvent],
-    'onDragStart': [dragEvent, mouseEvent],
-    'onWheel': [wheelEvent, mouseEvent, uIEvent],
-    'onTouchStart': [touchEvent, uIEvent],
-    'onScroll': [uIEvent],
-  };
-  return [syntheticEvent, ...overlays[name]];
 };
 /** @param {function(!Function,!Object):void} inspector */
 EventsBrowserTest.inspectWindow = function(inspector) {
@@ -298,7 +271,7 @@ EventsBrowserTest.isFocused = function(element) { return element.ownerDocument.a
 /** @param {!Element} element @param {number} start @param {number} end */
 EventsBrowserTest.setSelection = function(element, start, end) {
   /** @type {!HTMLInputElement} */ (element).setSelectionRange(start, end);
-  element.dispatchEvent(new KeyboardEvent('keyup', {bubbles: true, key: 'ArrowLeft'}));
+  element.dispatchEvent(new window.KeyboardEvent('keyup', {bubbles: true, key: 'ArrowLeft'}));
 };
 
 /** @param {!Element} element @param {string} namespace @param {string} name @return {?string} */
@@ -319,7 +292,7 @@ EventsBrowserTest.blur = function(input) { /** @type {!HTMLElement} */ (input).b
 EventsBrowserTest.movement = function(element, type, related) {
   const event = type.startsWith('pointer') ?
       new PointerEvent(type, {bubbles: true, relatedTarget: related, pointerType: 'pen'}) :
-      new MouseEvent(type, {bubbles: true, relatedTarget: related});
+      new window.MouseEvent(type, {bubbles: true, relatedTarget: related});
   element.dispatchEvent(event);
 };
 
@@ -370,7 +343,7 @@ EventsBrowserTest.clickError = function(target) {
     return true;
   };
   try {
-    target.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    target.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
     return errors.join('\n');
   } finally {
     view.onerror = previous;
@@ -379,7 +352,7 @@ EventsBrowserTest.clickError = function(target) {
 
 /** @param {!Element} element @param {string} type @param {string} key @param {number} keyCode @param {number} charCode */
 EventsBrowserTest.keyboard = function(element, type, key, keyCode, charCode) {
-  element.dispatchEvent(new KeyboardEvent(type, {bubbles: true, key, keyCode, charCode, shiftKey: true}));
+  element.dispatchEvent(new window.KeyboardEvent(type, {bubbles: true, key, keyCode, charCode, shiftKey: true}));
 };
 
 /** @param {!Element} element @param {string} type @param {number} keyCode */
@@ -392,7 +365,7 @@ EventsBrowserTest.legacyKey = function(element, type, keyCode) {
 
 /** @param {!Element} element @param {number} button */
 EventsBrowserTest.mouseButton = function(element, button) {
-  element.dispatchEvent(new MouseEvent('click', {bubbles: true, button}));
+  element.dispatchEvent(new window.MouseEvent('click', {bubbles: true, button}));
 };
 
 /** @param {!Element} element @param {string} type @param {number} x @param {number} y */
@@ -404,7 +377,7 @@ EventsBrowserTest.legacyMovement = function(element, type, x, y) {
 
 /** @param {!Element} element */
 EventsBrowserTest.textClick = function(element) {
-  element.firstChild.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+  element.firstChild.dispatchEvent(new window.MouseEvent('click', {bubbles: true}));
 };
 
 /** @param {!Element} element */
@@ -412,7 +385,7 @@ EventsBrowserTest.editableSelection = function(element) {
   const selection = element.ownerDocument.getSelection();
   selection.collapse(element.firstChild, 2);
   selection.extend(element.firstChild, 4);
-  element.dispatchEvent(new KeyboardEvent('keyup', {bubbles: true}));
+  element.dispatchEvent(new window.KeyboardEvent('keyup', {bubbles: true}));
 };
 
 
@@ -467,12 +440,12 @@ EventsBrowserTest.fallbackKeyPress = function(input, which, ctrl, alt, meta, cha
 
 /** @param {!Element} input @param {string} type @param {string} key @param {number} keyCode @param {number} charCode @param {boolean} ctrlKey */
 EventsBrowserTest.stockKey = function(input, type, key, keyCode, charCode, ctrlKey) {
-  input.dispatchEvent(new KeyboardEvent(type, {bubbles: true, cancelable: true, key, keyCode, charCode, ctrlKey}));
+  input.dispatchEvent(new window.KeyboardEvent(type, {bubbles: true, cancelable: true, key, keyCode, charCode, ctrlKey}));
 };
 
 /** @param {!Element} node */
 EventsBrowserTest.nonBubblingClick = function(node) {
-  node.dispatchEvent(new MouseEvent('click'));
+  node.dispatchEvent(new window.MouseEvent('click'));
 };
 
 /** @param {!Element} input @param {string} type @param {string} data */
@@ -505,7 +478,7 @@ EventsBrowserTest.withCustomInputValue = function(action) {
 
 /** @param {!Element} target @param {number} x */
 EventsBrowserTest.nativeMouseWithX = function(target, x) {
-  target.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: x}));
+  target.dispatchEvent(new window.MouseEvent('click', {bubbles: true, clientX: x}));
 };
 
 /** @param {!Element} iframe */

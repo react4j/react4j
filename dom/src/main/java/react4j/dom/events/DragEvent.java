@@ -1,17 +1,32 @@
 package react4j.dom.events;
 
-import jsinterop.annotations.JsOverlay;
-import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
+import org.jspecify.annotations.Nullable;
 
-@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-@SuppressWarnings("unused")
 public class DragEvent extends SyntheticEvent<Event> {
-    @SuppressWarnings("NullAway.Init")
-    private DataTransfer dataTransfer;
+    private @Nullable DataTransfer dataTransfer;
 
-    @JsOverlay
+    @Override
+    void initialize(
+            final Element target,
+            final String type,
+            final Event event,
+            @Nullable final EventTarget relatedTarget,
+            @Nullable final Object data) {
+        super.initialize(target, type, event, relatedTarget, data);
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        dataTransfer = Js.uncheckedCast(source.get("dataTransfer"));
+    }
+
+    @Override
+    void release() {
+        super.release();
+        dataTransfer = null;
+    }
+
     public final DataTransfer getDataTransfer() {
-        return dataTransfer;
+        checkReleased("dataTransfer", false);
+        return Js.uncheckedCast(dataTransfer);
     }
 }

@@ -1,17 +1,32 @@
 package react4j.dom.events;
 
-import jsinterop.annotations.JsOverlay;
-import jsinterop.annotations.JsPackage;
-import jsinterop.annotations.JsType;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
+import org.jspecify.annotations.Nullable;
 
-@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
-@SuppressWarnings("unused")
 public class CompositionEvent extends SyntheticEvent<Event> {
-    @SuppressWarnings("NullAway.Init")
-    private String data;
+    private @Nullable String data;
 
-    @JsOverlay
+    @Override
+    void initialize(
+            final Element target,
+            final String type,
+            final Event event,
+            @Nullable final EventTarget relatedTarget,
+            @Nullable final Object data) {
+        super.initialize(target, type, event, relatedTarget, data);
+        final var source = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(event);
+        this.data = Js.uncheckedCast(null != data ? data : source.get("data"));
+    }
+
+    @Override
+    void release() {
+        super.release();
+        data = null;
+    }
+
     public final String getData() {
-        return data;
+        checkReleased("data", false);
+        return Js.uncheckedCast(data);
     }
 }
