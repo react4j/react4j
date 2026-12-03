@@ -23,7 +23,10 @@ import react4j.dom.events.ReactEventHandler;
 import react4j.dom.events.TouchEventHandler;
 import react4j.dom.events.UIEventHandler;
 import react4j.dom.events.WheelEventHandler;
+import react4j.dom.proptypes.html.attributeTypes.AriaTristate;
 import react4j.dom.proptypes.html.attributeTypes.InputType;
+import react4j.dom.proptypes.html.attributeTypes.Popover;
+import react4j.dom.proptypes.html.attributeTypes.PopoverTargetAction;
 import react4j.dom.proptypes.html.attributeTypes.YesNo;
 
 @SuppressWarnings("unused")
@@ -76,6 +79,70 @@ public class HtmlGlobalFields<T extends HtmlGlobalFields<T>> {
 
     @JsProperty
     protected native void setDangerouslySetInnerHTML(JsPropertyMap<Object> __html);
+
+    // Accessibility attributes use their literal hyphenated names on the props object.
+    @JsOverlay
+    public final @Nullable String getAriaLabel() {
+        return Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).get("aria-label");
+    }
+
+    @JsOverlay
+    public final T ariaLabel(@Nullable String value) {
+        Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).set("aria-label", value);
+        return self();
+    }
+
+    @JsOverlay
+    public final @Nullable String getAriaLabelledBy() {
+        return Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).get("aria-labelledby");
+    }
+
+    @JsOverlay
+    public final T ariaLabelledBy(@Nullable String value) {
+        Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).set("aria-labelledby", value);
+        return self();
+    }
+
+    @JsOverlay
+    public final @Nullable String getAriaPressed() {
+        return Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).get("aria-pressed");
+    }
+
+    @JsOverlay
+    public final T ariaPressed(boolean value) {
+        return ariaPressed(String.valueOf(value));
+    }
+
+    /** Sets the toggle state; null removes the attribute. */
+    @JsOverlay
+    public final T ariaPressed(@Nullable @AriaTristate String value) {
+        Js.<JsPropertyMap<@Nullable String>>uncheckedCast(this).set("aria-pressed", value);
+        return self();
+    }
+
+    @JsProperty
+    public native @Nullable String getPopover();
+
+    @JsProperty
+    protected native void setPopover(@Nullable String value);
+
+    @JsOverlay
+    public final T popover(@Nullable @Popover String value) {
+        setPopover(value);
+        return self();
+    }
+
+    @JsProperty(name = "popovertarget")
+    public native @Nullable String getPopoverTarget();
+
+    @JsProperty(name = "popovertarget")
+    protected native void setPopoverTarget(@Nullable String value);
+
+    @JsProperty(name = "popovertargetaction")
+    public native @Nullable String getPopoverTargetAction();
+
+    @JsProperty(name = "popovertargetaction")
+    protected native void setPopoverTargetAction(@Nullable @PopoverTargetAction String value);
 
     // React Specific
     @JsProperty
@@ -702,6 +769,12 @@ public class HtmlGlobalFields<T extends HtmlGlobalFields<T>> {
 
     @JsProperty
     public native @Nullable String getRole();
+
+    @JsOverlay
+    public final T role(@Nullable String role) {
+        setRole(role);
+        return self();
+    }
 
     @JsProperty
     protected native void setRole(@Nullable String role);

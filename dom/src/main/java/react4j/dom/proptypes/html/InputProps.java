@@ -12,12 +12,25 @@ import react4j.dom.events.MouseEventHandler;
 import react4j.dom.events.TouchEventHandler;
 import react4j.dom.proptypes.html.attributeTypes.InputType;
 import react4j.dom.proptypes.html.attributeTypes.OnOff;
+import react4j.dom.proptypes.html.attributeTypes.PopoverTargetAction;
 
 /**
  * Props for input elements. Refer to http://www.w3schools.com/tags/tag_input.asp
  */
 @JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "Object")
 public class InputProps extends HtmlGlobalFields<InputProps> {
+    @JsOverlay
+    public final InputProps popoverTarget(@Nullable String value) {
+        setPopoverTarget(value);
+        return self();
+    }
+
+    @JsOverlay
+    public final InputProps popoverTargetAction(@Nullable @PopoverTargetAction String value) {
+        setPopoverTargetAction(value);
+        return self();
+    }
+
     @JsOverlay
     public final InputProps accept(@Nullable String s) {
         setAccept(s);

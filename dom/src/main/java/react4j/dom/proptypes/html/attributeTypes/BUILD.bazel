@@ -1,12 +1,15 @@
 filegroup(
     name = "sources",
     srcs = [
+        "AriaTristate.java",
         "AudioPreload.java",
         "ButtonType.java",
         "FormMethod.java",
         "HeaderScope.java",
         "InputType.java",
         "OnOff.java",
+        "Popover.java",
+        "PopoverTargetAction.java",
         "Target.java",
         "YesNo.java",
         "package-info.java",
