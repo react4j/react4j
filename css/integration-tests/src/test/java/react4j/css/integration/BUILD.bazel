@@ -1,6 +1,6 @@
 load("@rules_closure//closure:defs.bzl", "closure_js_library")
 load("//css:defs.bzl", "css_bundle", "css_sources")
-load("//third_party/java:rules.bzl", "java_testng")
+load("//third_party/java:rules.bzl", "j2cl_library", "java_testng")
 load("//tools/browser:java.bzl", "java_j2cl_library")
 load(":headers.bzl", "headers")
 load(":resources.bzl", "resource_wrapper")
@@ -73,17 +73,16 @@ java_j2cl_library(
     ],
 )
 
-java_j2cl_library(
+j2cl_library(
     name = "peer_bindings",
     testonly = True,
     srcs = [
         "PeerStyles.java",
         "package-info.java",
     ],
-    java_deps = [
-        ":fixture_dependency_java",
-        "//css/core",
-    ],
+    ide_overrides = {
+        ":fixture_dependency": ":fixture_dependency_java",
+    },
     plugins = ["//:css_processor"],
     deps = [
         ":fixture_dependency",
@@ -247,17 +246,16 @@ headers(
     dep = ":utility_dependency_java",
 )
 
-java_j2cl_library(
+j2cl_library(
     name = "native_bindings",
     testonly = True,
     srcs = [
         "NativeStyles.java",
         "package-info.java",
     ],
-    java_deps = [
-        ":utility_dependency_java",
-        "//css/core",
-    ],
+    ide_overrides = {
+        ":utility_dependency": ":utility_dependency_java",
+    },
     plugins = ["//:css_processor"],
     deps = [
         ":utility_dependency",
@@ -266,17 +264,16 @@ java_j2cl_library(
     ],
 )
 
-java_j2cl_library(
+j2cl_library(
     name = "other_native_bindings",
     testonly = True,
     srcs = [
         "OtherNativeStyles.java",
         "package-info.java",
     ],
-    java_deps = [
-        ":utility_dependency_java",
-        "//css/core",
-    ],
+    ide_overrides = {
+        ":utility_dependency": ":utility_dependency_java",
+    },
     plugins = ["//:css_processor"],
     deps = [
         ":utility_dependency",
@@ -285,22 +282,18 @@ java_j2cl_library(
     ],
 )
 
-java_j2cl_library(
+j2cl_library(
     name = "liveness_entry",
     testonly = True,
     srcs = [
         "LivenessEntry.java",
         "package-info.java",
     ],
-    java_deps = [
-        ":native_bindings_java",
-        ":other_native_bindings_java",
-        ":utility_dependency_java",
-        ":fixture_bindings_java",
-        ":fixture_contracts_java",
-        "//css/core",
-        "//third_party/java:jsinterop_annotations",
-    ],
+    ide_overrides = {
+        ":fixture_bindings": ":fixture_bindings_java",
+        ":fixture_contracts": ":fixture_contracts_java",
+        ":utility_dependency": ":utility_dependency_java",
+    },
     plugins = ["//:css_processor"],
     deps = [
         ":fixture_bindings",
@@ -314,17 +307,13 @@ java_j2cl_library(
     ],
 )
 
-java_j2cl_library(
+j2cl_library(
     name = "asset_bindings",
     testonly = True,
     srcs = [
         "AssetFixtures.java",
         "CssAssetStyles.java",
         "package-info.java",
-    ],
-    java_deps = [
-        "//css/core",
-        "//third_party/java:jsinterop_annotations",
     ],
     plugins = ["//:css_processor"],
     deps = [

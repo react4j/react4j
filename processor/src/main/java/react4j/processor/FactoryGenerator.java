@@ -9,15 +9,12 @@ import com.palantir.javapoet.TypeSpec;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Objects;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
-import javax.lang.model.type.DeclaredType;
 import org.realityforge.proton.ElementsUtil;
 import org.realityforge.proton.GeneratorUtil;
-import org.realityforge.proton.ProcessorException;
 import org.realityforge.proton.SuppressWarningsUtil;
 
 final class FactoryGenerator {
@@ -27,8 +24,6 @@ final class FactoryGenerator {
     private static final ClassName GUARDS_CLASSNAME = ClassName.get("org.realityforge.braincheck", "Guards");
 
     private static final ClassName REACT_CLASSNAME = ClassName.get("react4j", "React");
-
-    private static final ClassName JS_CLASSNAME = ClassName.get("jsinterop.base", "Js");
 
     private FactoryGenerator() {}
 
@@ -184,42 +179,14 @@ final class FactoryGenerator {
         for (final var input : descriptor.getConstructorInputs()) {
             final var parameter = input.getParameter();
             assert null != parameter;
-            final var localName = parameter.getSimpleName().toString();
-            final var convertMethodName = getConverter(input);
-            if (!input.getType().getKind().isPrimitive() && input.getNullness() == Nullability.Nullness.NULLABLE) {
-                final var extraction = CodeBlock.builder();
-                extraction.addStatement("$T $N", input.getTypeName().withoutAnnotations(), localName);
-                extraction.beginControlFlow("if ( $T.shouldCheckInvariants() )", REACT_CLASSNAME);
-                var rawName = "raw$" + localName;
-                while (parameterNames.contains(rawName)) {
-                    rawName += "$";
-                }
-                extraction.addStatement(
-                        "final var $N = view.requireInputs().getAsAny( $T.Inputs.$N )",
-                        rawName,
-                        descriptor.getEnhancedClassName(),
-                        input.getConstantName());
-                extraction.addStatement(
-                        "$N = null != $N ? $N.$N() : null", localName, rawName, rawName, convertMethodName);
-                extraction.nextControlFlow("else");
-                extraction.addStatement(
-                        "$N = $T.uncheckedCast( view.requireInputs().getAsAny( $T.Inputs.$N ) )",
-                        localName,
-                        JS_CLASSNAME,
-                        descriptor.getEnhancedClassName(),
-                        input.getConstantName());
-                extraction.endControlFlow();
-                method.addCode(extraction.build());
-            } else {
-                method.addStatement(
-                        "final $L $N = $T.requireNonNull( view.requireInputs().getAsAny( $T.Inputs.$N ) ).$N()",
-                        InputValues.convertedLocalType(input, convertMethodName),
-                        localName,
-                        Objects.class,
-                        descriptor.getEnhancedClassName(),
-                        input.getConstantName(),
-                        convertMethodName);
-            }
+            method.addCode(InputValues.constructorLocal(
+                    input,
+                    parameter.getSimpleName().toString(),
+                    parameterNames,
+                    CodeBlock.of(
+                            "view.requireInputs().getAsAny( $T.Inputs.$N )",
+                            descriptor.getEnhancedClassName(),
+                            input.getConstantName())));
         }
 
         final var args = new StringBuilder("return new $T( view");
@@ -241,28 +208,5 @@ final class FactoryGenerator {
         }
         args.append(" )");
         return method.addStatement(args.toString(), params.toArray());
-    }
-
-    private static String getConverter(final InputDescriptor input) {
-        return switch (input.getType().getKind()) {
-            case BOOLEAN -> "asBoolean";
-            case BYTE -> "asByte";
-            case CHAR -> "asChar";
-            case DOUBLE -> "asDouble";
-            case FLOAT -> "asFloat";
-            case INT -> "asInt";
-            case LONG -> "asLong";
-            case SHORT -> "asShort";
-            case TYPEVAR, ARRAY -> "cast";
-            case DECLARED ->
-                ((DeclaredType) input.getType()).asElement().toString().equals("java.lang.String")
-                        ? "asString"
-                        : "cast";
-            default ->
-                throw new ProcessorException(
-                        "Return type of @Input method is not yet handled. Type: "
-                                + input.getType().getKind(),
-                        input.getElement());
-        };
     }
 }

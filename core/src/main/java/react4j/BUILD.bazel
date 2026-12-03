@@ -20,6 +20,7 @@ java_library(
         "ReactTestUtil.java",
         "Renderable.java",
         "package-info.java",
+        "//core/src/jvm/java/react4j/internal:RuntimeValues.java",
         "//core/src/main/java/react4j/annotations:sources",
         "//core/src/main/java/react4j/internal:sources",
     ],

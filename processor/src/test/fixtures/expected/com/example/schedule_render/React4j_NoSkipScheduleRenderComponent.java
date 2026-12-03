@@ -39,7 +39,7 @@ abstract class React4j_NoSkipScheduleRenderComponent extends NoSkipScheduleRende
 
   @Override
   void myScheduleRender() {
-    $$react4j$$_nativeView.setState( Js.uncheckedCast( JsPropertyMap.of() ) );
+    $$react4j$$_nativeView.requestRender( false );
   }
 
   private static ViewConstructorFunction getConstructorFunction() {

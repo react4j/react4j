@@ -29,15 +29,11 @@ introduced before the ES6 component model was available and is no longer useful 
 The equivalent functionality is provided by `postConstruct` lifecycle method in React4j and `componentWillMount`
 has been removed from the React4j API.
 
-### forceUpdate versus scheduleRender
+### Scheduling a render
 
-In React, [`forceUpdate(...)`](https://reactjs.org/docs/react-component.html#forceupdate) tells the runtime
-to schedule the component for re-rendering. If this method is invoked it will skip the `shouldComponentUpdate()`
-method. It is not an uncommon pattern for a component to schedule a re-render by invoking `setState({})` if you
-still want the component to call `shouldComponentUpdate()` lifecycle method. To unify these two mechanisms for
-scheduling a render, React4j decided to define the annotation
-{@link: react4j.annotations.ScheduleRender @ScheduleRender} with a parameter that controls whether
-`forceUpdate()` will be invoked or `setState({})` will be invoked.
+Use {@link: react4j.annotations.ScheduleRender @ScheduleRender} on an abstract method to request a render
+explicitly. By default, the request skips `shouldComponentUpdate()`. Set `skipShouldViewUpdate = false`
+to let the generated update predicate decide whether to render.
 
 ### getInitialProps versus defaultProps
 
@@ -54,7 +50,7 @@ In React4j, the equivalent of react's `shouldComponentUpdate()` lifecycle method
 is marked as `STATELESS`. A {@link: react4j.annotations.View.Type#STATEFUL STATEFUL} component will
 re-render if the components container re-renders and passes a prop with a different value from the previous render.
 A {@link: react4j.annotations.View.Type#STATEFUL STATEFUL} component will also re-render if the component
-explicitly invokes `scheduleRender()`. A {@link: react4j.annotations.View.Type#TRACKING TRACKING} or
+calls a method annotated with `@ScheduleRender` using its default settings. A {@link: react4j.annotations.View.Type#TRACKING TRACKING} or
 {@link: react4j.annotations.View.Type#MAYBE_TRACKING MAYBE_TRACKING} component will also re-render if
 any Arez dependency accessed during the previous render is changed.
 

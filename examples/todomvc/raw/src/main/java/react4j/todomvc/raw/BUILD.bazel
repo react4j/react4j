@@ -1,5 +1,4 @@
-load("@j2cl//build_defs:rules.bzl", "j2cl_library")
-load("//examples:checks.bzl", "JAVACOPTS")
+load("//third_party/java:rules.bzl", "j2cl_library")
 
 package(default_visibility = ["//:__subpackages__"])
 
@@ -9,9 +8,6 @@ j2cl_library(
         "App.java",
         "package-info.java",
     ],
-    experimental_enable_jspecify_support_do_not_enable_without_jspecify_static_checking_or_you_might_cause_an_outage = True,
-    javacopts = JAVACOPTS,
-    plugins = ["@react4j//third_party:nullaway_plugin"],
     deps = [
         "//examples/todomvc/raw/src/main/java/react4j/todomvc/raw/model",
         "//examples/todomvc/raw/src/main/java/react4j/todomvc/raw/views",
@@ -22,7 +18,6 @@ j2cl_library(
         "@react4j//third_party:arez_core-j2cl",
         "@react4j//third_party:jsinterop_annotations-j2cl",
         "@react4j//third_party:jsinterop_base-j2cl",
-        "@react4j//third_party:jspecify-j2cl",
     ],
 )
 

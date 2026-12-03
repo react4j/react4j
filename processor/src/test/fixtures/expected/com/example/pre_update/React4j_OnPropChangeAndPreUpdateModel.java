@@ -129,8 +129,7 @@ abstract class React4j_OnPropChangeAndPreUpdateModel extends OnPropChangeAndPreU
 
     @Override
     public final @Nullable Object getSnapshotBeforeUpdate(
-        final JsPropertyMap<@Nullable Object> prevInputs,
-        final JsPropertyMap<@Nullable Object> prevState) {
+        final JsPropertyMap<@Nullable Object> prevInputs) {
       view.$$react4j$$_componentPreUpdate( prevInputs );
       return null;
     }

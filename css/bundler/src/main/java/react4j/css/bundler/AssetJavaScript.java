@@ -303,6 +303,10 @@ final class AssetJavaScript {
         return new JsonPrimitive(value).toString();
     }
 
+    private static final Pattern BUNDLED_MODULE = Pattern.compile(
+            "^//([^\\r\\n]+\\.impl\\.java\\.js)\\Rgoog\\.loadModule\\(function\\(exports\\) \\{'use strict';",
+            Pattern.MULTILINE);
+
     private record Input(int start, String code, JsonObject map, boolean assets) {}
 
     static MappedText finalizeBundle(
@@ -383,16 +387,16 @@ final class AssetJavaScript {
         // Closure BUNDLE preserves input bytes but emits no map. Compose the actual companion maps.
         var sections = new TreeMap<Integer, Input>();
         var modules = new HashMap<String, List<Integer>>();
-        var matcher = MODULE.matcher(javascript);
+        var moduleMatcher = MODULE.matcher(javascript);
         int modulePosition = javascript.indexOf("goog.module(");
         while (0 <= modulePosition) {
-            matcher.region(modulePosition, javascript.length());
-            boolean matched = matcher.lookingAt();
+            moduleMatcher.region(modulePosition, javascript.length());
+            boolean matched = moduleMatcher.lookingAt();
             if (matched) {
-                modules.computeIfAbsent(matcher.group(2), ignored -> new ArrayList<>())
+                modules.computeIfAbsent(moduleMatcher.group(2), ignored -> new ArrayList<>())
                         .add(modulePosition);
             }
-            modulePosition = javascript.indexOf("goog.module(", matched ? matcher.end() : modulePosition + 1);
+            modulePosition = javascript.indexOf("goog.module(", matched ? moduleMatcher.end() : modulePosition + 1);
         }
         var names = Stream.concat(
                         link.values().stream().map(CssLink.Value::source),
@@ -435,33 +439,54 @@ final class AssetJavaScript {
             if (start < 0) {
                 continue;
             }
-            var document = BindingSourceMap.read(input, Objects.requireNonNull(tree))
-                    .document()
-                    .deepCopy();
-            String root =
-                    document.has("sourceRoot") ? document.get("sourceRoot").getAsString() : "";
-            var sources = new JsonArray();
-            for (var item : document.getAsJsonArray("sources")) {
-                var java = Objects.requireNonNull(input.toAbsolutePath().getParent())
-                        .resolve(root)
-                        .resolve(item.getAsString())
-                        .normalize();
-                if (!java.startsWith(tree.toAbsolutePath().normalize())) {
-                    throw new IllegalArgumentException("Generated binding map leaves its declared tree: " + item);
-                }
-                sources.add(tree.toAbsolutePath()
-                        .normalize()
-                        .relativize(java)
-                        .toString()
-                        .replace('\\', '/'));
-            }
-            document.add("sources", sources);
-            document.remove("sourceRoot");
             boolean assets =
                     link.assets().stream().anyMatch(asset -> asset.source().equals(name));
-            sections.put(start, new Input(start, code, document, assets));
+            sections.put(start, new Input(start, code, moduleMap(input, Objects.requireNonNull(tree)), assets));
+        }
+        // Closure prefixes each J2CL module with its input path and inline module wrapper.
+        final var matcher = BUNDLED_MODULE.matcher(javascript);
+        while (matcher.find()) {
+            final int start = matcher.end();
+            if (sections.containsKey(start)) {
+                continue;
+            }
+            final var path = Path.of(matcher.group(1)).normalize();
+            for (var tree : trees) {
+                if (path.startsWith(tree)
+                        && Files.isRegularFile(path.resolveSibling(
+                                path.getFileName().toString().replace(".impl.java.js", ".js.map")))) {
+                    final var code = Files.readString(path);
+                    if (javascript.startsWith(code, start)) {
+                        sections.put(start, new Input(start, code, moduleMap(path, tree), false));
+                    }
+                    break;
+                }
+            }
         }
         return sections;
+    }
+
+    private static JsonObject moduleMap(Path input, Path tree) {
+        var document = BindingSourceMap.read(input, tree).document().deepCopy();
+        String root = document.has("sourceRoot") ? document.get("sourceRoot").getAsString() : "";
+        var sources = new JsonArray();
+        for (var item : document.getAsJsonArray("sources")) {
+            var java = Objects.requireNonNull(input.toAbsolutePath().getParent())
+                    .resolve(root)
+                    .resolve(item.getAsString())
+                    .normalize();
+            if (!java.startsWith(tree.toAbsolutePath().normalize())) {
+                throw new IllegalArgumentException("Generated binding map leaves its declared tree: " + item);
+            }
+            sources.add(tree.toAbsolutePath()
+                    .normalize()
+                    .relativize(java)
+                    .toString()
+                    .replace('\\', '/'));
+        }
+        document.add("sources", sources);
+        document.remove("sourceRoot");
+        return document;
     }
 
     private static JsonObject document(JsonArray sections) {

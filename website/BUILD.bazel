@@ -52,7 +52,7 @@ react4j_site(
     },
     docs = ["//docs:pages"],
     document = "document.html",
-    examples = "//doc-examples:java",
+    examples = "//doc-examples:j2cl",
     home = "home.html",
     layout = "layout.html",
     navigation = "navigation.txt",

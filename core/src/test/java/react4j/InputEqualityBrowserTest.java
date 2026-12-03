@@ -2,6 +2,7 @@ package react4j;
 
 import static react4j.webtesting.Checks.check;
 
+import arez.Arez;
 import arez.EqualityComparator;
 import arez.ObjectsDeepEqualsComparator;
 import arez.ObjectsEqualsComparator;
@@ -10,6 +11,9 @@ import arez.annotations.DefaultEqualityComparator;
 import arez.annotations.Memoize;
 import arez.annotations.Observable;
 import java.util.Objects;
+import jsinterop.annotations.JsFunction;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import react4j.annotations.Feature;
@@ -17,6 +21,7 @@ import react4j.annotations.Input;
 import react4j.annotations.OnInputChange;
 import react4j.annotations.Render;
 import react4j.annotations.View;
+import react4j.internal.NativeView;
 import react4j.webtesting.Browser;
 import react4j.webtesting.BrowserPromise;
 
@@ -41,7 +46,6 @@ final class InputEqualityBrowserTest {
         _multi = 0;
         RuntimeBrowserTest.render(
                 InputEqualityBrowserTest_ContentBuilder.values("one").tick(0), root);
-        // Debug-state storage can force another mount render.
         final var initialRenders = _renders;
         final String[] replacement = {"one"};
         RuntimeBrowserTest.render(
@@ -115,6 +119,56 @@ final class InputEqualityBrowserTest {
         RuntimeBrowserTest.render(null, root);
     }
 
+    static void diagnosticSnapshot(final Browser.Element root) {
+        if (!ReactConfig.isProductionEnvironment() && Arez.areSpiesEnabled()) {
+            final var previousSetting = React.shouldStoreDebugDataAsState();
+            ReactTestUtil.storeDebugDataAsState();
+            try {
+                final @Nullable NativeView[] captures = new NativeView[1];
+                final ViewRef ref = value -> captures[0] = value;
+                final var mount = (ReactElement) InputEqualityBrowserTest_ContentBuilder.values("diagnostic")
+                        .tick(0);
+                Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(mount).set("ref", ref);
+                final var before = _renders;
+                RuntimeBrowserTest.render(mount, root);
+                final var view = Objects.requireNonNull(captures[0]);
+                check(
+                        !Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(view).has("state"),
+                        "Generated adapter has no JavaScript state property");
+                final var first = Objects.requireNonNull(view.debugData());
+                check(first.has("Arez.id") && first.has("Arez.name"), "Snapshot contains Arez component identity");
+                check(hasDependency(first, "extra"), "Snapshot tracks the first observable");
+                check(before + 1 == _renders, "Mount snapshot does not request another render");
+                RuntimeBrowserTest.render(mount.dup().input("tick", 1), root);
+                final var next = Objects.requireNonNull(view.debugData());
+                check(
+                        !hasDependency(next, "extra") && hasDependency(next, "alternate"),
+                        "Update snapshot replaces obsolete dependencies");
+                check(before + 2 == _renders, "Update snapshot does not request another render");
+            } finally {
+                RuntimeBrowserTest.render(null, root);
+                if (!previousSetting) {
+                    ReactTestUtil.noStoreDebugDataAsState();
+                }
+            }
+        }
+    }
+
+    private static boolean hasDependency(final JsPropertyMap<@Nullable Object> snapshot, final String name) {
+        final boolean[] found = {false};
+        snapshot.forEach(key -> {
+            if (name.equals(key) || key.endsWith("." + name)) {
+                found[0] = true;
+            }
+        });
+        return found[0];
+    }
+
+    @JsFunction
+    private interface ViewRef {
+        void apply(@Nullable NativeView view);
+    }
+
     static BrowserPromise reactiveScenario(final Browser.Element root) {
         RuntimeBrowserTest.render(
                 InputEqualityBrowserTest_ContentBuilder.values("reactive").tick(0), root);
@@ -155,6 +209,11 @@ final class InputEqualityBrowserTest {
 
         abstract void setExtra(int value);
 
+        @Observable
+        abstract int getAlternate();
+
+        abstract void setAlternate(int value);
+
         @Action
         void changeExtra() {
             setExtra(getExtra() + 1);
@@ -163,7 +222,7 @@ final class InputEqualityBrowserTest {
         @Render
         ReactNode render() {
             _renders++;
-            return ReactNode.of(summary() + tick() + getExtra());
+            return ReactNode.of(summary() + tick() + (0 == tick() ? getExtra() : getAlternate()));
         }
 
         @OnInputChange

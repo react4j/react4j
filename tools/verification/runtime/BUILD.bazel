@@ -1,0 +1,74 @@
+load("@rules_closure//closure:defs.bzl", "closure_js_binary")
+load("//:defs.bzl", "browser_application", "css_bundle")
+
+css_bundle(
+    name = "styles",
+    testonly = True,
+    css = "index.css",
+    root = ":named_production_bundle",
+    source_map = "index.css.map",
+)
+
+browser_application(
+    name = "named_production",
+    testonly = True,
+    compilation_level = "ADVANCED",
+    defs = [
+        "--define=react4j.enable_view_names='true'",
+        "--define=react4j.minimize_input_keys='false'",
+    ],
+    entry_point = "react4j.todomvc.raw.AppEntry",
+    html = "//examples/todomvc:public/index.html",
+    runtime_mode = "production",
+    styles = {":styles": "css/index.css"},
+    deps = ["//examples/todomvc/raw:entry"],
+)
+
+closure_js_binary(
+    name = "upstream_renderer",
+    testonly = True,
+    compilation_level = "BUNDLE",
+    dependency_mode = "SORT_ONLY",
+    deps = [
+        "//:dom",
+        "//dom/src/test/java/react4j/dom:foreign_root_assertions",
+        "//reconciler/src/test/java/react4j/reconciler:browser_fiber_test_access",
+        "//reconciler/src/test/java/react4j/reconciler:browser_memory_renderer",
+    ],
+)
+
+closure_js_binary(
+    name = "upstream_memory_renderer",
+    testonly = True,
+    compilation_level = "BUNDLE",
+    dependency_mode = "SORT_ONLY",
+    deps = ["//reconciler/src/test/java/react4j/reconciler:memory_renderer"],
+)
+
+closure_js_binary(
+    name = "isolated_reconciler_tests",
+    testonly = True,
+    compilation_level = "BUNDLE",
+    dependency_mode = "SORT_ONLY",
+    deps = [":isolated_cases"],
+)
+
+alias(
+    name = "isolated_cases",
+    testonly = True,
+    actual = "//reconciler/src/test/js/react4j/testing:isolated_cases",
+)
+
+alias(
+    name = "reconciler_coverage",
+    testonly = True,
+    actual = "//reconciler/src/test/js/react4j/testing:reconciler_coverage",
+    visibility = ["//tools/verification/src/test/js/react4j/verification:__pkg__"],
+)
+
+alias(
+    name = "isolated_cases_test",
+    testonly = True,
+    actual = "//reconciler/src/test/js/react4j/testing:isolated_cases_test",
+    visibility = ["//:__pkg__"],
+)

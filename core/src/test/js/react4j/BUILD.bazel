@@ -6,7 +6,9 @@ package(default_visibility = ["//:__pkg__"])
 browser_test(
     name = "browser_tests",
     srcs = ["browser_test.js"],
+    defs = ['--define=arez.enable_spies="true"'],
     entry_point = "react4j.BrowserTest",
+    runtime_defines = {"arez.enable_spies": "true"},
     deps = ["//core/src/test/java/react4j:runtime_coverage"],
 )
 

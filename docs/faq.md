@@ -13,7 +13,7 @@ title: Frequently Asked Questions
 - [Arez Integration](#arez-integration)
   * [Which components should extend ReactArezComponent?](#which-components-should-extend-reactarezcomponent)
   * [Should components implement custom shouldComponentUpdate() method?](#should-components-implement-custom-shouldcomponentupdate-method)
-  * [Why is there an 'arez' key in component state?](#why-is-there-an-arez-key-in-component-state)
+  * [How can I inspect Arez render dependencies in DevTools?](#how-can-i-inspect-arez-render-dependencies-in-devtools)
   * [Why can't render methods update observable state?](#why-cant-render-methods-update-observable-state)
 
 <!-- tocstop -->
@@ -116,9 +116,9 @@ A reusable view can also accept ordinary input values from a tracking parent. Th
 
 The processor generates update handling for the view's inputs and tracking state. Keep the annotated lifecycle and input contracts as the source of that behavior; application code does not need an inherited `ReactArezComponent` implementation. See [Compared to React](compared_to_react.md#automatic-shouldcomponentupdate-lifecycle).
 
-### Why is there an 'arez' key in component state?
+### How can I inspect Arez render dependencies in DevTools?
 
-Generated tracking views can store debug information in React state when `react4j.store_debug_data_as_state` and Arez spies are enabled. The generated state includes component identity and render dependencies for inspection. This is a development aid; the optimized production defaults disable debug-state storage. The explicit mode definitions are in `tools/browser/rules.bzl`.
+The State section of React DevTools shows Arez component identity and render dependencies from the latest committed render. Enable Arez spies and set `react4j.store_debug_data_as_state` to `true` to collect this data. The development browser mode in `tools/browser/rules.bzl` enables the React4j setting by default.
 
 ### Why can't render methods update observable state?
 
@@ -127,7 +127,5 @@ read-write transactions. This is enforced in development mode and assertion fail
 to modify observable state in a read-only transaction. The `render()` method is deliberately wrapped in a read-only
 transaction.
 
-The main reason for this is to disallow a render triggering further renders and to stop potentially long render
-times as other observers react to changes in observable state. The underlying react library also considers this
-pattern a very bad idea conceptually and performance-wise and likewise blocks calling `setState()` from within
-the render method.
+Read-only transactions keep the render from scheduling follow-up work through observable changes. Perform
+observable writes in an Arez action, such as one called from an event handler.

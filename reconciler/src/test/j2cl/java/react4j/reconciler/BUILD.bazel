@@ -1,0 +1,7 @@
+exports_files(
+    [
+        "FixtureConsole.java",
+        "FixtureConsole.native.js",
+    ],
+    visibility = ["//reconciler/src/test/java/react4j/reconciler:__pkg__"],
+)

@@ -1,13 +1,11 @@
-load("@j2cl//build_defs:rules.bzl", "j2cl_library")
 load("@rules_closure//closure:defs.bzl", "closure_js_library")
-load("//third_party/java:rules.bzl", "java_library")
+load("//third_party/java:rules.bzl", "j2cl_library")
 load("//tools/browser:rules.bzl", "browser_application")
-load("//tools/release:release.bzl", "release_source_jar")
 
 package(default_visibility = ["//:__subpackages__"])
 
-java_library(
-    name = "java",
+j2cl_library(
+    name = "j2cl",
     srcs = [
         "//doc-examples/src/main/java/react4j/examples/arez:sources",
         "//doc-examples/src/main/java/react4j/examples/arez/best_practice/step1:sources",
@@ -25,22 +23,6 @@ java_library(
         "//:processor",
         "//third_party:arez_processor_plugin",
     ],
-    deps = [
-        "//:_core_java",
-        "//:_dom_java",
-    ],
-)
-
-release_source_jar(
-    name = "sources",
-    out = "examples-sources.jar",
-    java_targets = [":java"],
-)
-
-j2cl_library(
-    name = "j2cl",
-    srcs = [":sources"],
-    experimental_enable_jspecify_support_do_not_enable_without_jspecify_static_checking_or_you_might_cause_an_outage = True,
     deps = [
         "//:core",
         "//:dom",

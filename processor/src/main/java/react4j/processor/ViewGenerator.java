@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import javax.annotation.processing.ProcessingEnvironment;
-import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
@@ -24,12 +23,10 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
-import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.WildcardType;
 import org.realityforge.proton.GeneratorUtil;
 import org.realityforge.proton.MemberChecks;
-import org.realityforge.proton.ProcessorException;
 import org.realityforge.proton.SuppressWarningsUtil;
 
 @SuppressWarnings("Duplicates")
@@ -171,27 +168,16 @@ final class ViewGenerator {
 
         final AnnotationSpec suppression = SuppressWarningsUtil.maybeSuppressWarningsAnnotation(
                 descriptor.viewAccessesDeprecatedElements() ? "deprecation" : null,
-                descriptor.getInputs().stream()
-                                .anyMatch(input -> TypeKind.ARRAY
-                                                == input.getType().getKind()
-                                        && null != input.getEqualityComparator()
-                                        && Constants.OBJECTS_EQUALS_COMPARATOR_CLASSNAME.contentEquals(
-                                                input.getEqualityComparator().getQualifiedName()))
+                descriptor.getInputs().stream().anyMatch(InputEquality::requiresArrayEqualsSuppression)
                         ? "ArrayEquals"
                         : null);
         if (null != suppression) {
             builder.addAnnotation(suppression);
         }
         for (final var input : descriptor.getInputs()) {
-            if (input.hasCustomEqualityComparator()) {
-                builder.addField(FieldSpec.builder(
-                                ClassName.bestGuess(Constants.EQUALITY_COMPARATOR_CLASSNAME),
-                                InputEquality.field(input),
-                                Modifier.PRIVATE,
-                                Modifier.STATIC,
-                                Modifier.FINAL)
-                        .initializer("new $T()", ClassName.get(Objects.requireNonNull(input.getEqualityComparator())))
-                        .build());
+            final var field = InputEquality.comparatorField(input);
+            if (null != field) {
+                builder.addField(field);
             }
         }
         builder.addAnnotation(buildSuppressArezWarnings(descriptor));
@@ -226,15 +212,7 @@ final class ViewGenerator {
 
         for (final ScheduleRenderDescriptor element : descriptor.getScheduleRenderDescriptors()) {
             final var method = GeneratorUtil.overrideMethod(processingEnv, typeElement, element.getMethod());
-            if (element.skipShouldViewUpdate()) {
-                method.addStatement("$N.forceUpdate()", NATIVE_VIEW_FIELD);
-            } else {
-                method.addStatement(
-                        "$N.setState( $T.uncheckedCast( $T.of() ) )",
-                        NATIVE_VIEW_FIELD,
-                        JS_CLASSNAME,
-                        JS_PROPERTY_MAP_CLASSNAME);
-            }
+            method.addStatement("$N.requestRender( $L )", NATIVE_VIEW_FIELD, element.skipShouldViewUpdate());
             builder.addMethod(method.build());
         }
         if (descriptor.trackRender()) {
@@ -288,14 +266,11 @@ final class ViewGenerator {
         }
 
         if (descriptor.trackRender()) {
-            builder.addField(FieldSpec.builder(
-                            TypeName.BOOLEAN, FRAMEWORK_INTERNAL_PREFIX + "scheduledDebugStateUpdate", Modifier.PRIVATE)
-                    .build());
             builder.addMethod(buildOnRenderDepsChange(descriptor).build());
             builder.addMethod(buildGetRenderObserver(descriptor).build());
             builder.addMethod(buildGetComponentId().build());
             builder.addMethod(buildGetComponentName().build());
-            builder.addMethod(buildStoreDebugDataAsState().build());
+            builder.addMethod(buildPublishDebugData().build());
         }
 
         if (descriptor.shouldGenerateLiteLifecycle()) {
@@ -438,7 +413,7 @@ final class ViewGenerator {
             method.addCode(block.build());
         }
 
-        final var convertMethodName = getConverter(returnType, methodElement);
+        final var convertMethodName = InputValues.converter(returnType, methodElement);
         final var resultKind = methodElement.getReturnType().getKind();
         if (!resultKind.isPrimitive() && input.getNullness() == Nullability.Nullness.NULLABLE) {
             // Need to add a Nullable if it is not present as invariant path can return nulls.
@@ -467,25 +442,6 @@ final class ViewGenerator {
                     convertMethodName);
         }
         return method;
-    }
-
-    private static String getConverter(final TypeMirror type, final Element element) {
-        return switch (type.getKind()) {
-            case BOOLEAN -> "asBoolean";
-            case BYTE -> "asByte";
-            case CHAR -> "asChar";
-            case DOUBLE -> "asDouble";
-            case FLOAT -> "asFloat";
-            case INT -> "asInt";
-            case LONG -> "asLong";
-            case SHORT -> "asShort";
-            case TYPEVAR, ARRAY -> "cast";
-            case DECLARED ->
-                "java.lang.String".equals(((DeclaredType) type).asElement().toString()) ? "asString" : "cast";
-            default ->
-                throw new ProcessorException(
-                        "Return type of @Input method is not yet " + "handled. Type: " + type.getKind(), element);
-        };
     }
 
     private static MethodSpec.Builder buildInputObservableValueRefMethod(final InputDescriptor input) {
@@ -529,7 +485,7 @@ final class ViewGenerator {
                     sb.append(", ");
                 }
                 requireComma = true;
-                final var convertMethodName = getConverter(input.getType(), input.getElement());
+                final var convertMethodName = InputValues.converter(input.getType(), input.getElement());
                 final var resultKind = input.getType().getKind();
                 if (!resultKind.isPrimitive() && !input.isNonNull()) {
                     sb.append("$T.uncheckedCast( inputs.getAsAny( Inputs.$N ) )");
@@ -559,7 +515,7 @@ final class ViewGenerator {
             final var block = CodeBlock.builder();
             block.beginControlFlow(
                     "if ( $T.shouldStoreDebugDataAsState() && $T.areSpiesEnabled() )", REACT_CLASSNAME, AREZ_CLASSNAME);
-            block.addStatement("$N()", FRAMEWORK_INTERNAL_PREFIX + "storeDebugDataAsState");
+            block.addStatement("$N()", FRAMEWORK_INTERNAL_PREFIX + "publishDebugData");
             block.endControlFlow();
             method.addCode(block.build());
         }
@@ -693,7 +649,7 @@ final class ViewGenerator {
             final var block = CodeBlock.builder();
             block.beginControlFlow(
                     "if ( $T.shouldStoreDebugDataAsState() && $T.areSpiesEnabled() )", REACT_CLASSNAME, AREZ_CLASSNAME);
-            block.addStatement("$N()", FRAMEWORK_INTERNAL_PREFIX + "storeDebugDataAsState");
+            block.addStatement("$N()", FRAMEWORK_INTERNAL_PREFIX + "publishDebugData");
             block.endControlFlow();
             method.addCode(block.build());
         }
@@ -855,42 +811,22 @@ final class ViewGenerator {
                 .returns(OBSERVER_CLASSNAME);
     }
 
-    private static MethodSpec.Builder buildStoreDebugDataAsState() {
-        final var method = MethodSpec.methodBuilder(FRAMEWORK_INTERNAL_PREFIX + "storeDebugDataAsState")
+    private static MethodSpec.Builder buildPublishDebugData() {
+        final var method = MethodSpec.methodBuilder(FRAMEWORK_INTERNAL_PREFIX + "publishDebugData")
                 .addModifiers(Modifier.PRIVATE);
 
-        final var block = CodeBlock.builder();
-        final var flag = FRAMEWORK_INTERNAL_PREFIX + "scheduledDebugStateUpdate";
-        block.beginControlFlow("if ( $N )", flag);
-        block.addStatement("$N = false", flag);
-        block.nextControlFlow("else");
-        block.addStatement(
-                "final var newState = $T.<$T>uncheckedCast( $T.of() )",
+        method.addStatement(
+                "final var debugData = $T.<$T>uncheckedCast( $T.of() )",
                 JS_CLASSNAME,
                 JS_PROPERTY_MAP_T_OBJECT_CLASSNAME,
                 JS_PROPERTY_MAP_CLASSNAME);
-        // Present id as state. Useful to track when instance ids change.
-        block.addStatement("newState.set( $S, $N() )", "Arez.id", FRAMEWORK_INTERNAL_PREFIX + "getComponentId");
-        block.addStatement("newState.set( $S, $N() )", "Arez.name", FRAMEWORK_INTERNAL_PREFIX + "getComponentName");
-
-        block.addStatement(
-                "$T.collectDependencyDebugData( $N(), newState )",
+        method.addStatement("debugData.set( $S, $N() )", "Arez.id", FRAMEWORK_INTERNAL_PREFIX + "getComponentId");
+        method.addStatement("debugData.set( $S, $N() )", "Arez.name", FRAMEWORK_INTERNAL_PREFIX + "getComponentName");
+        method.addStatement(
+                "$T.collectDependencyDebugData( $N(), debugData )",
                 INTROSPECT_UTIL_CLASSNAME,
                 FRAMEWORK_INTERNAL_PREFIX + "getRenderObserver");
-
-        final var onUpdateBlock = CodeBlock.builder();
-        onUpdateBlock.beginControlFlow(
-                "if ( $T.prepareStateUpdate( newState, $N.state() ) )", INTROSPECT_UTIL_CLASSNAME, NATIVE_VIEW_FIELD);
-        onUpdateBlock.addStatement("$N.setState( newState )", NATIVE_VIEW_FIELD);
-        // Force an update so do not go through shouldComponentUpdate() as that would be wasted cycles.
-        onUpdateBlock.addStatement("$N.forceUpdate()", NATIVE_VIEW_FIELD);
-        onUpdateBlock.addStatement("$N = true", flag);
-        onUpdateBlock.endControlFlow();
-        block.add(onUpdateBlock.build());
-        block.endControlFlow();
-
-        method.addCode(block.build());
-
+        method.addStatement("$N.publishDebugData( debugData )", NATIVE_VIEW_FIELD);
         return method;
     }
 
@@ -901,15 +837,7 @@ final class ViewGenerator {
         final var outer = CodeBlock.builder();
         outer.beginControlFlow("if ( $T.IDLE == $N )", VIEW_STATE_CLASSNAME, STATE_FIELD);
         outer.addStatement("$N = $T.SCHEDULED", STATE_FIELD, VIEW_STATE_CLASSNAME);
-        if (descriptor.hasObservableInputs()) {
-            outer.addStatement(
-                    "$N.setState( $T.uncheckedCast( $T.of() ) )",
-                    NATIVE_VIEW_FIELD,
-                    JS_CLASSNAME,
-                    JS_PROPERTY_MAP_CLASSNAME);
-        } else {
-            outer.addStatement("$N.forceUpdate()", NATIVE_VIEW_FIELD);
-        }
+        outer.addStatement("$N.requestRender( $L )", NATIVE_VIEW_FIELD, !descriptor.hasObservableInputs());
         outer.endControlFlow();
         method.addCode(outer.build());
         return method;
@@ -980,7 +908,7 @@ final class ViewGenerator {
                 if (input.hasValidateMethod()) {
                     final var block = CodeBlock.builder();
                     block.beginControlFlow("if ( null != $N )", rawName);
-                    final var converter = getConverter(input.getType(), input.getElement());
+                    final var converter = InputValues.converter(input.getType(), input.getElement());
                     block.addStatement(
                             "final $L $N = $T.$N( $N )",
                             InputValues.convertedLocalType(input, converter),
@@ -1169,7 +1097,7 @@ final class ViewGenerator {
                     params.add(DISPOSABLE_CLASSNAME);
                     params.add(Objects.class);
                     params.add(input.getConstantName());
-                    params.add(getConverter(input.getType(), input.getElement()));
+                    params.add(InputValues.converter(input.getType(), input.getElement()));
                 }
             }
 
@@ -1186,38 +1114,11 @@ final class ViewGenerator {
                         .map(InputDescriptor::getName)
                         .toList();
                 for (final var input : descriptor.getConstructorInputs()) {
-                    final var localName = input.getName();
-                    final var convertMethodName = getConverter(input.getType(), input.getElement());
-                    if (!input.getType().getKind().isPrimitive()
-                            && input.getNullness() == Nullability.Nullness.NULLABLE) {
-                        final var extraction = CodeBlock.builder();
-                        extraction.addStatement("$T $N", input.getTypeName().withoutAnnotations(), localName);
-                        extraction.beginControlFlow("if ( $T.shouldCheckInvariants() )", REACT_CLASSNAME);
-                        var rawName = "raw$" + localName;
-                        while (constructorInputNames.contains(rawName)) {
-                            rawName += "$";
-                        }
-                        extraction.addStatement(
-                                "final var $N = inputs.getAsAny( Inputs.$N )", rawName, input.getConstantName());
-                        extraction.addStatement(
-                                "$N = null != $N ? $N.$N() : null", localName, rawName, rawName, convertMethodName);
-                        extraction.nextControlFlow("else");
-                        extraction.addStatement(
-                                "$N = $T.uncheckedCast( inputs.getAsAny( Inputs.$N ) )",
-                                localName,
-                                JS_CLASSNAME,
-                                input.getConstantName());
-                        extraction.endControlFlow();
-                        method.addCode(extraction.build());
-                    } else {
-                        method.addStatement(
-                                "final $L $N = $T.requireNonNull( inputs.getAsAny( Inputs.$N ) ).$N()",
-                                InputValues.convertedLocalType(input, convertMethodName),
-                                localName,
-                                Objects.class,
-                                input.getConstantName(),
-                                convertMethodName);
-                    }
+                    method.addCode(InputValues.constructorLocal(
+                            input,
+                            input.getName(),
+                            constructorInputNames,
+                            CodeBlock.of("inputs.getAsAny( Inputs.$N )", input.getConstantName())));
                 }
                 if (prefix.isEmpty()) {
                     final var statement = new StringBuilder("$N = new $T" + infix + "( this");
@@ -1369,8 +1270,6 @@ final class ViewGenerator {
                 .addModifiers(Modifier.FINAL, Modifier.PUBLIC)
                 .returns(Nullability.nullable(TypeName.get(Object.class)))
                 .addParameter(ParameterSpec.builder(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "prevInputs", Modifier.FINAL)
-                        .build())
-                .addParameter(ParameterSpec.builder(JS_PROPERTY_MAP_T_OBJECT_CLASSNAME, "prevState", Modifier.FINAL)
                         .build());
         if (descriptor.hasDisposableInput()) {
             final var block = CodeBlock.builder();

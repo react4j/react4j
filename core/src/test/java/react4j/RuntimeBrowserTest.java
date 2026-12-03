@@ -3,10 +3,15 @@ package react4j;
 import static react4j.webtesting.Checks.check;
 
 import arez.Arez;
+import java.util.Objects;
+import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsMethod;
+import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import react4j.dom.LegacyRenderSupport;
+import react4j.dom.ReactDOM;
 import react4j.internal.NativeView;
 import react4j.webtesting.Browser;
 import react4j.webtesting.BrowserPromise;
@@ -28,32 +33,42 @@ public final class RuntimeBrowserTest {
                             .equals(introspected),
                     "Introspection: " + introspected);
         }
-        RuntimeCoverageExample.stateUpdates();
         var root = Browser.append("div");
         try {
             InputEnhancerBrowserTest.run(root);
             ContextsTest.run(root);
+            ElementBrowserTest.run(root, ReactElement::isElement);
             BuildableBrowserTest.run(root);
             GeneratedBuildableBrowserTest.run(root);
             InputSemanticsBrowserTest.run(root);
             ArrayKeyBrowserTest.run(root);
             InputEqualityBrowserTest.run(root);
-            var element = RuntimeCoverageExample.element(component());
+            InputEqualityBrowserTest.diagnosticSnapshot(root);
+            final InputView[] mounted = new InputView[1];
+            var element = RuntimeCoverageExample.element(inputs -> {
+                final var view = new InputView(inputs);
+                mounted[0] = view;
+                return view;
+            });
             check(
                     "copy-key".equals(element.key())
                             && "copy".equals(element.inputs().get("label")),
                     "Element inputs/key");
             render(element, root);
-            check("copy:1".equals(root.getTextContent()), "View element rendering");
-            var view = view();
+            check("copy".equals(root.getTextContent()), "View element rendering");
+            var view = Objects.requireNonNull(mounted[0]);
             check(
-                    RuntimeCoverageExample.inputs(view) == props(view)
-                            && RuntimeCoverageExample.requireInputs(view) == props(view),
+                    RuntimeCoverageExample.inputs(view) == element.inputs()
+                            && RuntimeCoverageExample.requireInputs(view) == element.inputs(),
                     "Native inputs");
-            check(RuntimeCoverageExample.state(view) == state(view), "Native state");
-            RuntimeCoverageExample.updateState(view, JsPropertyMap.of("count", 2));
-            check("copy:2".equals(root.getTextContent()), "Native state update");
-            var empty = emptyView();
+            check(
+                    RuntimeCoverageExample.inputs(view) == viewProperties(view).get("props"),
+                    "Java and JS props identity");
+            for (final var method : new String[] {"render", "invalidate", "forceUpdate"}) {
+                check("function".equals(Js.typeof(viewProperties(view).get(method))), "JS view method " + method);
+            }
+            check("undefined".equals(Js.typeof(viewProperties(view).get("setState"))), "No JS state setter");
+            var empty = new InputView(null);
             check(null == RuntimeCoverageExample.inputs(empty), "Nullable native inputs");
             check(RuntimeCoverageExample.rejectsNullInputs(empty), "Required native inputs reject null");
             render(RuntimeCoverageExample.contextTree("provided"), root);
@@ -82,28 +97,27 @@ public final class RuntimeBrowserTest {
     }
 
     private static void cleanup(Browser.Element root) {
-        unmount(root);
+        ReactDOM.unmountComponentAtNode(root);
         root.remove();
     }
 
-    @JsMethod
-    private static native Object component();
+    static void render(@Nullable ReactNode element, Browser.Element root) {
+        LegacyRenderSupport.render(element, root);
+    }
 
-    @JsMethod
-    private static native NativeView view();
+    private static JsPropertyMap<@Nullable Object> viewProperties(NativeView view) {
+        return Js.uncheckedCast(view);
+    }
 
-    @JsMethod
-    private static native NativeView emptyView();
+    private static final class InputView extends NativeView {
+        @JsConstructor
+        InputView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
+            super(inputs);
+        }
 
-    @JsMethod
-    private static native JsPropertyMap<@Nullable Object> props(NativeView view);
-
-    @JsMethod
-    private static native JsPropertyMap<@Nullable Object> state(NativeView view);
-
-    @JsMethod
-    static native void render(@Nullable ReactNode element, Browser.Element root);
-
-    @JsMethod
-    private static native void unmount(Browser.Element root);
+        @Override
+        public ReactNode render() {
+            return ReactNode.of(Js.asString(requireInputs().get("label")));
+        }
+    }
 }

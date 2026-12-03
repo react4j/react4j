@@ -1,5 +1,5 @@
 load("@rules_closure//closure:defs.bzl", "closure_js_library")
-load("//tools/browser:java.bzl", "java_j2cl_library")
+load("//third_party/java:rules.bzl", "j2cl_library")
 
 package(default_visibility = [
     "//:__pkg__",
@@ -9,15 +9,11 @@ package(default_visibility = [
     "//tools/browser/src/test/js/react4j/browser:__pkg__",
 ])
 
-java_j2cl_library(
+j2cl_library(
     name = "utility_dependency",
     srcs = [
         "UtilityLibraryB.java",
         "package-info.java",
-    ],
-    java_deps = [
-        "//css/core",
-        "//css/examples/save-button/src/main/css/react4j/css/example:utility_inputs_java",
     ],
     plugins = ["//:css_processor"],
     deps = [
@@ -27,19 +23,12 @@ java_j2cl_library(
     ],
 )
 
-java_j2cl_library(
+j2cl_library(
     name = "browser",
     srcs = [
         "BrowserExample.java",
         "NativeExample.java",
         "package-info.java",
-    ],
-    java_deps = [
-        ":utility_dependency_java",
-        "//css/examples/save-button/src/main/css/react4j/css/example:utility_inputs_java",
-        "//css/core",
-        "//:_core_java",
-        "//:_dom_java",
     ],
     plugins = ["//:css_processor"],
     deps = [
@@ -53,15 +42,9 @@ java_j2cl_library(
     ],
 )
 
-java_j2cl_library(
+j2cl_library(
     name = "assets",
     srcs = ["AssetsExample.java"],
-    java_deps = [
-        ":browser_java",
-        "//css/core",
-        "//:_core_java",
-        "//:_dom_java",
-    ],
     plugins = ["//:css_processor"],
     deps = [
         ":browser",

@@ -35,22 +35,22 @@ abstract class React4j_MultiScheduleRenderComponent extends MultiScheduleRenderC
 
   @Override
   void myScheduleRender1() {
-    $$react4j$$_nativeView.forceUpdate();
+    $$react4j$$_nativeView.requestRender(true);
   }
 
   @Override
   void myScheduleRender2() {
-    $$react4j$$_nativeView.forceUpdate();
+    $$react4j$$_nativeView.requestRender(true);
   }
 
   @Override
   void myScheduleRender3() {
-    $$react4j$$_nativeView.setState(Js.uncheckedCast(JsPropertyMap.of()));
+    $$react4j$$_nativeView.requestRender(false);
   }
 
   @Override
   void myScheduleRender4() {
-    $$react4j$$_nativeView.setState(Js.uncheckedCast(JsPropertyMap.of()));
+    $$react4j$$_nativeView.requestRender(false);
   }
 
   private static ViewConstructorFunction getConstructorFunction() {

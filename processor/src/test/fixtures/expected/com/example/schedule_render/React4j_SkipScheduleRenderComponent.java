@@ -39,7 +39,7 @@ abstract class React4j_SkipScheduleRenderComponent extends SkipScheduleRenderCom
 
   @Override
   void myScheduleRender() {
-    $$react4j$$_nativeView.forceUpdate();
+    $$react4j$$_nativeView.requestRender( true );
   }
 
   private static ViewConstructorFunction getConstructorFunction() {

@@ -1,5 +1,4 @@
-load("@j2cl//build_defs:rules.bzl", "j2cl_library")
-load("//examples:checks.bzl", "JAVACOPTS")
+load("//third_party/java:rules.bzl", "j2cl_library")
 
 package(default_visibility = ["//:__subpackages__"])
 
@@ -14,10 +13,7 @@ j2cl_library(
         "Track.java",
         "package-info.java",
     ],
-    experimental_enable_jspecify_support_do_not_enable_without_jspecify_static_checking_or_you_might_cause_an_outage = True,
-    javacopts = JAVACOPTS,
     plugins = [
-        "@react4j//third_party:nullaway_plugin",
         "@react4j//third_party:arez_processor_plugin",
         "@react4j//third_party:sting_processor_plugin",
     ],
@@ -28,7 +24,6 @@ j2cl_library(
         "//examples/drumloop/src/main/java/react4j/drumloop/cache",
         "@react4j//:core",
         "@react4j//third_party:arez_core-j2cl",
-        "@react4j//third_party:jspecify-j2cl",
         "@react4j//third_party:sting_core-j2cl",
     ],
 )

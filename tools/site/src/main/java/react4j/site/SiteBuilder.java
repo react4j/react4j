@@ -19,6 +19,7 @@ import org.jspecify.annotations.NullMarked;
 
 @NullMarked
 final class SiteBuilder {
+    private static final String EXAMPLE_SOURCE_ROOT = "doc-examples/src/main/java/";
     private static final Pattern SLOT = Pattern.compile("\\{\\{([a-z_]+)}}");
 
     private SiteBuilder() {}
@@ -120,14 +121,18 @@ final class SiteBuilder {
         for (final var path : jars) {
             try (var jar = new JarFile(path.toFile())) {
                 for (final var entry : Collections.list(jar.entries())) {
-                    if (!entry.isDirectory() && entry.getName().endsWith(".java")) {
+                    final var pathInJar = entry.getName();
+                    if (!entry.isDirectory() && pathInJar.endsWith(".java")) {
+                        final var name = pathInJar.startsWith(EXAMPLE_SOURCE_ROOT)
+                                ? pathInJar.substring(EXAMPLE_SOURCE_ROOT.length())
+                                : pathInJar;
                         final String source;
                         try (var stream = jar.getInputStream(entry)) {
                             source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
                         }
-                        final var previous = sources.putIfAbsent(entry.getName(), source);
-                        if (previous != null && !previous.equals(source)) {
-                            throw new IOException("Conflicting example source: " + entry.getName());
+                        final var previous = sources.putIfAbsent(name, source);
+                        if (null != previous && !previous.equals(source)) {
+                            throw new IOException("Conflicting example source: " + name);
                         }
                     }
                 }

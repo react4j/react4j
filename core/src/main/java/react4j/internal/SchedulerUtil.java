@@ -23,7 +23,7 @@ public final class SchedulerUtil {
      * the lock in the micro-task immediately following the task that prompted the render. If this
      * is not done it is possible that Arez can re-trigger a view render when the scheduler is
      * triggered after the tracked render completes but before the render method has returned to the
-     * react runtime. This results in error message from react as a setState()/forceRender() was invoked
+     * react runtime. This results in error message from react as a render was requested
      * while still within a render() method.
      *
      * <p>NOTE: While render methods are read-only transactions, they can un-observe components with

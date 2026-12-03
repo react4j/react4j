@@ -16,3 +16,5 @@
   0008: Use a native renderable marker and finish ordinary builders at typed composition boundaries.
 * [Publish compiled native provider bindings](0009-publish-compiled-native-provider-bindings.md)
   0009: Export producer-checked binding state separately from Java headers and rebuild consumer name analysis.
+* [Run the same reconciler on the JVM and J2CL](0010-run-the-reconciler-on-the-jvm-and-j2cl.md)
+  0010: Exercise the browser work loop on the JVM with an in-memory host.

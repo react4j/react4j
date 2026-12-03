@@ -1,0 +1,2375 @@
+package react4j.reconciler;
+
+import static react4j.reconciler.Reconciler.*;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import jsinterop.base.Js;
+import jsinterop.base.JsPropertyMap;
+import org.jspecify.annotations.Nullable;
+import react4j.Context;
+import react4j.React;
+import react4j.ReactElement;
+import react4j.ReactNode;
+import react4j.Renderable;
+import react4j.internal.CurrentOwner;
+import react4j.internal.NativeView;
+import react4j.internal.OnComponentDidCatch;
+import react4j.internal.OnComponentDidMount;
+import react4j.internal.OnComponentDidUpdate;
+import react4j.internal.OnComponentWillUnmount;
+import react4j.internal.OnGetSnapshotBeforeUpdate;
+import react4j.internal.OnShouldComponentUpdate;
+import react4j.internal.RuntimeValues;
+import react4j.reconciler.CommitPhase.Effect;
+import react4j.reconciler.CommitPhase.HostAttach;
+import react4j.reconciler.CommitPhase.HostUpdate;
+import react4j.reconciler.CommitPhase.Placement;
+import react4j.reconciler.CommitPhase.TextUpdate;
+
+/** Mounted component state, render work, and its connection to the host tree. */
+final class Fiber implements CurrentOwner.ComponentStack, ReconcilerHost.HostFiber<Object, Object, Object> {
+    final RootWorkLoop root;
+    final @Nullable Fiber parent;
+    final Kind kind;
+    private final @Nullable Object _classType;
+    final Object type;
+    final @Nullable String key;
+    final boolean strict;
+    final boolean concurrentUpdates;
+    private final boolean profiled;
+    Fiber[] children = NO_CHILDREN;
+
+    // Initialize the reference slots before fibers specialize in a node kind.
+    @Nullable
+    ReactElement node = unset();
+
+    @Nullable
+    NativeView view = unset();
+
+    private @Nullable OnShouldComponentUpdate _viewPredicate = unset();
+
+    @Nullable
+    Object hostInstance = unset();
+
+    @Nullable
+    Object ref = unset();
+
+    private final Object _hostContainer;
+    final int _createdCommit;
+
+    @Nullable
+    Object _hostState;
+
+    private final @Nullable Object _portalState;
+
+    @Nullable
+    Object childHostContext = unset();
+
+    private @Nullable Object output = unset();
+
+    double actualDuration;
+    double actualStartTime;
+    double selfBaseDuration;
+    double treeBaseDuration;
+    boolean alive = true;
+    boolean _initialized;
+    private boolean _mounted;
+    private @Nullable Object _attachedRef = unset();
+    private @Nullable Object _insertedParent = unset();
+    private @Nullable ContextRead _contextReads;
+    private boolean _captured;
+    private @Nullable Object _suspension = unset();
+    private @Nullable ConcurrentSuspense _committedSuspension;
+    private @Nullable LegacySuspense _fallbackPending = unset();
+    private @Nullable LegacyReturn _legacyReturn;
+    private @Nullable LegacyReturn _legacyPrimary;
+    private boolean _legacyPing;
+    private boolean _retrySuspendedView;
+    private int _primaryCount;
+    int _index;
+    int _position;
+    private int _placementCommit;
+    private int _resetCommit;
+    int _visitedCommit;
+    private int _renderedCommit;
+    boolean _dirty;
+
+    @Nullable
+    Object _description = unset();
+
+    private @Nullable Scope _scope = unset();
+    private @Nullable Object _legacySource;
+    private @Nullable Object _maskedContext;
+    private @Nullable Scope _legacyChildren;
+
+    @Nullable
+    List<RenderFailure> _commitErrors = unset();
+
+    private boolean _preparingClass;
+    boolean _catchScheduled;
+    private @Nullable Scope _providedScope = unset();
+    private UserTiming.@Nullable Work _timingWork;
+    boolean _offscreenPending;
+    private @Nullable Object _persistentHiddenSource;
+    private @Nullable Object _persistentHiddenCopy;
+
+    Fiber(RootWorkLoop root, @Nullable Fiber parent, Kind kind, Object type, @Nullable String key) {
+        this.root = root;
+        this.parent = parent;
+        this.kind = kind;
+        _classType = Kind.VIEW == kind && "function".equals(RuntimeValues.typeof(type))
+                ? ClassComponent.classType(type)
+                : null;
+        this.type = type;
+        this.key = key;
+        _createdCommit = root._commitSequence;
+        concurrentUpdates =
+                React.ConcurrentMode == type || (null == parent ? root.concurrent : parent.concurrentUpdates);
+        strict = concurrentUpdates || null != parent && parent.strict || React.StrictMode == type;
+        profiled = React.Profiler == type && root.host.profilerEnabled() || null != parent && parent.profiled;
+        if (Kind.PORTAL == kind) {
+            _hostContainer = type;
+            _portalState = root.host.createPortalState(type);
+        } else {
+            _hostContainer = null == parent ? root.container : parent._hostContainer;
+            _portalState = null;
+        }
+        if (SEAL_FIBERS) {
+            // J2CL creates unset reference properties and its identity hash lazily.
+            _hostState = Js.uncheckedCast(Js.undefined());
+            _contextReads = Js.uncheckedCast(Js.undefined());
+            _committedSuspension = Js.uncheckedCast(Js.undefined());
+            _legacyReturn = Js.uncheckedCast(Js.undefined());
+            _legacyPrimary = Js.uncheckedCast(Js.undefined());
+            _legacySource = Js.uncheckedCast(Js.undefined());
+            _maskedContext = Js.uncheckedCast(Js.undefined());
+            _legacyChildren = Js.uncheckedCast(Js.undefined());
+            _timingWork = Js.uncheckedCast(Js.undefined());
+            _persistentHiddenSource = Js.uncheckedCast(Js.undefined());
+            _persistentHiddenCopy = Js.uncheckedCast(Js.undefined());
+            System.identityHashCode(this);
+            preventExtensions(this);
+        }
+    }
+
+    @Nullable
+    Object publicInstance() {
+        return switch (kind) {
+            case VIEW -> null == view || isFunctionComponent(view) ? null : view;
+            case PORTAL -> _portalState;
+            case HOST -> null == hostInstance ? null : root.host.publicHostInstance(hostInstance);
+            default -> hostInstance;
+        };
+    }
+
+    @Nullable
+    Object devToolsText() {
+        return _description;
+    }
+
+    void reconcileChildren(@Nullable Object next, @Nullable Scope scope, Completion complete) {
+        ChildReconciler.reconcile(this, next, scope, complete);
+    }
+
+    void reuse(
+            Fiber child,
+            Object next,
+            int index,
+            int position,
+            boolean place,
+            @Nullable Scope scope,
+            Completion complete) {
+        if (tracksLegacyReturns()) {
+            child.advanceLegacyReturn(_legacyReturn);
+        }
+        final var undo = root._renderUndo;
+        if (null != undo) {
+            undo.add(child.checkpoint());
+        }
+        child._index = index;
+        child._position = position;
+        if (place && (_initialized || Kind.ROOT == kind || Kind.PORTAL == kind)) {
+            child._placementCommit = root._commitSequence;
+        }
+        if (asynchronousRender()) {
+            prepareChild(child, next, scope, complete);
+        } else if (child.canReuse(next, scope)) {
+            child.queuePlacement();
+            complete.finish(null);
+        } else {
+            child.update(next, scope, complete);
+        }
+    }
+
+    private void prepareChild(Fiber child, Object next, @Nullable Scope scope, Completion complete) {
+        root._nextStep = () -> child.update(next, scope, complete);
+    }
+
+    private void invalidateLegacy() {
+        invalidateLegacy(_legacyReturn);
+    }
+
+    private void invalidateLegacy(@Nullable LegacyReturn source) {
+        _catchScheduled = true;
+        if (_preparingClass) {
+            return;
+        }
+        if (null == source) {
+            markDirty();
+        } else {
+            for (var link = source; null != link; link = link.parent) {
+                link.dirty = true;
+            }
+            // Deferred updates can keep a child dirty after the boundary has bailed out.
+            for (var fiber = this; null != fiber; fiber = fiber.parent) {
+                fiber._dirty = true;
+            }
+        }
+        root.enqueue(null);
+    }
+
+    boolean tracksLegacyReturns() {
+        return null != _legacyReturn || (React.Suspense == type && !root.concurrent);
+    }
+
+    boolean asynchronousRender() {
+        return null != root._renderUndo;
+    }
+
+    private void advanceLegacyReturn(@Nullable LegacyReturn nextParent) {
+        final var current = _legacyReturn;
+        final LegacyReturn next;
+        if (null == current) {
+            next = new LegacyReturn();
+        } else if (null == current.alternate) {
+            next = new LegacyReturn();
+            current.alternate = next;
+            next.alternate = current;
+        } else {
+            next = current.alternate;
+        }
+        next.parent = nextParent;
+        _legacyReturn = next;
+    }
+
+    void markDirty() {
+        final var undo = root._renderUndo;
+        if (null == undo) {
+            for (var fiber = this; null != fiber && !fiber._dirty; fiber = fiber.parent) {
+                fiber._dirty = true;
+            }
+        } else {
+            // Suspense rollback can restore a dirty descendant beneath a clean boundary.
+            for (var fiber = this; null != fiber; fiber = fiber.parent) {
+                if (!fiber._dirty) {
+                    fiber.rememberClean(undo);
+                    fiber._dirty = true;
+                }
+            }
+        }
+    }
+
+    private void rememberClean(List<Runnable> undo) {
+        undo.add(() -> _dirty = false);
+    }
+
+    private boolean canReuse(@Nullable Object next, @Nullable Scope scope) {
+        return _initialized
+                && canReuseInScope(scope)
+                && RuntimeValues.same(_description, next)
+                && !(React.Profiler == type && profiled && null != parent && parent.performedWork());
+    }
+
+    static boolean hasMarker(@Nullable Object type, Object marker) {
+        return null != type
+                && "object".equals(RuntimeValues.typeof(type))
+                && RuntimeValues.same(RuntimeValues.properties(type).get("$$typeof"), marker);
+    }
+
+    private static Object contextOf(Object descriptor) {
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            if (descriptor instanceof Context.Provider<?> provider) {
+                return provider.context();
+            }
+            if (descriptor instanceof Context.Consumer<?> consumer) {
+                return consumer.context();
+            }
+        }
+        final var context = RuntimeValues.properties(descriptor).get("_context");
+        return null == context ? descriptor : context;
+    }
+
+    @Nullable
+    Object readContext(Object context, @Nullable Object observed) {
+        final int bits = Boolean.FALSE.equals(observed)
+                ? 0
+                : "number".equals(RuntimeValues.typeof(observed))
+                        ? RuntimeValues.coerceToInt(observed)
+                        : ALL_CONTEXT_BITS;
+        if (0 != bits) {
+            _contextReads = new ContextRead(context, bits, _contextReads);
+        }
+        return contextValue(context);
+    }
+
+    private @Nullable Object contextValue(Object context) {
+        final var provider = Scope.find(_scope, context);
+        if (null != provider) {
+            return provider.value();
+        }
+        return !RuntimeValues.IS_JAVASCRIPT && context instanceof Context<?> typed
+                ? typed.defaultValue()
+                : RuntimeValues.properties(context).get("_currentValue");
+    }
+
+    private boolean contextChanged(@Nullable Scope previous, @Nullable Scope next) {
+        for (var read = _contextReads; null != read; read = read.next) {
+            final var a = Scope.find(previous, read.context);
+            final var b = Scope.find(next, read.context);
+            if (a != b
+                    && (null == b || (b.changedBits() & read.bits) != 0)
+                    && (null == a || null == b || !RuntimeValues.sameValue(a.value(), b.value()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int changedBits(Object context, @Nullable Scope previous, @Nullable Object value) {
+        if (null == previous) {
+            return ALL_CONTEXT_BITS;
+        }
+        if (RuntimeValues.sameValue(previous.value(), value)) {
+            return 0;
+        }
+        final var calculate = RuntimeValues.properties(context).get("_calculateChangedBits");
+        if (null == calculate) {
+            return ALL_CONTEXT_BITS;
+        }
+        final var bits = RuntimeValues.IS_JAVASCRIPT
+                ? Js.<ChangedBits>uncheckedCast(calculate).calculate(previous.value(), value)
+                : ((Number) Objects.requireNonNull(
+                                ClassInvocation.apply(calculate, null, new Object[] {previous.value(), value})))
+                        .doubleValue();
+        if (DEVELOPMENT && (bits < 0 || bits > ALL_CONTEXT_BITS || Math.floor(bits) != bits)) {
+            consoleError("Warning: calculateChangedBits: Expected the return value to be a 31-bit integer. Instead"
+                    + " received: "
+                    + RuntimeValues.text(bits) + RenderFailure.stackFrom(this));
+        }
+        return RuntimeValues.coerceToInt(bits);
+    }
+
+    boolean canReuseInScope(@Nullable Scope scope) {
+        return !_dirty && !_retrySuspendedView && _scope == scope;
+    }
+
+    private void visitCommittedChildren(@Nullable Scope scope) {
+        RenderFailure failure = null;
+        for (final var child : children) {
+            if (tracksLegacyReturns()) {
+                child.advanceLegacyReturn(_legacyReturn);
+            }
+            final var description = child._description;
+            if (!child.canReuse(description, scope)) {
+                child.update(Objects.requireNonNull(description), scope, root._saveResult);
+                failure = RenderFailure.combine(failure, root._resultFailure);
+            }
+        }
+        root.saveResult(failure);
+    }
+
+    void update(Object next, @Nullable Scope scope, Completion complete) {
+        if (asynchronousRender() && canReuse(next, scope)) {
+            queuePlacement();
+            complete.finish(null);
+            return;
+        }
+        _selfDuration = 0;
+        _discardedDuration = 0;
+        final var dirty = _dirty;
+        final var sameScope = _scope == scope;
+        final var contextChanged = !sameScope && contextChanged(_scope, scope);
+        final var refreshChildren = dirty || !sameScope;
+        _dirty = false;
+        _description = next;
+        _scope = scope;
+        if (profiling()) {
+            _visitedCommit = root._commitSequence;
+            actualStartTime = root.now();
+        }
+        final var oldNode = node;
+        final var mounting = !_initialized;
+        // Changed inputs or scope need matching. Suspense and concurrent work can own uncommitted children.
+        final var walkChildren = dirty
+                && sameScope
+                && oldNode == next
+                && !mounting
+                && !_retrySuspendedView
+                && !asynchronousRender()
+                && null == root._legacySuspense;
+        try {
+            if (Kind.VIEW == kind) {
+                final var element = Js.<ReactElement>uncheckedCast(next);
+                node = element;
+                if ("function".equals(RuntimeValues.typeof(type))) {
+                    if (mounting || oldNode != element) {
+                        startViewTiming(mounting);
+                    }
+                    updateView(
+                            element,
+                            oldNode,
+                            scope,
+                            dirty,
+                            refreshChildren,
+                            contextChanged,
+                            walkChildren,
+                            mounting,
+                            complete);
+                } else {
+                    updateWrappedView(element, oldNode, scope, contextChanged, mounting, complete);
+                }
+            } else if (Kind.HOST == kind) {
+                final var element = Js.<ReactElement>uncheckedCast(next);
+                node = element;
+                if (walkChildren) {
+                    visitCommittedChildren(scope);
+                    finishHost(element, null, false, 0, scope, complete, root._resultFailure);
+                } else {
+                    prepareHost(element, oldNode, scope, mounting, complete);
+                }
+            } else {
+                updateOther(next, oldNode, scope, sameScope, contextChanged, mounting, complete);
+            }
+        } catch (Throwable error) {
+            finishUpdate(
+                    error instanceof RenderFailure failure ? failure : new RenderFailure(this, error), scope, complete);
+            return;
+        }
+    }
+
+    private void updateOther(
+            Object next,
+            @Nullable ReactElement oldNode,
+            @Nullable Scope scope,
+            boolean sameScope,
+            boolean contextChanged,
+            boolean mounting,
+            Completion complete) {
+        node = switch (kind) {
+            case PROVIDER, CONSUMER -> Js.uncheckedCast(next);
+            case FRAGMENT -> ReactElement.isElement(next) ? Js.uncheckedCast(next) : null;
+            default -> null;
+        };
+        final Completion finish = failure -> finishUpdate(failure, scope, complete);
+        switch (kind) {
+            case TEXT -> {
+                final var text = RuntimeValues.text(next);
+                final var host = root.host;
+                final var instance = hostInstance;
+                if (null == instance) {
+                    hostInstance = host.createText(this, host.mountParent(_hostContainer), text);
+                } else if (!host.textMatches(instance, text)) {
+                    if (null != root.persistence) {
+                        hostInstance = host.createText(this, host.mountParent(_hostContainer), text);
+                    } else {
+                        root.effects.mutations.add(new TextUpdate(this, instance, text));
+                    }
+                }
+            }
+            case PORTAL -> {
+                final var portal = Js.<Portal>uncheckedCast(next);
+                reconcileChildren(portal.children, scope, failure -> {
+                    if (null == failure && null != root.persistence) {
+                        root.effects.mutations.add(new Effect(this, this::publishPersistentChildren));
+                    }
+                    finish.finish(failure);
+                });
+                return;
+            }
+            case FRAGMENT -> {
+                final var element = node;
+                if (DEVELOPMENT && React.Fragment == type && null != element) {
+                    ChildReconciler.validateFragmentProps(this, element);
+                }
+                if (React.Suspense == type && null != element) {
+                    startTiming("Suspense", mounting);
+                    reconcileSuspense(element.inputs(), scope, sameScope && oldNode == element, finish);
+                } else if (React.Profiler == type && null != element) {
+                    startTiming("Profiler", mounting);
+                    if (profiled) {
+                        reconcileProfiler(element.inputs(), scope, mounting, finish);
+                    } else {
+                        reconcileChildren(element.inputs().get("children"), scope, finish);
+                    }
+                } else {
+                    reconcileChildren(null == element ? next : element.inputs().get("children"), scope, finish);
+                }
+                return;
+            }
+            case PROVIDER -> {
+                final var element = Objects.requireNonNull(node);
+                final var context = contextOf(type);
+                if (DEVELOPMENT) {
+                    final var record = RuntimeValues.properties(context);
+                    final var slot = root.host.isPrimaryRenderer() ? "_currentRenderer" : "_currentRenderer2";
+                    final var renderer = record.get(slot);
+                    if (null != renderer && renderer != RENDERER_ID) {
+                        consoleError("Warning: Detected multiple renderers concurrently rendering the same context"
+                                + " provider. This is currently unsupported.");
+                    }
+                    record.set(slot, RENDERER_ID);
+                }
+                final var inputs = element.inputs();
+                if (DEVELOPMENT) {
+                    PropTypeValidator.check(
+                            ClassComponent.properties(type).get("propTypes"),
+                            inputs,
+                            "prop",
+                            "Context.Provider",
+                            () -> RenderFailure.stackFrom(this));
+                }
+                final var value = inputs.get("value");
+                var provided = _providedScope;
+                if (null == provided
+                        || provided.parent() != scope
+                        || !RuntimeValues.sameValue(value, provided.value())) {
+                    provided = new Scope(scope, context, value, changedBits(context, provided, value));
+                    _providedScope = provided;
+                }
+                reconcileChildren(inputs.get("children"), provided, finish);
+                return;
+            }
+            case CONSUMER -> {
+                final var element = Objects.requireNonNull(node);
+                if (DEVELOPMENT
+                        && !_warnedDirectConsumer
+                        && type == contextOf(type)
+                        && type != ClassComponent.properties(type).get("Consumer")) {
+                    _warnedDirectConsumer = true;
+                    consoleError("Warning: Rendering <Context> directly is not supported and will be removed in a"
+                            + " future major release. Did you mean to render <Context.Consumer> instead?"
+                            + RenderFailure.stackFrom(this));
+                }
+                if (oldNode != element || contextChanged) {
+                    _contextReads = null;
+                    final var value =
+                            readContext(contextOf(type), element.inputs().get("unstable_observedBits"));
+                    if (!"function".equals(RuntimeValues.typeof(element.inputs().get("children")))) {
+                        if (DEVELOPMENT) {
+                            consoleError("Warning: A context consumer was rendered with multiple children, or a child"
+                                    + " that isn't a function."
+                                    + RenderFailure.stackFrom(this));
+                        }
+                        throw new IllegalArgumentException("render is not a function");
+                    }
+                    final var consumer = Js.<Context.ConsumerRenderFunction<@Nullable Object>>uncheckedCast(
+                            Objects.requireNonNull(element.inputs().get("children")));
+                    final var owner = CurrentOwner.swap(this);
+                    final var previousPhase = swapRenderPhase(true);
+                    try {
+                        output = Renderable.toReactNode(consumer.render(value));
+                    } finally {
+                        swapRenderPhase(previousPhase);
+                        CurrentOwner.swap(owner);
+                    }
+                }
+                recordDurations(mounting, elapsedTime());
+                reconcileChildren(output, scope, finish);
+                return;
+            }
+            case ROOT, VIEW, HOST -> throw new IllegalStateException("Unexpected fiber kind " + kind);
+        }
+        finish.finish(null);
+    }
+
+    private void finishUpdate(@Nullable RenderFailure failure, @Nullable Scope scope, Completion complete) {
+        if (null != failure) {
+            finishTiming(null);
+            if (failure.source != this) {
+                updateDurations(_selfDuration + _discardedDuration);
+                complete.finish(failure);
+                return;
+            }
+            if (!failure.isSuspension()) {
+                root._renderErrored = true;
+                complete.finish(failure);
+                return;
+            }
+            final var suspense = root._legacySuspense;
+            if (null == suspense) {
+                root._renderErrored |= !root._concurrentSuspense;
+                if (root._concurrentSuspense) {
+                    try {
+                        root.observeWakeable(Objects.requireNonNull(failure.thrown()));
+                    } catch (Throwable error) {
+                        root._renderErrored = true;
+                        complete.finish(new RenderFailure(this, error));
+                        return;
+                    }
+                }
+                complete.finish(
+                        root._concurrentSuspense
+                                ? failure
+                                : new RenderFailure(
+                                        this,
+                                        new IllegalStateException(
+                                                "An update was suspended, but no placeholder UI was provided.")));
+                return;
+            }
+            suspense.failures.add(failure);
+            _renderedCommit = 0;
+            _retrySuspendedView = true;
+            if (!_mounted && null != view) {
+                view.detach();
+                view = null;
+                _viewPredicate = null;
+            }
+            reconcileChildren(null, scope, complete);
+            return;
+        }
+        if (Kind.HOST != kind) {
+            queuePlacement();
+        }
+        finishReady(complete);
+    }
+
+    private void updateWrappedView(
+            ReactElement element,
+            @Nullable ReactElement previous,
+            @Nullable Scope scope,
+            boolean contextChanged,
+            boolean mounting,
+            Completion complete) {
+        final var descriptor = RuntimeValues.properties(type);
+        final var marker = null == type ? null : descriptor.get("$$typeof");
+        if (React.Lazy == marker) {
+            if (previous != element || null == output) {
+                output = retarget(element, resolveLazy(descriptor));
+            }
+        } else if (React.Memo == marker) {
+            if (previous != element || null == output) {
+                final var wrapped = retarget(element, Objects.requireNonNull(descriptor.get("type")));
+                final var last = Js.<@Nullable ReactElement>uncheckedCast(output);
+                if (null == last || !memoMatches(descriptor, last, wrapped)) {
+                    output = wrapped;
+                }
+            }
+        } else if (React.ForwardRef == marker) {
+            if (previous != element || contextChanged || _retrySuspendedView) {
+                final var renderType = Objects.requireNonNull(descriptor.get("render"));
+                final var renderName = RenderFailure.frameName(renderType);
+                startTiming(null == renderName ? "ForwardRef" : "ForwardRef(" + renderName + ")", mounting);
+                final var target = Objects.requireNonNull(type);
+                final var inputs = withDefaultProps(element.inputs(), target);
+                if (DEVELOPMENT) {
+                    checkForwardRefProps(element, target, inputs, () -> RenderFailure.stackFrom(this));
+                }
+                final var owner = CurrentOwner.swap(this);
+                final var previousPhase = swapRenderPhase(true);
+                try {
+                    _renderedCommit = root._commitSequence;
+                    _contextReads = null;
+                    output = RuntimeValues.IS_JAVASCRIPT
+                            ? Js.<RefRender>uncheckedCast(renderType).render(inputs, element.ref())
+                            : ClassInvocation.apply(renderType, null, new Object[] {inputs, element.ref()});
+                } finally {
+                    swapRenderPhase(previousPhase);
+                    CurrentOwner.swap(owner);
+                }
+            }
+        } else {
+            final var tag = null == type ? RuntimeValues.text(type) : RuntimeValues.typeof(type);
+            var message =
+                    "Element type is invalid: expected a string (for built-in components) or a class/function (for"
+                            + " composite components) but got: "
+                            + tag + ".";
+            if (DEVELOPMENT) {
+                if ("undefined".equals(tag)
+                        || null != type && "object".equals(tag) && 0 == RuntimeValues.objectKeys(type).length) {
+                    message += " You likely forgot to export your component from the file it's defined in, or you"
+                            + " might have mixed up default and named imports.";
+                }
+                final var owner = RenderFailure.ownerName(this, element);
+                if (!"A component".equals(owner)) {
+                    message += "\n\nCheck the render method of `" + owner + "`.";
+                }
+            }
+            throwRenderError(message);
+            return;
+        }
+        _retrySuspendedView = false;
+        recordDurations(mounting, elapsedTime());
+        reconcileChildren(output, scope, failure -> finishUpdate(failure, scope, complete));
+    }
+
+    private static boolean memoMatches(
+            JsPropertyMap<@Nullable Object> descriptor, ReactElement previous, ReactElement next) {
+        final var compare = descriptor.get("compare");
+        return RuntimeValues.same(previous.ref(), next.ref())
+                && (null == compare
+                        ? shallowEqual(previous.inputs(), next.inputs())
+                        : RuntimeValues.IS_JAVASCRIPT
+                                ? Js.<PropsComparison>uncheckedCast(compare).equal(previous.inputs(), next.inputs())
+                                : Boolean.TRUE.equals(ClassInvocation.apply(
+                                        compare, null, new Object[] {previous.inputs(), next.inputs()})));
+    }
+
+    private void finishReady(Completion complete) {
+        finishTiming(null);
+        _initialized = true;
+        updateDurations(_selfDuration + _discardedDuration);
+        complete.finish(null);
+    }
+
+    private double _selfDuration;
+    private double _discardedDuration;
+
+    private String timingName() {
+        final var name = RenderFailure.frameName(type);
+        return null == name ? "Unknown" : name;
+    }
+
+    private void startViewTiming(boolean mounting) {
+        if (null != root.timing) {
+            startTiming(timingName(), mounting);
+        }
+    }
+
+    private void startTiming(String name, boolean mounting) {
+        final var timing = root.timing;
+        if (null != timing && (null == _timingWork || !_timingWork.active())) {
+            _timingWork = timing.startWork(name, mounting);
+        }
+    }
+
+    private void finishTiming(@Nullable String warning) {
+        final var work = _timingWork;
+        final var timing = root.timing;
+        if (null != timing && null != work) {
+            _timingWork = null;
+            timing.finishWork(work, warning);
+        }
+    }
+
+    UserTiming.@Nullable Phase startPhase(String name) {
+        final var timing = root.timing;
+        return null == timing ? null : timing.startPhase(timingName(), name);
+    }
+
+    void finishPhase(UserTiming.@Nullable Phase phase) {
+        final var timing = root.timing;
+        if (null != timing && null != phase) {
+            timing.finishPhase(phase);
+        }
+    }
+
+    private void runPhase(String name, Task action) {
+        final var phase = startPhase(name);
+        try {
+            action.run();
+        } finally {
+            finishPhase(phase);
+        }
+    }
+
+    private boolean shouldUpdate(OnShouldComponentUpdate predicate, JsPropertyMap<@Nullable Object> inputs) {
+        if (null == root.timing) {
+            return predicate.shouldComponentUpdate(inputs);
+        }
+        final var phase = startPhase("shouldComponentUpdate");
+        try {
+            return predicate.shouldComponentUpdate(inputs);
+        } finally {
+            finishPhase(phase);
+        }
+    }
+
+    private boolean shouldUpdateClass(NativeView component, Object method, JsPropertyMap<@Nullable Object> inputs) {
+        final var phase = startPhase("shouldComponentUpdate");
+        try {
+            // Raw JavaScript lifecycle hooks keep context and snapshots in their existing argument slots.
+            final var result = ClassComponent.apply(method, component, new Object[] {inputs, null, _maskedContext});
+            if (DEVELOPMENT && "undefined".equals(RuntimeValues.typeof(result))) {
+                consoleError("Warning: " + ClassComponent.name(Objects.requireNonNull(_classType))
+                        + ".shouldComponentUpdate(): Returned undefined instead of a boolean value."
+                        + " Make sure to return true or false.");
+            }
+            return RuntimeValues.truthy(result);
+        } finally {
+            finishPhase(phase);
+        }
+    }
+
+    private void prepareHost(
+            ReactElement element,
+            @Nullable ReactElement oldNode,
+            @Nullable Scope scope,
+            boolean mounting,
+            Completion complete) {
+        final var plan = root.host.planHost(this, element, oldNode, mounting);
+        if (mounting) {
+            childHostContext = plan.childContext();
+        }
+        if (plan.resetContent()) {
+            _resetCommit = root._commitSequence;
+        }
+        final var duration = elapsedTime();
+        if (plan.reconcileChildren()) {
+            final var content = element.inputs().get("children");
+            if (null != content
+                    && concurrentUpdates
+                    && asynchronousRender()
+                    && root._activeExpiration < OFFSCREEN_EXPIRATION_MS
+                    && root.host.deferHiddenChildren(element)) {
+                root.effects.mutations.add(new Effect(this, () -> root.queueOffscreen(this)));
+                finishHost(element, plan, mounting, duration, scope, complete, null);
+            } else if (asynchronousRender()) {
+                reconcileChildren(
+                        content,
+                        scope,
+                        failure -> finishHost(element, plan, mounting, duration, scope, complete, failure));
+            } else {
+                reconcileChildren(content, scope, root._saveResult);
+                finishHost(element, plan, mounting, duration, scope, complete, root._resultFailure);
+            }
+        } else {
+            if (0 != children.length) {
+                queueDeletions(children);
+                children = NO_CHILDREN;
+            }
+            finishHost(element, plan, mounting, duration, scope, complete, null);
+        }
+    }
+
+    private void finishHost(
+            ReactElement element,
+            ReconcilerHost.@Nullable HostPlan<Object> plan,
+            boolean mounting,
+            double duration,
+            @Nullable Scope scope,
+            Completion complete,
+            @Nullable RenderFailure failure) {
+        if (null != failure) {
+            finishUpdate(failure, scope, complete);
+            return;
+        }
+        if (mounting) {
+            final var started = profileTime();
+            try {
+                mountHost(element, Objects.requireNonNull(plan));
+            } catch (Throwable error) {
+                finishUpdate(new RenderFailure(this, error), scope, complete);
+                return;
+            }
+            duration += profileTime() - started;
+        }
+        final var persistence = root.persistence;
+        final var update = null != plan && plan.hasUpdate() ? plan : null;
+        if (!mounting && null != persistence) {
+            refreshPersistentInstance(persistence, element, null != update);
+        }
+        final var instance = Objects.requireNonNull(hostInstance);
+        if (null != plan && plan.needsMountEffect()) {
+            root.effects.layout.add(new Effect(this, () -> root.host.commitMount(instance)));
+        }
+        final var nextRef = elementRef(element);
+        final var detach = ref != nextRef && changeRef(nextRef, instance);
+        if (null != persistence) {
+            if (detach) {
+                root.effects.mutations.add(new Effect(this, this::detachRef));
+            }
+        } else if (null != update || detach || _resetCommit == root._commitSequence) {
+            root.effects.mutations.add(new HostUpdate(this, update, detach, _placementCommit == root._commitSequence));
+        } else {
+            queuePlacement();
+        }
+        recordDurations(mounting, duration);
+        finishUpdate(null, scope, complete);
+    }
+
+    private void mountHost(ReactElement element, ReconcilerHost.HostPlan<Object> plan) {
+        final var host = root.host;
+        final var container = host.mountParent(_hostContainer);
+        final var instance = host.createElement(this, container, element, plan);
+        final var persistence = root.persistence;
+        if (null == persistence) {
+            appendInitialChildren(instance);
+        } else {
+            persistence.replaceChildren(instance, persistentChildren());
+        }
+        _hostState = host.initializeElement(instance, element, plan);
+        hostInstance = instance;
+        root.effects.mutations.add(new HostAttach(this, container));
+    }
+
+    @Override
+    public Object type() {
+        return type;
+    }
+
+    @Override
+    public ReconcilerHost.@Nullable HostFiber<Object, Object, Object> parentHost() {
+        for (var current = parent; null != current; current = current.parent) {
+            if (Kind.HOST == current.kind || Kind.ROOT == current.kind || Kind.PORTAL == current.kind) {
+                return current;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Object hostContainer() {
+        return _hostContainer;
+    }
+
+    @Override
+    public boolean isHostElement() {
+        return Kind.HOST == kind;
+    }
+
+    @Override
+    public @Nullable Object hostElement() {
+        return Kind.HOST == kind ? hostInstance : null;
+    }
+
+    @Override
+    public @Nullable Object childHostContext() {
+        return childHostContext;
+    }
+
+    @Override
+    public String hostStack() {
+        return RenderFailure.stackFrom(this);
+    }
+
+    @Override
+    public String hostOwnerName(ReactElement element) {
+        return RenderFailure.ownerName(this, element);
+    }
+
+    private void recordDurations(boolean mounting, double duration) {
+        _selfDuration = duration;
+        if (mounting || 0 != duration) {
+            selfBaseDuration = duration;
+        }
+    }
+
+    private void attachUpdater(final NativeView component) {
+        if (concurrentUpdates) {
+            attachConcurrentUpdater(component);
+        } else {
+            final var source = _legacyReturn;
+            component.attachLegacy(() -> {
+                warnOnRenderUpdate(component);
+                invalidateLegacy(source);
+            });
+        }
+    }
+
+    private void attachConcurrentUpdater(final NativeView component) {
+        component.attach(update -> {
+            warnOnRenderUpdate(component);
+            _catchScheduled = true;
+            final var urgent =
+                    RootWorkLoop.urgentUpdate() || !WorkScheduler.isDeferred() && !_committing && root._activeUrgent;
+            final var expiration =
+                    !urgent && withinHiddenHost() ? OFFSCREEN_EXPIRATION_MS : root.updateExpiration(urgent);
+            component.enqueueConcurrentUpdate(update, expiration);
+            if (_preparingClass) {
+                return;
+            }
+            root.update(
+                    () -> {
+                        if (alive && component == view) {
+                            markDirty();
+                        }
+                    },
+                    expiration,
+                    urgent);
+        });
+    }
+
+    private boolean withinHiddenHost() {
+        for (var ancestor = parent; null != ancestor; ancestor = ancestor.parent) {
+            if (Kind.HOST == ancestor.kind
+                    && null != ancestor.node
+                    && ancestor.concurrentUpdates
+                    && root.host.deferHiddenChildren(ancestor.node)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void updateView(
+            ReactElement element,
+            @Nullable ReactElement oldNode,
+            @Nullable Scope scope,
+            boolean dirty,
+            boolean refreshChildren,
+            boolean contextChanged,
+            boolean walkChildren,
+            boolean mounting,
+            Completion complete) {
+        final var inputs = element.inputs();
+        final var existing = view;
+        final var previousInputs = null == existing ? null : existing.inputs();
+        final var predicate = _viewPredicate;
+        final var classType = _classType;
+        if (DEVELOPMENT && null != classType) {
+            PropTypeValidator.checkElement(element, classType, () -> RenderFailure.stackFrom(this));
+        }
+        final var contextType =
+                null == classType ? null : ClassComponent.properties(classType).get("contextType");
+        final var function = null != classType
+                && Boolean.TRUE.equals(ClassComponent.properties(type).get("functionComponent"));
+        final var replayClass = null != classType
+                && replayRenderPhase()
+                && (!function || null != existing && !isFunctionComponent(existing));
+        final var classContext = !function && null != contextType && "object".equals(RuntimeValues.typeof(contextType))
+                ? contextType
+                : null;
+        final var legacy = null == classType ? null : Scope.find(scope, ClassComponent.LEGACY_CONTEXT);
+        final Object source = null == legacy ? ClassComponent.EMPTY_CONTEXT : Objects.requireNonNull(legacy.value());
+        final var legacyChanged =
+                null == classContext && null != classType && null != existing && source != _legacySource;
+        final var previousContext = _maskedContext;
+        if (null != classContext) {
+            _maskedContext = contextValue(classContext);
+        } else if (null != classType && source != _legacySource) {
+            _legacySource = source;
+            _maskedContext = ClassComponent.mask(classType, source);
+            if (DEVELOPMENT) {
+                PropTypeValidator.check(
+                        ClassComponent.properties(classType).get("contextTypes"),
+                        _maskedContext,
+                        "context",
+                        ClassComponent.name(classType),
+                        () -> RenderFailure.stackFrom(this));
+            }
+        }
+        final boolean clean = !refreshChildren && !_retrySuspendedView;
+        if (null != existing
+                && clean
+                && (oldNode == element || null == classType && null != predicate && !shouldUpdate(predicate, inputs))) {
+            existing.updateInputs(inputs);
+            finishSkippedView(element, existing, complete);
+            return;
+        }
+        final NativeView component;
+        if (null == existing) {
+            final var owner = CurrentOwner.swap(null);
+            final var constructing = _constructingFiber;
+            _constructingFiber = this;
+            try {
+                if (!RuntimeValues.IS_JAVASCRIPT) {
+                    if (replayClass) {
+                        ClassInvocation.apply(type, null, new Object[] {inputs, _maskedContext});
+                    }
+                    component = (NativeView) Objects.requireNonNull(
+                            ClassInvocation.apply(type, null, new Object[] {inputs, _maskedContext}));
+                } else if (null == classType) {
+                    component = NativeView.construct(type, inputs);
+                } else {
+                    final var constructor = Js.<ContextConstructor>uncheckedCast(type);
+                    if (replayClass) {
+                        constructor.construct(inputs, _maskedContext);
+                    }
+                    component = constructor.construct(inputs, _maskedContext);
+                }
+            } finally {
+                _constructingFiber = constructing;
+                CurrentOwner.swap(owner);
+            }
+        } else {
+            component = existing;
+        }
+        if (null == existing) {
+            view = component;
+            _viewPredicate = component instanceof OnShouldComponentUpdate shouldUpdate ? shouldUpdate : null;
+            attachUpdater(component);
+        }
+        final boolean oldHooks = null != classType && !(component instanceof OnGetSnapshotBeforeUpdate);
+        if (DEVELOPMENT && null != classType && null == existing) {
+            ClassComponent.warnMount(classType, component, inputs);
+            ClassComponent.warnContextType(
+                    classType,
+                    contextType,
+                    function,
+                    !RuntimeValues.IS_JAVASCRIPT && contextType instanceof Context<?>
+                            || hasMarker(contextType, CONTEXT_TYPE));
+            if (root.host.warnDeprecatedLifecycles()) {
+                if (null == root._deprecations) {
+                    root._deprecations = new ClassComponent.Deprecations();
+                }
+                root._deprecations.record(classType, component);
+            }
+            if (strict) {
+                if (null == root._warnings) {
+                    root._warnings = new LinkedHashMap<>();
+                }
+                root._warnings
+                        .computeIfAbsent(strictRoot(), ignored -> new ClassComponent.Warnings())
+                        .record(
+                                classType,
+                                component,
+                                Objects.requireNonNullElse(RenderFailure.frameName(type), "Component"));
+            }
+        }
+        final var receive = null != existing && (previousInputs != inputs || previousContext != _maskedContext);
+        if (oldHooks && null != classType && (null == existing || receive)) {
+            _preparingClass = true;
+            try {
+                if (null == existing) {
+                    ClassComponent.before(this, component, "componentWillMount");
+                } else {
+                    ClassComponent.before(this, component, "componentWillReceiveProps", inputs, _maskedContext);
+                }
+            } finally {
+                _preparingClass = false;
+            }
+        }
+        final var readQueue = dirty || oldHooks && (null == existing || receive);
+        final var prepared = readQueue && concurrentUpdates && asynchronousRender()
+                ? component.prepareConcurrentUpdate(root._activeExpiration)
+                : null;
+        final var update = null != prepared ? prepared.update() : readQueue ? component.takeLegacyUpdate() : null;
+        if (null != prepared) {
+            root.effects.mutations.add(new Effect(this, prepared.commit()::run));
+        }
+        final boolean invalidated = null != update && update.invalidated();
+        final boolean force = contextChanged || null != update && update.force();
+        final boolean retry = _retrySuspendedView;
+        _retrySuspendedView = false;
+        final var callbacks = null == update ? null : update.callbacks();
+        final boolean changed =
+                null == existing || oldNode != element || invalidated || force || retry || legacyChanged;
+        final var commitErrors = _commitErrors;
+        _commitErrors = null;
+        if (changed) {
+            startViewTiming(mounting);
+        }
+        final var shouldUpdate = null == classType ? null : ClassComponent.method(component, "shouldComponentUpdate");
+        final boolean render = changed
+                && (null == commitErrors || invalidated || oldNode != element || contextChanged)
+                && (null == existing
+                        || force
+                        || retry
+                        || (null != shouldUpdate
+                                ? shouldUpdateClass(component, shouldUpdate, inputs)
+                                : null != classType && ClassComponent.isPure(classType)
+                                        ? invalidated || !shallowEqual(previousInputs, inputs)
+                                        : clean || null == predicate || shouldUpdate(predicate, inputs)));
+        if (render && oldHooks && null != existing) {
+            ClassComponent.before(this, component, "componentWillUpdate", inputs, null, _maskedContext);
+        }
+        component.updateInputs(inputs);
+        if (null != classType) {
+            ClassComponent.properties(component).set("context", _maskedContext);
+        }
+        if (null != commitErrors) {
+            queueDeletions(children);
+            children = NO_CHILDREN;
+            output = null;
+        } else if (render) {
+            final var replay = DEVELOPMENT && root.host.replayFailedRender() ? component.checkpoint() : null;
+            try {
+                renderView(component, classContext);
+            } catch (Throwable error) {
+                final var failure = new RenderFailure(this, error);
+                updateDurations(elapsedTime());
+                if (null != replay && !failure.isSuspension()) {
+                    replayFailedView(component, classContext, replay);
+                }
+                // A legacy suspension can retain the applied update for retry.
+                if (null != existing
+                        && (!(root._concurrentSuspense || null != root._legacySuspense) || !failure.isSuspension())) {
+                    component.updateInputs(Objects.requireNonNull(previousInputs));
+                }
+                finishUpdate(failure, scope, complete);
+                return;
+            }
+        } else if (_captured || !refreshChildren || legacyChanged && !dirty && !contextChanged) {
+            queueUpdateCallbacks(callbacks);
+            finishSkippedView(element, component, complete);
+            return;
+        }
+        final var functionView = function && isFunctionComponent(component);
+        if (DEVELOPMENT && functionView && null == existing && null != classType) {
+            ClassComponent.warnFunctionType(classType);
+        }
+        final var childContextTypes =
+                null == classType ? null : ClassComponent.properties(classType).get("childContextTypes");
+        if (!functionView && null != classType && null != childContextTypes) {
+            final var provide = ClassComponent.method(component, "getChildContext");
+            if (null != provide && render) {
+                final var phase = startPhase("getChildContext");
+                final var previousReadingChildContext = _readingChildContext;
+                _readingChildContext = DEVELOPMENT;
+                try {
+                    final var supplied = ClassComponent.apply(provide, component, new Object[0]);
+                    if (null != supplied && "object".equals(RuntimeValues.typeof(supplied))) {
+                        final var keys = ClassComponent.properties(childContextTypes);
+                        for (final var key : RuntimeValues.objectKeys(supplied)) {
+                            if (!keys.has(key)) {
+                                throwRenderError(ClassComponent.name(classType)
+                                        + ".getChildContext(): key \"" + key
+                                        + "\" is not defined in childContextTypes.");
+                            }
+                        }
+                    }
+                    if (DEVELOPMENT) {
+                        PropTypeValidator.check(
+                                childContextTypes,
+                                supplied,
+                                "child context",
+                                ClassComponent.name(classType),
+                                () -> RenderFailure.stackFrom(this));
+                    }
+                    final var value = ClassComponent.merge(RuntimeValues.properties(), source, supplied);
+                    _legacyChildren = new Scope(scope, ClassComponent.LEGACY_CONTEXT, value, ALL_CONTEXT_BITS);
+                } finally {
+                    _readingChildContext = previousReadingChildContext;
+                    finishPhase(phase);
+                }
+            } else if (DEVELOPMENT && render) {
+                ClassComponent.warnMissingChildContext(classType);
+            }
+        }
+        finishView(
+                element,
+                component,
+                null == existing,
+                render,
+                walkChildren && !changed && null == commitErrors,
+                previousInputs,
+                null != _legacyChildren ? _legacyChildren : scope,
+                mounting,
+                callbacks,
+                commitErrors,
+                complete);
+    }
+
+    private void queueUpdateCallbacks(@Nullable List<NativeView.UpdateCallback> callbacks) {
+        if (null != callbacks) {
+            root.effects.layout.add(new Effect(this, () -> callbacks.forEach(NativeView.UpdateCallback::run)));
+        }
+    }
+
+    private void finishSkippedView(ReactElement element, NativeView component, Completion complete) {
+        reconcileRef(elementRef(element), component);
+        queuePlacement();
+        finishReady(complete);
+    }
+
+    void initializeModuleComponent(NativeView component) {
+        ClassComponent.properties(component).set("moduleComponent", true);
+        if (!(component instanceof OnGetSnapshotBeforeUpdate)) {
+            final var previousPhase = swapRenderPhase(false);
+            _preparingClass = true;
+            try {
+                ClassComponent.before(this, component, "componentWillMount");
+            } finally {
+                _preparingClass = false;
+                swapRenderPhase(previousPhase);
+            }
+        }
+    }
+
+    private void replayFailedView(NativeView component, @Nullable Object classContext, Runnable checkpoint) {
+        final var previousOutput = output;
+        checkpoint.run();
+        try {
+            renderView(component, classContext);
+        } catch (Throwable ignored) {
+            // Boundary delivery reports the original failure.
+        } finally {
+            output = previousOutput;
+            checkpoint.run();
+        }
+    }
+
+    private void renderView(NativeView component, @Nullable Object classContext) {
+        _renderedCommit = root._commitSequence;
+        _captured = false;
+        _contextReads = null == classContext ? null : new ContextRead(classContext, ALL_CONTEXT_BITS, null);
+        output = renderOwned(component);
+        if (replayRenderPhase() && !isFunctionComponent(component)) {
+            renderOwned(component);
+        }
+    }
+
+    private Fiber strictRoot() {
+        var boundary = this;
+        while (null != boundary.parent && boundary.parent.strict) {
+            boundary = boundary.parent;
+        }
+        return boundary;
+    }
+
+    private boolean replayRenderPhase() {
+        return DEVELOPMENT
+                && (strict && root.host.strictReplay() || null != _classType && root.host.replayOutsideStrictMode());
+    }
+
+    private void finishView(
+            ReactElement element,
+            NativeView component,
+            boolean newView,
+            boolean render,
+            boolean walkChildren,
+            @Nullable JsPropertyMap<@Nullable Object> previousInputs,
+            @Nullable Scope scope,
+            boolean mounting,
+            @Nullable List<NativeView.UpdateCallback> callbacks,
+            @Nullable List<RenderFailure> commitErrors,
+            Completion complete) {
+        recordDurations(mounting, render ? elapsedTime() : 0);
+        final var snapshots = root.effects.snapshots.size();
+        final var mutations = root.effects.mutations.size();
+        final var effects = root.effects.layout.size();
+        final Completion finish = failure -> {
+            if (null == failure) {
+                completeView(
+                        element,
+                        component,
+                        newView,
+                        render,
+                        previousInputs,
+                        scope,
+                        callbacks,
+                        complete,
+                        commitErrors,
+                        null);
+                return;
+            }
+            final var catcher = component instanceof OnComponentDidCatch hook ? hook : null;
+            if (_captured || failure.isSuspension() || null == catcher || FAILED_ERROR_BOUNDARIES.contains(this)) {
+                finishUpdate(failure, scope, complete);
+                return;
+            }
+            finishTiming("An error was thrown inside this error boundary");
+            startViewTiming(mounting);
+            root.effects
+                    .snapshots
+                    .subList(snapshots, root.effects.snapshots.size())
+                    .clear();
+            root.effects.layout.subList(effects, root.effects.layout.size()).clear();
+            if (profiling()) {
+                for (final var child : children) {
+                    _discardedDuration += child.actualDuration();
+                }
+            }
+            _captured = true;
+            output = null;
+            // Preserve deletions for children already removed from the tree.
+            // Dispose the remaining children before their queued mutations can run.
+            queueDeletions(children, mutations);
+            children = NO_CHILDREN;
+            completeView(
+                    element,
+                    component,
+                    newView,
+                    render,
+                    previousInputs,
+                    scope,
+                    callbacks,
+                    complete,
+                    commitErrors,
+                    () -> reportCapture(failure, catcher));
+        };
+        if (walkChildren) {
+            visitCommittedChildren(scope);
+            finish.finish(root._resultFailure);
+        } else {
+            reconcileChildren(output, scope, finish);
+        }
+    }
+
+    private void queueUpdateEffects(NativeView component, JsPropertyMap<@Nullable Object> previousInputs) {
+        final var classType = _classType;
+        final var didUpdate = null == classType ? null : ClassComponent.method(component, "componentDidUpdate");
+        final var snapshot = component instanceof OnGetSnapshotBeforeUpdate hook ? hook : null;
+        final var captured = null == didUpdate || null == snapshot ? null : new SnapshotValue();
+        if (null != snapshot) {
+            final var classSnapshot =
+                    null == classType ? null : ClassComponent.method(component, "getSnapshotBeforeUpdate");
+            root.effects.snapshots.add(new Effect(
+                    this,
+                    () -> runPhase("getSnapshotBeforeUpdate", () -> {
+                        final var result = null != classSnapshot
+                                ? ClassComponent.apply(classSnapshot, component, new Object[] {previousInputs, null})
+                                : snapshot.getSnapshotBeforeUpdate(previousInputs);
+                        if (null != captured) {
+                            captured.value = result;
+                        }
+                        if (DEVELOPMENT && null != classType && "undefined".equals(RuntimeValues.typeof(result))) {
+                            ClassComponent.warnUndefinedSnapshot(classType);
+                        }
+                    })));
+        }
+        if (null != didUpdate) {
+            root.effects.layout.add(new Effect(
+                    this,
+                    () -> runPhase(
+                            "componentDidUpdate",
+                            () -> ClassComponent.apply(didUpdate, component, new Object[] {
+                                previousInputs, null, null == captured ? RuntimeValues.undefined() : captured.value
+                            }))));
+        } else if (component instanceof OnComponentDidUpdate lifecycle) {
+            root.effects.layout.add(new Effect(
+                    this, () -> runPhase("componentDidUpdate", () -> lifecycle.componentDidUpdate(previousInputs))));
+        }
+    }
+
+    private static final class SnapshotValue {
+        private @Nullable Object value = unset();
+    }
+
+    private void completeView(
+            ReactElement element,
+            NativeView component,
+            boolean newView,
+            boolean render,
+            @Nullable JsPropertyMap<@Nullable Object> previousInputs,
+            @Nullable Scope scope,
+            @Nullable List<NativeView.UpdateCallback> callbacks,
+            Completion complete,
+            @Nullable List<RenderFailure> commitErrors,
+            @Nullable Task onError) {
+        if (newView) {
+            root.effects.mutations.add(new Effect(this, () -> _mounted = true));
+            if (component instanceof OnComponentDidMount lifecycle) {
+                root.effects.layout.add(
+                        new Effect(this, () -> runPhase("componentDidMount", lifecycle::componentDidMount)));
+            }
+        } else if (render) {
+            queueUpdateEffects(component, Objects.requireNonNull(previousInputs));
+        }
+        if (null != commitErrors) {
+            final var catcher = component instanceof OnComponentDidCatch hook ? hook : null;
+            for (final var error : commitErrors) {
+                root.effects.layout.add(new Effect(this, () -> reportCapture(error, catcher)));
+            }
+        }
+        if (null != onError) {
+            root.effects.layout.add(new Effect(this, onError));
+        }
+        queueUpdateCallbacks(callbacks);
+        reconcileRef(elementRef(element), component);
+        finishUpdate(null, scope, complete);
+    }
+
+    private @Nullable ReactNode renderOwned(NativeView component) {
+        final var owner = CurrentOwner.swap(this);
+        final var previousPhase = swapRenderPhase(true);
+        try {
+            final var result = component.render();
+            if ("undefined".equals(RuntimeValues.typeof(result))
+                    && (isFunctionComponent(component)
+                            || Boolean.TRUE.equals(
+                                    ClassComponent.properties(type).get("rawRenderResult")))) {
+                if (DEVELOPMENT && !isFunctionComponent(component)) {
+                    final var method = ClassComponent.method(component, "render");
+                    if (null != method
+                            && Boolean.TRUE.equals(
+                                    ClassComponent.properties(method).get("_isMockFunction"))) {
+                        return null;
+                    }
+                }
+                final var name = Objects.requireNonNullElse(RenderFailure.frameName(type), "Component");
+                throw new IllegalStateException(name
+                        + "(...): Nothing was returned from render. This usually means a return statement is"
+                        + " missing. Or, to render nothing, return null.");
+            }
+            return result;
+        } finally {
+            swapRenderPhase(previousPhase);
+            CurrentOwner.swap(owner);
+        }
+    }
+
+    private static boolean swapRenderPhase(boolean phase) {
+        final var previous = _renderPhase;
+        if (DEVELOPMENT) {
+            _renderPhase = phase;
+        }
+        return previous;
+    }
+
+    private void warnOnRenderUpdate(NativeView component) {
+        if (DEVELOPMENT && _readingChildContext) {
+            if (!_warnedChildContextUpdate) {
+                _warnedChildContextUpdate = true;
+                consoleError("Warning: Cannot request a render inside getChildContext()");
+            }
+        } else if (DEVELOPMENT && _renderPhase && !_warnedRenderUpdate && !isFunctionComponent(component)) {
+            _warnedRenderUpdate = true;
+            consoleError("Warning: Cannot request a render from within a render method.");
+        }
+    }
+
+    private void reconcileProfiler(
+            JsPropertyMap<@Nullable Object> inputs, @Nullable Scope scope, boolean mounting, Completion complete) {
+        final var id = inputs.get("id");
+        final var callback = inputs.get("onRender");
+        if (DEVELOPMENT
+                && mounting
+                && (!"string".equals(RuntimeValues.typeof(id)) || !"function".equals(RuntimeValues.typeof(callback)))) {
+            consoleError("Warning: Profiler must specify an \"id\" string and \"onRender\" function as props");
+        }
+        reconcileChildren(inputs.get("children"), scope, failure -> {
+            if (null == failure) {
+                final var phase = mounting ? "mount" : "update";
+                root.effects.layout.add(new Effect(this, () -> reportProfile(callback, id, phase)));
+            }
+            complete.finish(failure);
+        });
+    }
+
+    private void reportProfile(@Nullable Object callback, @Nullable Object id, String phase) {
+        if (!"function".equals(RuntimeValues.typeof(callback))) {
+            throw new IllegalArgumentException("onRender is not a function");
+        }
+        final var interactions = root._activeProfilerInteractions;
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            ClassInvocation.apply(Objects.requireNonNull(callback), null, new Object[] {
+                id, phase, actualDuration, treeBaseDuration, actualStartTime, root._profilerCommitTime, interactions
+            });
+        } else if (null == interactions) {
+            Js.<ProfileReport>uncheckedCast(callback)
+                    .report(id, phase, actualDuration, treeBaseDuration, actualStartTime, root._profilerCommitTime);
+        } else {
+            Js.<TracingProfileReport>uncheckedCast(callback)
+                    .report(
+                            id,
+                            phase,
+                            actualDuration,
+                            treeBaseDuration,
+                            actualStartTime,
+                            root._profilerCommitTime,
+                            interactions);
+        }
+    }
+
+    private void reconcileSuspense(
+            JsPropertyMap<@Nullable Object> inputs,
+            @Nullable Scope scope,
+            boolean sameInputsAndScope,
+            Completion complete) {
+        if ("undefined".equals(RuntimeValues.typeof(RuntimeValues.get(inputs, "fallback")))) {
+            final var previous = children;
+            final var suspended = null != _suspension;
+            final var fallback = suspended ? sliceChildren(previous, _primaryCount, previous.length) : NO_CHILDREN;
+            if (suspended) {
+                children = sliceChildren(previous, 0, _primaryCount);
+            }
+            reconcileChildren(inputs.get("children"), scope, failure -> {
+                if (null == failure) {
+                    completePrimary(fallback);
+                } else {
+                    queueDeletions(fallback);
+                }
+                complete.finish(failure);
+            });
+            return;
+        }
+        if (!root.concurrent) {
+            reconcileLegacySuspense(inputs, scope, sameInputsAndScope, complete);
+            return;
+        }
+        final var previousSuspension = null == _suspension ? null : (ConcurrentSuspense) _suspension;
+        final var suspended = null != previousSuspension;
+        final var previous = children;
+        final var primary = suspended ? sliceChildren(previous, 0, _primaryCount) : previous;
+        final var fallback = suspended ? sliceChildren(previous, _primaryCount, previous.length) : NO_CHILDREN;
+        final var undo = Objects.requireNonNull(root._renderUndo);
+        final var checkpoint = undo.size();
+        final var deadline = root._fallbackDeadline;
+        final var snapshots = root.effects.snapshots.size();
+        final var mutations = root.effects.mutations.size();
+        final var effects = root.effects.layout.size();
+        children = primary;
+        final var outer = root._concurrentSuspense;
+        root._concurrentSuspense = true;
+        reconcileChildren(inputs.get("children"), scope, failure -> {
+            root._concurrentSuspense = outer;
+            if (null == failure) {
+                completePrimary(fallback);
+                complete.finish(null);
+                return;
+            }
+            if (!failure.isSuspension()) {
+                queueDeletions(fallback);
+                complete.finish(failure);
+                return;
+            }
+            finishTiming("Rendering was suspended");
+            startTiming("Suspense", !_initialized);
+            // Rollback can discard the nodes of inner boundaries that do not provide a fallback.
+            final var nextDeadline = suspended ? deadline : Math.max(deadline, fallbackDeadline(failure));
+            rollback(undo, checkpoint);
+            root._fallbackDeadline = nextDeadline;
+            // Discard speculative primary effects because rollback can leave their Fibers mounted.
+            root.effects
+                    .snapshots
+                    .subList(snapshots, root.effects.snapshots.size())
+                    .clear();
+            root.effects
+                    .mutations
+                    .subList(mutations, root.effects.mutations.size())
+                    .clear();
+            root.effects.layout.subList(effects, root.effects.layout.size()).clear();
+            final var thenables = new LinkedHashSet<Object>();
+            failure.collectThenables(thenables);
+            if (null == previousSuspension || !thenables.equals(previousSuspension.thenables)) {
+                final var suspension = new ConcurrentSuspense(
+                        thenables, null == previousSuspension ? -1 : previousSuspension.committedAt);
+                _suspension = suspension;
+                root.effects.mutations.add(new Effect(this, () -> commitSuspension(suspension)));
+            }
+            if (suspended) {
+                children = previous;
+                root.effects.mutations.add(new Effect(this, () -> root._heldFallbacks.add(this)));
+                complete.finish(null);
+            } else {
+                showFallback(inputs, scope, primary, fallback, false, complete);
+            }
+        });
+    }
+
+    private double fallbackDeadline(RenderFailure failure) {
+        final var expiration = root._activeUrgent ? INTERACTIVE_EXPIRATION_MS : NORMAL_EXPIRATION_MS;
+        final var expiresAt = root._renderStarted + expiration;
+        var delay = Double.POSITIVE_INFINITY;
+        var start = root._renderStarted - (NORMAL_EXPIRATION_MS - expiration);
+        for (var boundary = failure.source.parent; null != boundary; boundary = boundary.parent) {
+            if (React.Suspense == boundary.type && null != boundary.node) {
+                if (boundary._suspension instanceof ConcurrentSuspense suspense && 0 <= suspense.committedAt) {
+                    start = suspense.committedAt;
+                    break;
+                }
+                final var timeout = boundary.node.inputs().get("maxDuration");
+                if (null != timeout && "number".equals(RuntimeValues.typeof(timeout))) {
+                    delay = Math.min(
+                            delay,
+                            (RuntimeValues.IS_JAVASCRIPT ? Js.asDouble(timeout) : ((Number) timeout).doubleValue()));
+                }
+            }
+        }
+        var deadline = Math.min(expiresAt, start + delay);
+        if (Double.isNaN(deadline)) {
+            deadline = 0;
+        }
+        if (null != failure._siblings) {
+            for (final var sibling : failure._siblings) {
+                deadline = Math.max(deadline, fallbackDeadline(sibling));
+            }
+        }
+        return deadline;
+    }
+
+    private void reconcileLegacySuspense(
+            JsPropertyMap<@Nullable Object> inputs,
+            @Nullable Scope scope,
+            boolean sameInputsAndScope,
+            Completion complete) {
+        final var suspended = null != _suspension;
+        final var previous = children;
+        final var primary = suspended ? sliceChildren(previous, 0, _primaryCount) : previous;
+        final var fallback = suspended ? sliceChildren(previous, _primaryCount, previous.length) : NO_CHILDREN;
+        final var pending = _fallbackPending;
+        if (null != pending) {
+            _fallbackPending = null;
+            _suspension = pending;
+            final var primaryReturn = new LegacyReturn();
+            primaryReturn.parent = _legacyReturn;
+            _legacyPrimary = primaryReturn;
+            reparentLegacyChildren(primary, 0, primary.length, primaryReturn);
+            showFallback(inputs, scope, primary, fallback, false, complete);
+            return;
+        }
+
+        final var primaryReturn = _legacyPrimary;
+        final var ping = _legacyPing;
+        _legacyPing = false;
+        if (suspended && sameInputsAndScope && !ping && (null == primaryReturn || !primaryReturn.dirty)) {
+            for (final var child : fallback) {
+                if (child._dirty) {
+                    showFallback(inputs, scope, primary, fallback, true, complete);
+                    return;
+                }
+            }
+            complete.finish(null);
+            return;
+        }
+
+        final var outer = root._legacySuspense;
+        final var attempt = new LegacySuspense();
+        root._legacySuspense = attempt;
+        children = primary;
+        queueDeletions(fallback);
+        reconcileChildren(inputs.get("children"), scope, renderFailure -> {
+            root._legacySuspense = outer;
+            if (null != renderFailure) {
+                complete.finish(renderFailure);
+                return;
+            }
+            if (attempt.failures.isEmpty()) {
+                completePrimary(NO_CHILDREN);
+                complete.finish(null);
+                return;
+            }
+
+            for (final var failure : attempt.failures) {
+                final var source = failure.source;
+                final Continuation retry = ignored -> {
+                    if (alive && source.alive) {
+                        _legacyPing = true;
+                        source._retrySuspendedView = true;
+                        source.invalidateLegacy();
+                    }
+                };
+                then(Objects.requireNonNull(failure.thrown()), retry, retry);
+            }
+            // The attempted primary commits first, deleting the old fallback.
+            // A second commit attaches a fresh fallback if the primary suspended again.
+            _suspension = null;
+            _legacyPrimary = null;
+            _primaryCount = 0;
+            root.effects.layout.add(new Effect(this, () -> {
+                _fallbackPending = attempt;
+                invalidateLegacy();
+            }));
+            complete.finish(null);
+        });
+    }
+
+    private static void reparentLegacyChildren(Fiber[] branch, int start, int end, @Nullable LegacyReturn parent) {
+        for (int i = start; i < end; i++) {
+            final var child = branch[i];
+            final var link = child._legacyReturn;
+            if (null != link) {
+                link.parent = parent;
+                if (Kind.HOST != child.kind && Kind.TEXT != child.kind) {
+                    final var primary = child._legacyPrimary;
+                    if (null != primary) {
+                        primary.parent = link;
+                        reparentLegacyChildren(child.children, 0, child._primaryCount, primary);
+                    }
+                    reparentLegacyChildren(child.children, child._primaryCount, child.children.length, link);
+                }
+            }
+        }
+    }
+
+    private void completePrimary(Fiber[] fallback) {
+        queueDeletions(fallback);
+        if (null != _suspension) {
+            _suspension = null;
+            _legacyPrimary = null;
+            _primaryCount = 0;
+            if (root.concurrent) {
+                root.effects.mutations.add(new Effect(this, () -> {
+                    root._heldFallbacks.remove(this);
+                    commitSuspension(null);
+                }));
+            } else {
+                reparentLegacyChildren(children, 0, children.length, _legacyReturn);
+            }
+            if (null == root.persistence) {
+                final var restored = children;
+                root.effects.layout.add(new Effect(this, () -> setHidden(restored, false)));
+            }
+        }
+    }
+
+    private void commitSuspension(@Nullable ConcurrentSuspense next) {
+        final var previous = _committedSuspension;
+        final var wakeables = Objects.requireNonNull(root._wakeables);
+        if (null != previous) {
+            for (final var thenable : previous.thenables) {
+                final var wakeable = Objects.requireNonNull(wakeables.get(thenable));
+                wakeable._boundaries.remove(this);
+                wakeable.release();
+            }
+        }
+        if (null != next) {
+            for (final var thenable : next.thenables) {
+                final var wakeable = Objects.requireNonNull(wakeables.get(thenable));
+                if (!wakeable._settled) {
+                    wakeable._boundaries.add(this);
+                    wakeable._root = root;
+                }
+            }
+        }
+        _committedSuspension = next;
+    }
+
+    private void showFallback(
+            JsPropertyMap<@Nullable Object> inputs,
+            @Nullable Scope scope,
+            Fiber[] primary,
+            Fiber[] fallback,
+            boolean suspended,
+            Completion complete) {
+        children = fallback;
+        reconcileChildren(inputs.get("fallback"), scope, failure -> {
+            if (0 == children.length) {
+                children = primary;
+            } else if (0 != primary.length) {
+                final var next = Arrays.copyOf(primary, primary.length + children.length);
+                System.arraycopy(children, 0, next, primary.length, children.length);
+                for (int i = primary.length; i < next.length; i++) {
+                    next[i]._position = i;
+                }
+                children = next;
+            }
+            _primaryCount = primary.length;
+            if (!suspended) {
+                root.effects.layout.add(new Effect(this, () -> {
+                    if (_suspension instanceof ConcurrentSuspense suspension) {
+                        suspension.committedAt = root.now();
+                    }
+                    if (null == root.persistence) {
+                        setHidden(primary, true);
+                    }
+                }));
+            }
+            complete.finish(failure);
+        });
+    }
+
+    Runnable checkpoint() {
+        final var previousChildren = children;
+        final var previousNode = node;
+        final var previousView = view;
+        final var previousPredicate = _viewPredicate;
+        final var previousHostInstance = hostInstance;
+        final var insertedParent = _insertedParent;
+        final var hostState = _hostState;
+        final var hostContext = childHostContext;
+        final var previousRef = ref;
+        final var previousOutput = output;
+        final var previousActualDuration = actualDuration;
+        final var previousStartTime = actualStartTime;
+        final var previousSelfDuration = selfBaseDuration;
+        final var previousTreeDuration = treeBaseDuration;
+        final var initialized = _initialized;
+        final var contextReads = _contextReads;
+        final var legacySource = _legacySource;
+        final var legacyChildren = _legacyChildren;
+        final var maskedContext = _maskedContext;
+        final var captured = _captured;
+        final var commitErrors = _commitErrors;
+        final var suspension = _suspension;
+        final var primaryCount = _primaryCount;
+        final var index = _index;
+        final var position = _position;
+        final var placementCommit = _placementCommit;
+        final var resetCommit = _resetCommit;
+        final var visitedCommit = _visitedCommit;
+        final var renderedCommit = _renderedCommit;
+        final var dirty = _dirty;
+        final var description = _description;
+        final var scope = _scope;
+        final var providedScope = _providedScope;
+        final var restoreView = null == previousView ? null : previousView.checkpoint();
+        return () -> {
+            if (null != restoreView) {
+                restoreView.run();
+            } else if (null != view) {
+                view.detach();
+            }
+            children = previousChildren;
+            node = previousNode;
+            view = previousView;
+            _viewPredicate = previousPredicate;
+            hostInstance = previousHostInstance;
+            _insertedParent = insertedParent;
+            _hostState = hostState;
+            childHostContext = hostContext;
+            ref = previousRef;
+            output = previousOutput;
+            actualDuration = previousActualDuration;
+            actualStartTime = previousStartTime;
+            selfBaseDuration = previousSelfDuration;
+            treeBaseDuration = previousTreeDuration;
+            _initialized = initialized;
+            _contextReads = contextReads;
+            _legacySource = legacySource;
+            _legacyChildren = legacyChildren;
+            _maskedContext = maskedContext;
+            if (null != previousView && null != _classType) {
+                ClassComponent.properties(previousView).set("context", maskedContext);
+            }
+            _captured = captured;
+            _commitErrors = commitErrors;
+            _suspension = suspension;
+            _primaryCount = primaryCount;
+            _index = index;
+            _position = position;
+            _placementCommit = placementCommit;
+            _resetCommit = resetCommit;
+            _visitedCommit = visitedCommit;
+            _renderedCommit = renderedCommit;
+            _dirty = dirty;
+            _description = description;
+            _scope = scope;
+            _providedScope = providedScope;
+        };
+    }
+
+    static Fiber[] sliceChildren(Fiber[] source, int start, int end) {
+        if (start == end) {
+            return NO_CHILDREN;
+        }
+        return 0 == start && end == source.length ? source : Arrays.copyOfRange(source, start, end);
+    }
+
+    void queueDeletions(Fiber[] removed) {
+        queueDeletions(removed, root.effects.mutations.size());
+    }
+
+    private void queueDeletions(Fiber[] removed, int position) {
+        root.effects.queueDeletions(position, removed, 0);
+    }
+
+    private static void setHidden(Fiber[] branch, boolean hidden) {
+        setHidden(branch, 0, hidden);
+    }
+
+    private static void setHidden(Fiber[] branch, int start, boolean hidden) {
+        for (int i = start; i < branch.length; i++) {
+            final var child = branch[i];
+            final var hostInstance = child.hostInstance;
+            if (Kind.HOST == child.kind && null != hostInstance) {
+                child.root.host.setHidden(hostInstance, Objects.requireNonNull(child.node), hidden);
+            } else if (Kind.TEXT == child.kind && null != hostInstance) {
+                final var text = RuntimeValues.text(Objects.requireNonNull(child._description));
+                child.root.host.setTextHidden(hostInstance, text, hidden);
+            } else {
+                setHidden(child.children, hidden ? 0 : child._primaryCount, hidden);
+            }
+        }
+    }
+
+    private void reportCapture(RenderFailure failure, @Nullable OnComponentDidCatch catcher) {
+        FAILED_ERROR_BOUNDARIES.add(this);
+        failure.report(this, catcher);
+    }
+
+    private @Nullable Object elementRef(ReactElement element) {
+        final var raw = element.ref();
+        if (RuntimeValues.same(null, raw)
+                || "object".equals(RuntimeValues.typeof(raw))
+                || "function".equals(RuntimeValues.typeof(raw))) {
+            return raw;
+        }
+        if (DEVELOPMENT && null != parent && parent.strict) {
+            final var name = Objects.requireNonNullElse(RenderFailure.frameName(parent.type), "Component");
+            if (WARNED_STRING_REFS.add(name)) {
+                consoleError("Warning: A string ref, \"" + RuntimeValues.text(raw)
+                        + "\", has been found within a strict mode tree. String refs are a source of potential"
+                        + " bugs and should be avoided. We recommend using createRef() instead.\n"
+                        + RenderFailure.stackFrom(parent)
+                        + "\n\nLearn more about using refs safely here:"
+                        + "\nhttps://fb.me/react-strict-mode-string-ref");
+            }
+        }
+        final var owner = element.owner();
+        if (null == owner) {
+            final var message = raw instanceof String name
+                    ? "Element ref was specified as a string (" + name
+                            + ") but no owner was set. This could happen for one of the following reasons:\n"
+                            + "1. You may be adding a ref to a function component\n"
+                            + "2. You may be adding a ref to a component that was not created inside a component's"
+                            + " render method\n"
+                            + "3. You have multiple copies of React loaded\n"
+                            + "See https://fb.me/react-refs-must-have-owner for more information."
+                    : "Expected ref to be a function, a string, an object returned by React.createRef(), or null.";
+            return throwRenderError(message);
+        }
+        final Object instance;
+        if (owner instanceof Fiber fiber && null != fiber.view && !fiber.isFunctionComponent(fiber.view)) {
+            instance = fiber.view;
+        } else if (!(owner instanceof Fiber)
+                && RuntimeValues.same(1d, ClassComponent.properties(owner).get("tag"))
+                && null != ClassComponent.properties(owner).get("stateNode")) {
+            instance = Objects.requireNonNull(ClassComponent.properties(owner).get("stateNode"));
+        } else {
+            return throwRenderError("Function components cannot have refs.");
+        }
+        final var name = RuntimeValues.text(raw);
+        if (null != ref && name.equals(ClassComponent.properties(ref).get("_stringRef"))) {
+            return ref;
+        }
+        final Ref assign = value -> {
+            final var component = ClassComponent.properties(instance);
+            var refs = Js.<JsPropertyMap<@Nullable Object>>uncheckedCast(component.get("refs"));
+            if (null == refs || NativeView.isSharedEmptyRefs(refs)) {
+                refs = RuntimeValues.properties();
+                component.set("refs", refs);
+            }
+            if (null == value) {
+                refs.delete(name);
+            } else {
+                refs.set(name, value);
+            }
+        };
+        ClassComponent.properties(assign).set("_stringRef", name);
+        return assign;
+    }
+
+    @Override
+    public String componentStack() {
+        return RenderFailure.stackFrom(this);
+    }
+
+    boolean isFunctionComponent(Object instance) {
+        return Boolean.TRUE.equals(ClassComponent.properties(type).get("functionComponent"))
+                && !Boolean.TRUE.equals(ClassComponent.properties(instance).get("moduleComponent"));
+    }
+
+    private void reconcileRef(@Nullable Object next, Object value) {
+        if (null != next && isFunctionComponent(value)) {
+            if (DEVELOPMENT) {
+                warnFunctionRef(Objects.requireNonNull(node));
+            }
+            return;
+        }
+        if (ref != next && changeRef(next, value)) {
+            root.effects.mutations.add(new Effect(this, this::detachRef));
+        }
+    }
+
+    private void warnFunctionRef(ReactElement element) {
+        final var name = RenderFailure.elementOwnerName(element);
+        final var location = RenderFailure.sourceLocation(element);
+        if (null != location || null != name) {
+            if (!WARNED_FUNCTION_REFS.add(null == location ? "owner:" + name : "source:" + location)) {
+                return;
+            }
+        } else {
+            if (null != WARNED_ANONYMOUS_FUNCTION_REFS.get(this)) {
+                return;
+            }
+            WARNED_ANONYMOUS_FUNCTION_REFS.set(this, true);
+        }
+        consoleError("Warning: Function components cannot be given refs. Attempts to access this ref will fail."
+                + (null == name ? "" : "\n\nCheck the render method of `" + name + "`.")
+                + RenderFailure.stackFrom(this));
+    }
+
+    private boolean changeRef(@Nullable Object next, Object value) {
+        final var previous = ref;
+        ref = next;
+        if (null != next) {
+            root.effects.layout.add(new Effect(this, () -> {
+                if (ref == next) {
+                    _attachedRef = next;
+                    if (DEVELOPMENT
+                            && "object".equals(RuntimeValues.typeof(next))
+                            && !RuntimeValues.ownsProperty(next, "current")) {
+                        consoleError("Warning: Unexpected ref object provided for " + RenderFailure.frameName(type)
+                                + ". Use either a ref-setter function or React.createRef()."
+                                + RenderFailure.stackFrom(this));
+                    }
+                    applyRef(next, Kind.HOST == kind ? root.host.publicHostInstance(value) : value);
+                }
+            }));
+        }
+        return null != previous && previous == _attachedRef;
+    }
+
+    @Nullable
+    Object hostParent() {
+        for (var current = parent; null != current; current = current.parent) {
+            if (Kind.HOST == current.kind) {
+                return current._hostState;
+            }
+        }
+        return null;
+    }
+
+    private void appendInitialChildren(Object target) {
+        for (final var child : children) {
+            if (Kind.PORTAL != child.kind) {
+                final var node = child.hostInstance;
+                if (null != node) {
+                    root.host.insert(target, node, null);
+                    child._insertedParent = target;
+                } else {
+                    child.appendInitialChildren(target);
+                }
+            }
+        }
+    }
+
+    private List<Object> persistentChildren() {
+        final var instances = new ArrayList<Object>();
+        appendPersistentChildren(instances, false);
+        return instances;
+    }
+
+    private void appendPersistentChildren(List<Object> instances, boolean hidden) {
+        final var primaryCount = React.Suspense == type && null != _suspension ? _primaryCount : 0;
+        for (int i = 0; i < children.length; i++) {
+            final var child = children[i];
+            if (Kind.PORTAL != child.kind) {
+                final var hideChild = hidden || i < primaryCount;
+                final var instance = child.hostInstance;
+                if (null != instance) {
+                    instances.add(hideChild ? child.persistentHiddenCopy(instance) : instance);
+                } else {
+                    child.appendPersistentChildren(instances, hideChild);
+                }
+            }
+        }
+    }
+
+    private Object persistentHiddenCopy(Object instance) {
+        if (instance != _persistentHiddenSource) {
+            _persistentHiddenCopy = Objects.requireNonNull(root.persistence).cloneHidden(instance, node);
+            _persistentHiddenSource = instance;
+        }
+        return Objects.requireNonNull(_persistentHiddenCopy);
+    }
+
+    void publishPersistentChildren() {
+        final var persistence = Objects.requireNonNull(root.persistence);
+        final var instances = persistentChildren();
+        if (!persistence.childrenMatch(_hostContainer, instances)) {
+            persistence.replaceChildren(_hostContainer, instances);
+        }
+    }
+
+    private void refreshPersistentInstance(
+            ReconcilerHost.Persistence<Object, Object> persistence, ReactElement element, boolean propsChanged) {
+        final var previous = Objects.requireNonNull(hostInstance);
+        final var nextChildren = persistentChildren();
+        final var keepChildren = persistence.childrenMatch(previous, nextChildren);
+        if (!keepChildren || propsChanged) {
+            hostInstance = persistence.cloneElement(previous, element, nextChildren, keepChildren);
+        }
+    }
+
+    void queuePlacement() {
+        if (null == root.persistence && _placementCommit == root._commitSequence && Kind.PORTAL != kind) {
+            root.effects.mutations.add(new Placement(this));
+        }
+    }
+
+    void place() {
+        var host = Objects.requireNonNull(parent);
+        while (Kind.HOST != host.kind && Kind.PORTAL != host.kind && Kind.ROOT != host.kind) {
+            host = Objects.requireNonNull(host.parent);
+        }
+        final Object container;
+        final Object anchor;
+        if (Kind.HOST == host.kind) {
+            container = Objects.requireNonNull(host.hostInstance);
+            host.resetContent(container);
+            anchor = nextStableHost(host);
+        } else {
+            final var boundary = host.type;
+            container = root.host.mountParent(boundary);
+            final var stable = nextStableHost(host);
+            anchor = null != stable ? stable : root.host.containerAnchor(boundary);
+        }
+        insertHostNodes(container, anchor);
+        if (Kind.PORTAL == host.kind) {
+            root.host.onPortalPlacement(host.type, container);
+        }
+        _placementCommit = 0;
+    }
+
+    private @Nullable Object nextStableHost(Fiber host) {
+        for (var branch = this; branch != host; ) {
+            final var parent = Objects.requireNonNull(branch.parent);
+            final var siblings = parent.children;
+            for (int i = branch._position + 1; i < siblings.length; i++) {
+                final var sibling = siblings[i].firstStableHost();
+                if (null != sibling) {
+                    return sibling;
+                }
+            }
+            branch = parent;
+        }
+        return null;
+    }
+
+    private @Nullable Object firstStableHost() {
+        if (Kind.PORTAL == kind || _placementCommit == root._commitSequence) {
+            return null;
+        }
+        if (null != hostInstance) {
+            return hostInstance;
+        }
+        for (final var child : children) {
+            final var node = child.firstStableHost();
+            if (null != node) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    private void insertHostNodes(Object container, @Nullable Object anchor) {
+        if (Kind.PORTAL == kind) {
+            return;
+        }
+        final var node = hostInstance;
+        if (null == node) {
+            for (final var child : children) {
+                child.insertHostNodes(container, anchor);
+            }
+        } else {
+            root.host.insert(container, node, anchor);
+            _insertedParent = container;
+        }
+    }
+
+    void resetContent(Object host) {
+        if (_resetCommit == root._commitSequence) {
+            root.host.resetContent(host);
+            _resetCommit = 0;
+        }
+    }
+
+    double actualDuration() {
+        return _visitedCommit == root._commitSequence ? actualDuration : 0;
+    }
+
+    int suspendedPrimaryCount() {
+        return null == _suspension ? -1 : _primaryCount;
+    }
+
+    boolean performedWork() {
+        return _renderedCommit == root._commitSequence;
+    }
+
+    double actualStartTime() {
+        return _visitedCommit == root._commitSequence ? actualStartTime : -1;
+    }
+
+    private boolean profiling() {
+        return profiled || root._profiling;
+    }
+
+    private double profileTime() {
+        return profiling() ? root.now() : 0;
+    }
+
+    private double elapsedTime() {
+        return profiling() ? root.now() - actualStartTime : 0;
+    }
+
+    void updateDurations(double selfDuration) {
+        if (profiling()) {
+            actualDuration = selfDuration;
+            treeBaseDuration = selfBaseDuration;
+            for (final var child : children) {
+                actualDuration += child.actualDuration();
+                treeBaseDuration += child.treeBaseDuration;
+            }
+        }
+    }
+
+    void disposeChildren() {
+        disposeChildren(true);
+    }
+
+    void disposeChildren(boolean removeDom) {
+        final var previous = children;
+        children = NO_CHILDREN;
+        for (final var child : previous) {
+            child.dispose(removeDom);
+        }
+    }
+
+    void detachRef() {
+        final var attached = _attachedRef;
+        if (null != attached) {
+            _attachedRef = null;
+            applyRef(attached, null);
+        }
+    }
+
+    boolean isMountedView(Object instance) {
+        return _mounted && view == instance;
+    }
+
+    void dispose() {
+        dispose(true);
+    }
+
+    void dispose(boolean removeDom) {
+        if (!alive) {
+            return;
+        }
+        alive = false;
+        if (null != _committedSuspension) {
+            commitSuspension(null);
+        }
+        root._heldFallbacks.remove(this);
+        root.host.onCommitUnmount(this);
+        if (null != _attachedRef) {
+            root.effects.runEffect(this, this::detachRef);
+        }
+        final var component = view;
+        final var wasMounted = _mounted;
+        if (null != component) {
+            component.detach();
+            if (wasMounted && component instanceof OnComponentWillUnmount lifecycle) {
+                root.effects.runEffect(this, () -> runPhase("componentWillUnmount", lifecycle::componentWillUnmount));
+            }
+            _mounted = false;
+        }
+        final var node = hostInstance;
+        // A host's descendants stay in its detached subtree. Portals start in a separate container.
+        disposeChildren(Kind.PORTAL == kind || removeDom && null == node);
+        if (DEVELOPMENT && wasMounted && null != component && null != _classType && !isFunctionComponent(component)) {
+            ClassComponent.attachUnmountedDiagnostic(
+                    component, ClassComponent.name(_classType), RenderFailure.stackFrom(this));
+        }
+        if (null != root.persistence && Kind.PORTAL == kind) {
+            publishPersistentChildren();
+        } else if (null != node && null == root.persistence) {
+            if (Kind.HOST == kind) {
+                root.host.clearElement(node);
+            }
+            final var insertedParent = _insertedParent;
+            _insertedParent = null;
+            if (removeDom && null != insertedParent) {
+                root.host.remove(insertedParent, node);
+            }
+        }
+    }
+
+    private static final class ConcurrentSuspense {
+        private final LinkedHashSet<Object> thenables;
+        private double committedAt;
+
+        private ConcurrentSuspense(LinkedHashSet<Object> thenables, double committedAt) {
+            this.thenables = thenables;
+            this.committedAt = committedAt;
+        }
+    }
+
+    // Legacy class instances schedule through the fiber copy on which they mounted.
+    // Hiding primary children reparents the committed copies underneath a new fragment.
+    private static final class LegacyReturn {
+        private @Nullable LegacyReturn parent;
+        private @Nullable LegacyReturn alternate;
+        private boolean dirty;
+    }
+
+    private record ContextRead(
+            Object context, int bits, @Nullable ContextRead next) {}
+}

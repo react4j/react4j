@@ -9,6 +9,8 @@ import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jetbrains.annotations.Contract;
 import org.jspecify.annotations.Nullable;
+import react4j.internal.CurrentOwner;
+import react4j.internal.RuntimeValues;
 import react4j.internal.ViewConstructorFunction;
 
 /**
@@ -41,7 +43,7 @@ public class ReactElement implements ReactNode {
         final var element = createRawNode(typeof, type);
         element.key = key;
         element.ref = ref;
-        element.inputs = Js.uncheckedCast(JsPropertyMap.of());
+        element.inputs = RuntimeValues.properties();
         inputs.forEach(key -> element.inputs.set(key, inputs.get(key)));
         return element;
     }
@@ -51,7 +53,7 @@ public class ReactElement implements ReactNode {
     public static ReactElement createViewElement(final ViewConstructorFunction type) {
         @SuppressWarnings({"JavaExistingMethodCanBeUsed", "RedundantSuppression"})
         final var element = create(type);
-        element.inputs = Js.uncheckedCast(JsPropertyMap.of());
+        element.inputs = RuntimeValues.properties();
         element.key = null;
         element.ref = null;
         return element;
@@ -61,7 +63,7 @@ public class ReactElement implements ReactNode {
     @Contract(pure = true)
     static ReactElement createContextElement(final Object type) {
         final var element = create(type);
-        element.inputs = Js.uncheckedCast(JsPropertyMap.of());
+        element.inputs = RuntimeValues.properties();
         element.key = null;
         element.ref = null;
         return element;
@@ -79,13 +81,13 @@ public class ReactElement implements ReactNode {
         final var element = new ReactElement();
         element.typeof = typeof;
         element.type = type;
-        element._owner = React.currentOwner();
+        element._owner = CurrentOwner.get();
         return element;
     }
 
     @JsOverlay
     @Contract(pure = true)
-    private static ReactElement createRawElement(
+    static ReactElement createRawElement(
             final Object type,
             @Nullable final String key,
             @Nullable final Object ref,
@@ -102,7 +104,7 @@ public class ReactElement implements ReactNode {
         final var element = createRawNode(React.Element, React.Fragment);
         element.key = key;
         element.ref = null;
-        element.inputs = Js.uncheckedCast(JsPropertyMap.of("children", Renderable.toReactNodes(children)));
+        element.inputs = RuntimeValues.properties("children", Renderable.toReactNodes(children));
         return element;
     }
 
@@ -114,11 +116,8 @@ public class ReactElement implements ReactNode {
      */
     @JsOverlay
     public static ReactNode createStrictMode(final @Nullable Renderable... children) {
-        return ReactElement.createRawElement(
-                React.StrictMode,
-                null,
-                null,
-                Js.uncheckedCast(JsPropertyMap.of("children", Renderable.toReactNodes(children))));
+        return createRawElement(
+                React.StrictMode, null, null, RuntimeValues.properties("children", Renderable.toReactNodes(children)));
     }
 
     @JsOverlay
@@ -132,10 +131,10 @@ public class ReactElement implements ReactNode {
         final var element = createRawNode(React.Element, React.Suspense);
         element.key = key;
         element.ref = null;
-        element.inputs = Js.uncheckedCast(JsPropertyMap.of(
+        element.inputs = RuntimeValues.properties(
                 "children", childNodes,
                 "fallback", fallbackNode,
-                "ms", maxTimeToFallback));
+                "ms", maxTimeToFallback);
         return element;
     }
 
@@ -147,6 +146,39 @@ public class ReactElement implements ReactNode {
             @Nullable final Object ref,
             final JsPropertyMap<@Nullable Object> inputs) {
         return createRawElement(type, key, ref, inputs);
+    }
+
+    @JsOverlay
+    public static boolean isElement(@Nullable final Object node) {
+        if (!RuntimeValues.IS_JAVASCRIPT) {
+            return node instanceof ReactElement;
+        }
+        return null != node
+                && "object".equals(Js.typeof(node))
+                && React.Element == Js.<ReactElement>uncheckedCast(node).typeof;
+    }
+
+    /** Create the inner element for a resolved wrapper, preserving its creating owner and ref. */
+    @JsOverlay
+    public final ReactElement retarget(Object target, JsPropertyMap<@Nullable Object> props) {
+        final var result = createRawElement(target, null, ref, props);
+        result._owner = _owner;
+        return result;
+    }
+
+    @JsOverlay
+    public final Object type() {
+        return type;
+    }
+
+    @JsOverlay
+    public final @Nullable Object owner() {
+        return _owner;
+    }
+
+    @JsOverlay
+    public final @Nullable Object ref() {
+        return ref;
     }
 
     @JsOverlay

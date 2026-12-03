@@ -116,8 +116,7 @@ abstract class React4j_ProtectedAccessFromBaseOnPropChangeModel
 
     @Override
     public final @Nullable Object getSnapshotBeforeUpdate(
-        final JsPropertyMap<@Nullable Object> prevInputs,
-        final JsPropertyMap<@Nullable Object> prevState) {
+        final JsPropertyMap<@Nullable Object> prevInputs) {
       view.$$react4j$$_componentPreUpdate(prevInputs);
       return null;
     }
