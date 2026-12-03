@@ -122,7 +122,7 @@ abstract class Application {
                                         new BtnProps()
                                                 .className(resetStyle.style())
                                                 .type(ButtonType.button)
-                                                .prop("aria-label", Js.asAny("Reset pitch"))
+                                                .ariaLabel("Reset pitch")
                                                 .title("Reset pitch")
                                                 .disabled(_speechData.isSpeaking())
                                                 .onClick(e -> _speechData.setPitch(DEFAULT_PITCH)),
@@ -150,7 +150,7 @@ abstract class Application {
                                         new BtnProps()
                                                 .className(resetStyle.style())
                                                 .type(ButtonType.button)
-                                                .prop("aria-label", Js.asAny("Reset rate"))
+                                                .ariaLabel("Reset rate")
                                                 .title("Reset rate")
                                                 .disabled(_speechData.isSpeaking())
                                                 .onClick(e -> _speechData.setRate(DEFAULT_RATE)),
@@ -178,7 +178,7 @@ abstract class Application {
                                         new BtnProps()
                                                 .className(resetStyle.style())
                                                 .type(ButtonType.button)
-                                                .prop("aria-label", Js.asAny("Reset volume"))
+                                                .ariaLabel("Reset volume")
                                                 .title("Reset volume")
                                                 .disabled(_speechData.isSpeaking())
                                                 .onClick(e -> _speechData.setVolume(DEFAULT_VOLUME)),
@@ -201,7 +201,7 @@ abstract class Application {
                                         new BtnProps()
                                                 .className(resetStyle.style())
                                                 .type(ButtonType.button)
-                                                .prop("aria-label", Js.asAny("Reset voice"))
+                                                .ariaLabel("Reset voice")
                                                 .title("Reset voice")
                                                 .disabled(_speechData.isSpeaking())
                                                 .onClick(e -> _speechData.resetVoice()),
@@ -212,7 +212,7 @@ abstract class Application {
                                         new BtnProps()
                                                 .className(actionStyle.style())
                                                 .type(ButtonType.button)
-                                                .prop("aria-label", Js.asAny("Speak"))
+                                                .ariaLabel("Speak")
                                                 .title("Speak")
                                                 .disabled(_speechData.isSpeaking())
                                                 .onClick(e -> _speechData.startSpeaking()),
@@ -221,9 +221,7 @@ abstract class Application {
                                         new BtnProps()
                                                 .className(actionStyle.style())
                                                 .type(ButtonType.button)
-                                                .prop(
-                                                        "aria-label",
-                                                        Js.asAny(_speechData.isPaused() ? "Resume" : "Pause"))
+                                                .ariaLabel(_speechData.isPaused() ? "Resume" : "Pause")
                                                 .title(_speechData.isPaused() ? "Resume" : "Pause")
                                                 .disabled(!_speechData.isSpeaking())
                                                 .onClick(e -> {
@@ -238,7 +236,7 @@ abstract class Application {
                                         new BtnProps()
                                                 .className(actionStyle.style())
                                                 .type(ButtonType.button)
-                                                .prop("aria-label", Js.asAny("Stop"))
+                                                .ariaLabel("Stop")
                                                 .title("Stop")
                                                 .disabled(!_speechData.isSpeaking())
                                                 .onClick(e -> _speechData.stopSpeaking()),
