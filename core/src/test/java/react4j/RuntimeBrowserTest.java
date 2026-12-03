@@ -6,6 +6,7 @@ import arez.Arez;
 import java.util.Objects;
 import jsinterop.annotations.JsConstructor;
 import jsinterop.annotations.JsMethod;
+import jsinterop.annotations.JsPackage;
 import jsinterop.base.Js;
 import jsinterop.base.JsPropertyMap;
 import org.jspecify.annotations.NullMarked;
@@ -57,17 +58,19 @@ public final class RuntimeBrowserTest {
             render(element, root);
             check("copy".equals(root.getTextContent()), "View element rendering");
             var view = Objects.requireNonNull(mounted[0]);
+            final var props = viewProperties(view);
             check(
                     RuntimeCoverageExample.inputs(view) == element.inputs()
                             && RuntimeCoverageExample.requireInputs(view) == element.inputs(),
                     "Native inputs");
-            check(
-                    RuntimeCoverageExample.inputs(view) == viewProperties(view).get("props"),
-                    "Java and JS props identity");
-            for (final var method : new String[] {"render", "invalidate", "forceUpdate"}) {
-                check("function".equals(Js.typeof(viewProperties(view).get(method))), "JS view method " + method);
-            }
-            check("undefined".equals(Js.typeof(viewProperties(view).get("setState"))), "No JS state setter");
+            check(RuntimeCoverageExample.inputs(view) == props.get("props"), "Java and JS props identity");
+            check(1 == view.renders, "The view renders once on mount");
+            view.invalidate();
+            check(2 == view.renders, "Invalidating the view renders it again");
+            final var forceUpdate = Js.<NativeView.UpdateCallback>uncheckedCast(props.get("forceUpdate"));
+            invoke(Objects.requireNonNull(forceUpdate), view, new Object[0]);
+            check(3 == view.renders, "The DevTools forceUpdate hook renders the view again");
+            check("undefined".equals(Js.typeof(props.get("setState"))), "No JS state setter");
             var empty = new InputView(null);
             check(null == RuntimeCoverageExample.inputs(empty), "Nullable native inputs");
             check(RuntimeCoverageExample.rejectsNullInputs(empty), "Required native inputs reject null");
@@ -109,7 +112,12 @@ public final class RuntimeBrowserTest {
         return Js.uncheckedCast(view);
     }
 
+    @JsMethod(namespace = JsPackage.GLOBAL, name = "Reflect.apply")
+    private static native void invoke(NativeView.UpdateCallback method, NativeView receiver, Object[] arguments);
+
     private static final class InputView extends NativeView {
+        private int renders;
+
         @JsConstructor
         InputView(@Nullable JsPropertyMap<@Nullable Object> inputs) {
             super(inputs);
@@ -117,6 +125,7 @@ public final class RuntimeBrowserTest {
 
         @Override
         public ReactNode render() {
+            renders++;
             return ReactNode.of(Js.asString(requireInputs().get("label")));
         }
     }
