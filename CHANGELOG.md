@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+* Allow IntelliJ to import the J2CL libraries behind `//:core` and `//:dom` without a `no-ide` warning in downstream projects.
 * Closure can rename the `render` and `invalidate` methods on view instances in optimized JavaScript. Java callers continue to use the same methods.
 * Add typed fluent DOM props for accessibility labels, pressed states, roles, popovers and popover targets, including nullable removal and mixed toggle states.
 * Breaking: remove `HtmlGlobalFields.prop(name, value)`. Use typed DOM setters such as `ariaLabel(value)` and `data(suffix, value)` for data attributes.
