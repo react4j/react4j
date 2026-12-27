@@ -83,6 +83,35 @@ public final class UtilityCssProcessorTest {
     }
 
     @Test
+    public void namedUtilitiesKeepLocalMarkersWithoutARootAccessor() throws Exception {
+        var result = CssProcessorTest.compile(
+                Map.of(
+                        "Utilities.java",
+                        LIBRARY,
+                        "Button.java",
+                        styles("", "@UtilityCss(\"flex\") abstract String row();")),
+                "demo.Button");
+        assertTrue(result.success(), result.diagnostics());
+        assertEquals(
+                result.values(),
+                Map.of("demo.Button.row", "jcss-demo-Utilities--class-flex jcss-demo-Button jcss-demo-Button--row"));
+        var metadata = JsonParser.parseString(text(result, "classes/demo/Button.css.json"))
+                .getAsJsonObject();
+        assertEquals(metadata.getAsJsonArray("bindings").size(), 1);
+    }
+
+    @Test
+    public void localCssStillRequiresARootAccessorWithUtilities() throws Exception {
+        var result = CssProcessorTest.compile(Map.of(
+                "Utilities.java",
+                LIBRARY,
+                "Button.java",
+                styles("@Css(\"\"\"\ncolor:blue;\n\"\"\")", "@UtilityCss(\"flex\") abstract String row();")));
+        assertFalse(result.success());
+        assertTrue(result.diagnostics().contains("require abstract String style()"), result.diagnostics());
+    }
+
+    @Test
     public void hybridBindingsKeepLocalChecksAndEffectiveInterfaceMetadata() throws Exception {
         var result = CssProcessorTest.compile(Map.of(
                 "Utilities.java",

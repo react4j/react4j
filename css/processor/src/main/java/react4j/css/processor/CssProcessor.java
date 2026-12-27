@@ -1395,7 +1395,8 @@ public final class CssProcessor extends AbstractStandardProcessor {
             throw new IllegalArgumentException("@Css style classes must not declare instance initializers");
         }
 
-        if (methods.stream().noneMatch(m -> m.element().getSimpleName().contentEquals("style"))) {
+        if (null != annotation(owner, "react4j.css.Css")
+                && methods.stream().noneMatch(m -> m.element().getSimpleName().contentEquals("style"))) {
             throw new IllegalArgumentException("@Css style classes require abstract String style()");
         }
         return new CssDescriptor(

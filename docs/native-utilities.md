@@ -68,6 +68,8 @@ return DOM.button(
         saved ? "Saved" : "Save changes");
 ```
 
+You can omit `style()` when you only need named utility accessors. Adding `@Css` to the class requires `style()`.
+
 `ready()` and `saved()` supply their own utility lists. They do not inherit `style()`'s padding or button declarations. Compose getters explicitly as above, or put the complete list on a getter. Utility lists must be nonempty and cannot repeat a candidate.
 
 The example nests these style classes in `Workspace`, so their generated factory names include that enclosing class. The public usage pattern is the same.
