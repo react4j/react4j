@@ -89,7 +89,7 @@ abstract class SecondaryAction implements ActionStyle {
 }
 ```
 
-Accessors inherited from interfaces need no redeclaration and generate public overrides. Compatible peer declarations combine covariant returns and throws restrictions according to their Java contracts. Generic interfaces work when their substituted accessor signatures satisfy the rules above, such as `Styles<String>`. Interface constants and default, static and private helpers are allowed. A component still needs an abstract `style()`; redeclare a default `style()` as abstract to generate it.
+Accessors inherited from interfaces need no redeclaration and generate public overrides. Compatible peer declarations combine covariant returns and throws restrictions according to their Java contracts. Generic interfaces work when their substituted accessor signatures satisfy the rules above, such as `Styles<String>`. Interface constants and default, static and private helpers are allowed. A component with `@Css` still needs an abstract `style()`; redeclare a default `style()` as abstract to generate it.
 
 Interfaces can also declare `@CssId`, `@CssAnimation` and `@CssCustomProperty` accessors, including for `@GlobalCss` and `@Keyframes` implementations. Names and CSS occurrences are checked in each consuming definition, including through separately compiled libraries. A standalone interface produces no CSS or bindings.
 
@@ -123,6 +123,8 @@ abstract class ButtonStyles {
     abstract String warning();
 }
 ```
+
+A class with `@UtilityStyles` alone can omit `style()` when it only needs named accessors.
 
 Views call these accessors just like ordinary component accessors. Each returns the listed utility classes in order followed by its local root and, for a modifier, its local modifier marker. `warning()` does not include the utilities from `style()`; compose getters in Java when needed. Lists must be nonempty, contain distinct managed classes and match the supplied stylesheet. No conflict merging is performed.
 

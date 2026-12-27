@@ -25,8 +25,10 @@ import java.util.TreeMap;
 import java.util.function.IntFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
+import javax.annotation.processing.SupportedOptions;
 import javax.annotation.processing.SupportedSourceVersion;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.AnnotationMirror;
@@ -79,9 +81,12 @@ import react4j.css.utility.language.UtilityLanguage;
     "react4j.css.CssAnimation",
     "react4j.css.CssStable"
 })
+@SupportedOptions(CssProcessor.UTILITY_ORDER)
 @SupportedSourceVersion(SourceVersion.RELEASE_21)
 public final class CssProcessor extends AbstractStandardProcessor {
 
+    static final String UTILITY_ORDER = "react4j.css.utility_order";
+    private Diagnostic.@Nullable Kind utilityOrderDiagnostic;
     private static final String CSS_ANNOTATION = "react4j.css.Css";
     private final Map<String, Set<String>> propertyNames = new HashMap<>();
     private final Map<String, Map<String, String>> utilityInventories = new HashMap<>();
@@ -89,6 +94,24 @@ public final class CssProcessor extends AbstractStandardProcessor {
     private final Map<String, UtilityLanguage.Checked> nativeLibraries = new HashMap<>();
     private final Map<String, FileInput> fileInputs = new HashMap<>();
     private final Map<TypeElement, List<CssMethods.Method>> methodCache = new IdentityHashMap<>();
+
+    @Override
+    public synchronized void init(ProcessingEnvironment environment) {
+        super.init(environment);
+        var options = environment.getOptions();
+        if (options.containsKey(UTILITY_ORDER)) {
+            switch (options.get(UTILITY_ORDER)) {
+                case "note" -> utilityOrderDiagnostic = Diagnostic.Kind.NOTE;
+                case "warning" ->
+                    utilityOrderDiagnostic =
+                            isWarningsAsErrorsEnabled() ? Diagnostic.Kind.ERROR : Diagnostic.Kind.WARNING;
+                case null, default ->
+                    environment
+                            .getMessager()
+                            .printMessage(Diagnostic.Kind.ERROR, "-A" + UTILITY_ORDER + " requires note or warning");
+            }
+        }
+    }
 
     @Override
     protected String getOptionPrefix() {
@@ -697,6 +720,9 @@ public final class CssProcessor extends AbstractStandardProcessor {
                 }
                 return null;
             }
+            if (null != utilityOrderDiagnostic) {
+                checkUtilityOrder(descriptor, batch.expansions(), utilityOrderDiagnostic);
+            }
             var fragments = batch.expansions().stream()
                     .map(expansion -> new CssFragments.Fragment(
                             expansion.candidate(),
@@ -889,6 +915,31 @@ public final class CssProcessor extends AbstractStandardProcessor {
             }
             return checked;
         });
+    }
+
+    private void checkUtilityOrder(
+            CssDescriptor descriptor, List<UtilityLanguage.Expansion> expansions, Diagnostic.Kind severity) {
+        var keys = expansions.stream()
+                .collect(Collectors.toMap(UtilityLanguage.Expansion::candidate, UtilityLanguage.Expansion::orderKey));
+        for (var accessor : descriptor.accessors()) {
+            var utilities = accessor.utilities();
+            if (utilities.size() < 2) {
+                continue;
+            }
+            var ordered =
+                    utilities.stream().sorted(Comparator.comparing(keys::get)).toList();
+            if (!ordered.equals(utilities)) {
+                var method = accessor.method();
+                var owner = descriptor.element();
+                processingEnv
+                        .getMessager()
+                        .printMessage(
+                                severity,
+                                "Suggested @UtilityCss order for " + method.getSimpleName() + "(): "
+                                        + String.join(" ", ordered),
+                                owner.equals(method.getEnclosingElement()) ? method : owner);
+            }
+        }
     }
 
     private void reportCandidate(ExecutableElement declaration, UtilityLanguage.Diagnostic diagnostic)
@@ -1395,7 +1446,8 @@ public final class CssProcessor extends AbstractStandardProcessor {
             throw new IllegalArgumentException("@Css style classes must not declare instance initializers");
         }
 
-        if (methods.stream().noneMatch(m -> m.element().getSimpleName().contentEquals("style"))) {
+        if (null != annotation(owner, "react4j.css.Css")
+                && methods.stream().noneMatch(m -> m.element().getSimpleName().contentEquals("style"))) {
             throw new IllegalArgumentException("@Css style classes require abstract String style()");
         }
         return new CssDescriptor(
