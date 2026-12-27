@@ -58,6 +58,35 @@ public final class NativeUtilityProcessorTest {
     }
 
     @Test
+    public void orderingSuggestionsFollowNativeOutputWithoutChangingBindings() throws Exception {
+        var sources =
+                Map.of("Utilities.java", library(RULES), "Button.java", styles("hover:flex p-3 text-ink p-2 flex"));
+        var normal = CssProcessorTest.compile(sources, "demo.Button");
+        assertTrue(normal.success(), normal.diagnostics());
+        assertEquals(normal.diagnostics(), "");
+        var suggestion = "Suggested @UtilityCss order for style(): flex p-2 p-3 text-ink hover:flex";
+        var notes = CssProcessorTest.compile(
+                sources, List.of("-Werror", "-Areact4j.css.utility_order=note"), "demo.Button");
+        assertTrue(notes.success(), notes.diagnostics());
+        assertTrue(notes.diagnostics().startsWith("NOTE Button.java:"), notes.diagnostics());
+        assertTrue(notes.diagnostics().contains(suggestion), notes.diagnostics());
+        assertEquals(notes.values(), normal.values());
+        assertEquals(notes.files(), normal.files());
+        var warnings = CssProcessorTest.compile(sources, List.of("-Areact4j.css.utility_order=warning"));
+        assertTrue(warnings.success(), warnings.diagnostics());
+        assertTrue(warnings.diagnostics().startsWith("WARNING Button.java:"), warnings.diagnostics());
+        assertTrue(warnings.diagnostics().contains(suggestion), warnings.diagnostics());
+        var ordered = CssProcessorTest.compile(
+                Map.of("Utilities.java", library(RULES), "Button.java", styles("flex p-2 p-3 text-ink hover:flex")),
+                List.of("-Werror", "-Areact4j.css.utility_order=warning"));
+        assertTrue(ordered.success(), ordered.diagnostics());
+        assertEquals(ordered.diagnostics(), "");
+        var invalid = CssProcessorTest.compile(sources, List.of("-Areact4j.css.utility_order=other"));
+        assertFalse(invalid.success());
+        assertTrue(invalid.diagnostics().contains("requires note or warning"), invalid.diagnostics());
+    }
+
+    @Test
     public void nativeGettersUseEvaluatedConstantsInheritanceAndLocalCss() throws Exception {
         var result = CssProcessorTest.compile(
                 Map.of(

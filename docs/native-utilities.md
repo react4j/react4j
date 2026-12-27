@@ -72,6 +72,17 @@ You can omit `style()` when you only need named utility accessors. Adding `@Css`
 
 `ready()` and `saved()` supply their own utility lists. They do not inherit `style()`'s padding or button declarations. Compose getters explicitly as above, or put the complete list on a getter. Utility lists must be nonempty and cannot repeat a candidate.
 
+### Check utility order
+
+Pass `-Areact4j.css.utility_order=note` to javac to see a suggested list at each out-of-order accessor.
+Use `-Areact4j.css.utility_order=warning` for compiler warnings, which fail a build with `-Werror`.
+The check is off by default and applies only to native utility rules.
+
+Suggestions follow [stylesheet order](utility-rules.md#selectors-and-variants). Plain utilities come first,
+in rule declaration order, with ties broken by spelling. Variants follow by depth and variant rank.
+The processor checks the evaluated list, including constants and text blocks. It preserves the authored
+class string. Reordering a list does not change which CSS declaration wins.
+
 The example nests these style classes in `Workspace`, so their generated factory names include that enclosing class. The public usage pattern is the same.
 
 The local `@Css` radius overrides the utility's radius. Ordinary local component CSS has precedence over utility CSS. Changing class-list order does not decide which conflicting utility wins: choose one intended value, a distinct state getter or local CSS. Do not construct generated names yourself; optimized builds can shorten them.

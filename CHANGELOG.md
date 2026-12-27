@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+* Suggest native utility lists in stylesheet order with the optional `-Areact4j.css.utility_order=note` or `warning` processor setting.
 * Allow `@UtilityStyles` classes without local `@Css` to omit the `style()` accessor.
 * Allow IntelliJ to import the J2CL libraries behind `//:core` and `//:dom` without a `no-ide` warning in downstream projects.
 * Closure can rename the `render` and `invalidate` methods on view instances in optimized JavaScript. Java callers continue to use the same methods.
